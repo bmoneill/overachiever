@@ -12,6 +12,7 @@
     <a href="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml">
     <img alt="Pytest Status" src="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml/badge.svg?branch=main" />
     </a>
+    <img src="https://www.fisheries.noaa.gov/s3//styles/original/s3/dam-migration/640x427-eulachon.png?itok=X_SQdVFi" alt="Eulachon" width="160" height="106">
 </div>
 
 ## Table of contents
