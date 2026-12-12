@@ -18,7 +18,17 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Perform Bandit Analysis
-        uses: PyCQA/bandit-action@v1
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
         with:
-          arguments: --exclude test/
+          python-version: "3.14"
+      - name: Install Bandit
+        run: pip install "bandit[sarif,toml]"
+      - name: Run Bandit
+        # Findings are reported through code scanning and don't fail the job.
+        run: bandit -c pyproject.toml -r . -f sarif -o results.sarif --exit-zero
+      - name: Upload SARIF file
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results.sarif
