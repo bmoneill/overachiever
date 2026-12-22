@@ -29,3 +29,39 @@ class TestIndexRoute:
 
         assert response.status_code == 302
         assert "/timeline" in response.headers["Location"]
+
+
+class TestIndexRecentGuides:
+    """Tests for the "Recently Submitted Guides" section of ``GET /``."""
+
+    def test_shows_title_description_then_game(
+        self, client: FlaskClient, make_guide
+    ) -> None:
+        """Title, description and linked game appear in that order."""
+        make_guide(
+            title="My Guide Title",
+            description="My guide description",
+            url="https://example.com/unique-guide-url",
+        )
+
+        html = client.get("/").get_data(as_text=True)
+
+        title_pos = html.index("My Guide Title")
+        desc_pos = html.index("My guide description")
+        game_pos = html.index('class="guide-context"')
+        assert title_pos < desc_pos < game_pos
+
+    def test_url_not_displayed_as_text(
+        self, client: FlaskClient, make_guide
+    ) -> None:
+        """The guide URL is only used as a link target, not shown as text."""
+        make_guide(
+            title="Linked Title",
+            url="https://example.com/unique-guide-url",
+        )
+
+        html = client.get("/").get_data(as_text=True)
+
+        assert 'href="https://example.com/unique-guide-url"' in html
+        assert ">https://example.com/unique-guide-url<" not in html
+        assert 'class="guide-url"' not in html

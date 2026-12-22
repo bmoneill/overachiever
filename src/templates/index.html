@@ -146,14 +146,9 @@
                     rel="noopener noreferrer"
                     >{{ guide.title or guide.url }}</a
                 >
-                <a
-                    class="guide-url"
-                    href="{{ guide.url }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ guide.url }}</a
-                >
-                {% if guide.game_name %}
+                {% if guide.description %}
+                <div class="guide-description">{{ guide.description }}</div>
+                {% endif %} {% if guide.game_name %}
                 <div class="guide-context">
                     <a
                         href="{{ url_for('public_game_guides', platform=platform_slugs[guide.platform_id], title_id=guide.title_id) }}"
@@ -162,8 +157,6 @@
                     {% if guide.achievement_name %} &mdash; {{
                     guide.achievement_name }}{% endif %}
                 </div>
-                {% endif %} {% if guide.description %}
-                <div class="guide-description">{{ guide.description }}</div>
                 {% endif %}
                 <div class="guide-meta">
                     {% if guide.author %}Submitted by {{ guide.author }}{% else
