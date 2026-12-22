@@ -59,6 +59,8 @@
                 <button type="submit">Create Account</button>
             </form>
 
+            {% include "_sso_buttons.html" %}
+
             <p class="alt-link">
                 Already have an account?
                 <a href="{{ url_for('login') }}">Log in</a>

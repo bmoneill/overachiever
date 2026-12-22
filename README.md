@@ -48,7 +48,7 @@ for locked achievements.
 - [x] User stats
 - [ ] PlayStation support
 - [x] Achievement guide ranking
-- [ ] SSO support
+- [x] SSO support (Steam, Google, Microsoft)
 
 ## Building / Deploying
 
@@ -63,6 +63,15 @@ cp .env.example .env
 # Configure, add API keys to .env
 docker compose up --build
 ```
+
+### Single sign-on (optional)
+
+Steam sign-in needs no key; enable it with `STEAM_SSO_ENABLED=true`. For Google and Microsoft,
+create an OAuth client with the redirect URI
+`https://<your-domain>/auth/google/callback` (or `/auth/microsoft/callback`)
+and set the `GOOGLE_*` / `MICROSOFT_*` variables in `.env`. New SSO signups
+still respect `ALLOW_REGISTRATION`. If you run behind a TLS-terminating proxy,
+make sure Flask sees `https` (e.g. `ProxyFix`) so redirect URIs match.
 
 ### Disabling User Registration
 

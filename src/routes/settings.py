@@ -7,7 +7,10 @@ from .. import app
 from ..api.profile import ProfileAPIError
 from ..api.steam import SteamProfileAPI
 from ..api.xbox import XboxProfileAPI
+from ..helpers.oauth import oidc_providers, steam_enabled
+from ..helpers.sso import unlink_identity
 from ..models import db
+from ..models.oauth_identity import OAuthIdentity
 from ..models.user import User
 
 
@@ -32,10 +35,17 @@ def settings():
         except ProfileAPIError:
             pass
 
+    linked = {
+        i.provider
+        for i in OAuthIdentity.query.filter_by(user_id=current_user.id)
+    }
     return render_template(
         "settings.html",
         xbox_profile=xbox_profile,
         steam_profile=steam_profile,
+        sso_providers=oidc_providers(),
+        steam_enabled=steam_enabled(),
+        sso_linked=linked,
     )
 
 
@@ -82,53 +92,18 @@ def xbox_unlink():
     return redirect(url_for("settings"))
 
 
-@app.route("/settings/steam/link", methods=["POST"])
-@login_required
-def steam_link():
-    """Link a Steam account by Steam ID or vanity URL."""
-    input_type = request.form.get("steam_input_type", "steam_id").strip()
-    steam_input = request.form.get("steam_input", "").strip()
-
-    if not steam_input:
-        flash("Please enter a Steam ID or vanity URL.", "error")
-        return redirect(url_for("settings"))
-
-    if current_user.steam_id:
-        flash("Your Steam account is already linked.", "error")
-        return redirect(url_for("settings"))
-
-    if input_type == "steam_id":
-        if not steam_input.isdigit():
-            flash("Steam ID must be a numeric value.", "error")
-            return redirect(url_for("settings"))
-        steam_id = steam_input
-    else:
-        try:
-            api = SteamProfileAPI()
-            steam_id = api.resolve_vanity_url(steam_input)
-        except ProfileAPIError as exc:
-            flash(f"Could not resolve Steam username: {exc}", "error")
-            return redirect(url_for("settings"))
-
-    existing = User.query.filter(
-        User.steam_id == steam_id, User.id != current_user.id
-    ).first()
-    if existing:
-        flash("This Steam account is already linked to another user.", "error")
-        return redirect(url_for("settings"))
-
-    current_user.steam_id = steam_id
-    db.session.commit()
-
-    flash("Steam account linked successfully!", "success")
-    return redirect(url_for("settings"))
-
-
 @app.route("/settings/steam/unlink", methods=["POST"])
 @login_required
 def steam_unlink():
-    """Unlink the user's Steam account (set steam_id to NULL)."""
-    current_user.steam_id = None
-    db.session.commit()
-    flash("Steam account unlinked.", "success")
+    """Unlink the user's Steam account."""
+    error = unlink_identity(current_user, "steam")
+    if error == "No Steam account is linked.":
+        # Legacy, manually-entered link with no verified identity.
+        current_user.steam_id = None
+        error = None
+    if error:
+        flash(error, "error")
+    else:
+        db.session.commit()
+        flash("Steam account unlinked.", "success")
     return redirect(url_for("settings"))

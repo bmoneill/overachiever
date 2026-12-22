@@ -9,6 +9,7 @@ from ..helpers.email import send_verification_email
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.user import User
+from ..helpers.oauth import available_providers
 from ._helpers import ALLOW_REGISTRATION
 
 
@@ -76,4 +77,4 @@ def register():
         session["pending_verification_user_id"] = new_user.id
         return redirect(url_for("verify_email_sent"))
 
-    return render_template("register.html")
+    return render_template("register.html", sso_providers=available_providers())

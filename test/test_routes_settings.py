@@ -165,99 +165,18 @@ class TestXboxUnlink:
         assert auth_user.xuid is None
 
 
-class TestSteamLink:
-    """Tests for the ``POST /settings/steam/link`` endpoint."""
+class TestSteamLinkRemoved:
+    """The manual Steam link form was replaced by Steam OpenID."""
 
-    def test_steam_link_empty_input(self, auth_client: FlaskClient) -> None:
-        """Submitting an empty Steam input should redirect back."""
-        response = auth_client.post(
-            "/settings/steam/link",
-            data={"steam_input_type": "steam_id", "steam_input": ""},
-        )
-
-        assert response.status_code == 302
-        assert "/settings" in response.headers["Location"]
-
-    def test_steam_link_non_numeric_steam_id(
+    def test_manual_steam_link_route_gone(
         self, auth_client: FlaskClient
     ) -> None:
-        """A non-numeric value with input_type 'steam_id' should be rejected."""
+        """POST /settings/steam/link no longer exists."""
         response = auth_client.post(
-            "/settings/steam/link",
-            data={"steam_input_type": "steam_id", "steam_input": "abc"},
+            "/settings/steam/link", data={"steam_input": "123"}
         )
 
-        assert response.status_code == 302
-        assert "/settings" in response.headers["Location"]
-
-    def test_steam_link_already_linked(
-        self, auth_client: FlaskClient, auth_user: User, db_session
-    ) -> None:
-        """If the user already has a Steam ID, linking should be rejected."""
-        auth_user.steam_id = "11111111111111111"
-        db_session.commit()
-
-        response = auth_client.post(
-            "/settings/steam/link",
-            data={
-                "steam_input_type": "steam_id",
-                "steam_input": "22222222222222222",
-            },
-        )
-
-        assert response.status_code == 302
-        assert "/settings" in response.headers["Location"]
-
-        db_session.refresh(auth_user)
-        assert auth_user.steam_id == "11111111111111111"
-
-    def test_steam_link_taken_by_other_user(
-        self,
-        auth_client: FlaskClient,
-        auth_user: User,
-        make_user,
-        db_session,
-    ) -> None:
-        """Linking a Steam ID that belongs to another user should be rejected."""
-        other = make_user(
-            username="othersteam",
-            email="othersteam@example.com",
-            password_hash="hash",
-            steam_id="99999999999999999",
-        )
-        db_session.commit()
-
-        response = auth_client.post(
-            "/settings/steam/link",
-            data={
-                "steam_input_type": "steam_id",
-                "steam_input": "99999999999999999",
-            },
-        )
-
-        assert response.status_code == 302
-        assert "/settings" in response.headers["Location"]
-
-        db_session.refresh(auth_user)
-        assert auth_user.steam_id is None
-
-    def test_steam_link_success(
-        self, auth_client: FlaskClient, auth_user: User, db_session
-    ) -> None:
-        """A valid, unclaimed Steam ID should be linked to the user."""
-        response = auth_client.post(
-            "/settings/steam/link",
-            data={
-                "steam_input_type": "steam_id",
-                "steam_input": "76561198000000001",
-            },
-        )
-
-        assert response.status_code == 302
-        assert "/settings" in response.headers["Location"]
-
-        db_session.refresh(auth_user)
-        assert auth_user.steam_id == "76561198000000001"
+        assert response.status_code == 404
 
 
 class TestSteamUnlink:

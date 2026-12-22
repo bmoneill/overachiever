@@ -1,0 +1,12 @@
+            {% if sso_providers %}
+            <div style="display: grid; gap: 0.5rem; margin-top: 1rem">
+                {% for provider in sso_providers %}
+                <a
+                    class="btn btn-outline"
+                    style="text-align: center"
+                    href="{% if provider == 'steam' %}{{ url_for('steam_login') }}{% else %}{{ url_for('sso_login', provider=provider) }}{% endif %}"
+                    >Continue with {{ provider|title }}</a
+                >
+                {% endfor %}
+            </div>
+            {% endif %}

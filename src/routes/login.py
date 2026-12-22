@@ -5,6 +5,7 @@ from flask_login import current_user, login_user
 from werkzeug.security import check_password_hash
 
 from .. import app
+from ..helpers.oauth import available_providers
 from ._helpers import ALLOW_REGISTRATION, get_user_by_username
 
 
@@ -28,8 +29,10 @@ def login():
             return redirect(url_for("login"))
 
         user = get_user_by_username(username)
-        if user is None or not check_password_hash(
-            user.password_hash, password
+        if (
+            user is None
+            or not user.has_usable_password
+            or not check_password_hash(user.password_hash, password)
         ):
             flash("Invalid username or password.", "error")
             return redirect(url_for("login"))
@@ -48,4 +51,8 @@ def login():
         next_page = request.args.get("next")
         return redirect(next_page or url_for("my_games"))
 
-    return render_template("login.html", allow_registration=ALLOW_REGISTRATION)
+    return render_template(
+        "login.html",
+        allow_registration=ALLOW_REGISTRATION,
+        sso_providers=available_providers(),
+    )
