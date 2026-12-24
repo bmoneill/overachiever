@@ -25,6 +25,7 @@ from ..api.sync import (
     sync_user_games,
 )
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -360,6 +361,8 @@ def game_guides(username: str, platform: str, title_id: str):
         note = request.form.get("note", "").strip()
         if not url:
             flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
             guide = Guide(
@@ -450,10 +453,15 @@ def achievement_guides(
         )
 
     if request.method == "POST":
+        if not current_user.is_authenticated:
+            flash("You must be logged in to submit a guide.", "error")
+            return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
         if not url:
             flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
 
