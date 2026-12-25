@@ -102,10 +102,16 @@ The token grants access to the account, so treat it like a password. It lasts
 about two months. When it expires, PlayStation syncing stops and previously
 synced trophies stay visible until you replace it.
 
-Users link their account with their online ID, and must allow anyone to see
-their trophies in their PlayStation privacy settings. Each process sends at most
-100 PSN requests per 15 minutes. If you run more than two gunicorn workers,
-lower `MAX_REQUESTS_PER_WINDOW` in `src/api/psn_client.py`.
+Users link their account with their online ID, and prove that it is theirs by
+adding a one-time code to the "About Me" text of their PSN profile. They must
+allow anyone to see their profile and trophies in their PlayStation privacy
+settings.
+
+Each process sends at most 100 PSN requests per 15 minutes. If you run more than
+two gunicorn workers, lower `MAX_REQUESTS_PER_WINDOW` in
+`src/api/psn_client.py`. Every logged-in user, and all other visitors together,
+may use a third of that. Pages show previously synced trophies once the
+allowance is used up.
 
 ### Disabling User Registration
 

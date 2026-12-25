@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from requests import PreparedRequest, Response
 from requests.adapters import BaseAdapter
+
+from src.api import psn, psn_client
 
 ACCOUNT_ID = "1234567890123456789"
 TITLE_ID = "NPWR10600_00"
@@ -67,3 +71,22 @@ class FakePSN(BaseAdapter):
 
     def close(self) -> None:
         """Nothing to clean up."""
+
+
+@contextmanager
+def connected_psn(fake: FakePSN) -> Iterator[None]:
+    """Let the application use a new client that is connected to *fake*."""
+    create = psn_client._create_psnawp
+
+    def create_with_fake(npsso: str) -> Any:
+        """Create the usual client, then swap its transport."""
+        psnawp = create(npsso)
+        psnawp.authenticator.request_builder.session.mount("https://", fake)
+        return psnawp
+
+    with (
+        patch.object(psn_client, "PSN_NPSSO", "token"),
+        patch.object(psn_client, "_create_psnawp", create_with_fake),
+        patch.object(psn, "psn_client", psn_client.PSNClient()),
+    ):
+        yield

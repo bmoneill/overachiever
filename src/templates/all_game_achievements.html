@@ -54,7 +54,7 @@
                 <div
                     class="achievement"
                     data-name="{{ a.name | lower }}"
-                    data-desc="{{ (a.description or '') | lower }}"
+                    data-desc="{{ (a.description_when_locked or '') | lower }}"
                     data-gamerscore="{{ a.gamerscore if a.gamerscore is not none else 0 }}"
                     data-rarity="{{ a.rarity_percentage if a.rarity_percentage is not none else 100 }}"
                 >
@@ -70,7 +70,7 @@
                     <div class="achievement-info">
                         <div class="achievement-name">{{ a.name }}</div>
                         <div class="achievement-desc">
-                            {{ a.description or "Secret achievement" }}
+                            {{ a.description_when_locked or "Secret achievement" }}
                         </div>
                         {% if a.rarity_percentage is not none %}
                         <div class="achievement-rarity">

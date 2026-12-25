@@ -120,7 +120,7 @@ def public_game_guides(platform, title_id):
                 {
                     "achievement_id": ach.achievement_id,
                     "achievement_name": ach.achievement_name,
-                    "achievement_description": ach.description,
+                    "achievement_description": ach.description_when_locked,
                     "guides": [],
                 }
             )

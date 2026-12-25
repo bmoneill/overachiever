@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 import requests
-from psn_fakes import ACCOUNT_ID, TITLE_ID, FakePSN
+from psn_fakes import ACCOUNT_ID, TITLE_ID, FakePSN, connected_psn
 
 from src.api import psn, psn_client
 from src.api.achievement_api import AchievementAPIError
@@ -112,22 +112,10 @@ def _handler(path: str, query: dict[str, list[str]]) -> tuple[int, Any]:
 
 
 @pytest.fixture(autouse=True)
-def server() -> Generator[FakePSN]:
+def server(db_session) -> Generator[FakePSN]:
     """Run each test with a new client connected to a fake PSN."""
     fake = FakePSN(_handler)
-    create = psn_client._create_psnawp
-
-    def create_with_fake(npsso: str):
-        """Create the usual client, then swap its transport."""
-        psnawp = create(npsso)
-        psnawp.authenticator.request_builder.session.mount("https://", fake)
-        return psnawp
-
-    with (
-        patch.object(psn_client, "PSN_NPSSO", "token"),
-        patch.object(psn_client, "_create_psnawp", create_with_fake),
-        patch.object(psn, "psn_client", psn_client.PSNClient()),
-    ):
+    with connected_psn(fake):
         yield fake
 
 
@@ -231,6 +219,26 @@ class TestPSNProfileAPI:
         server.handler = lambda path, query: (500, {})
         with pytest.raises(ProfileAPIError):
             PSNProfileAPI().get_user_profile(ACCOUNT_ID)
+
+    def test_about_me_is_not_cached(self, server: FakePSN) -> None:
+        """A change must be found although the profile is cached."""
+        text = "old"
+        server.handler = lambda path, query: (200, {"aboutMe": text})
+        api = PSNProfileAPI()
+
+        api.get_user_profile(ACCOUNT_ID)
+        text = "new"
+
+        assert api.get_about_me(ACCOUNT_ID) == "new"
+
+    def test_refusal_is_a_profile_error(self, server: FakePSN) -> None:
+        """Pages only expect this type, and would fail with any other."""
+        with (
+            patch.object(psn_client, "MAX_VISITOR_REQUESTS_PER_WINDOW", 0),
+            pytest.raises(ProfileAPIError, match="Too many requests"),
+        ):
+            PSNProfileAPI().get_user_profile(ACCOUNT_ID)
+        assert server.calls == []
 
 
 class TestPSNSync:
