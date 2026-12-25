@@ -87,10 +87,8 @@ def mock_image_cache() -> Generator:
     definition.
     """
     targets = [
-        "src.api.psn.get_image_path",
         "src.api.steam.get_image_path",
         "src.api.xbox.get_image_path",
-        "src.api.sync.get_image_path",
         "src.helpers.image_cache.get_image_path",
     ]
     patches = [patch(t, side_effect=_fake_get_image_path) for t in targets]

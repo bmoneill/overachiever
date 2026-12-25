@@ -100,7 +100,7 @@ def showcase_add_achievement():
 
     db_achievement = Achievement.find_by_platform(
         int(platform_id),
-        int(title_id),
+        str(title_id),
         str(achievement_id),
     )
 

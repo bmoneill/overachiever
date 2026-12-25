@@ -11,7 +11,7 @@ from psnawp_api import PSNAWP
 from psnawp_api.models import User as PSNUser
 from psnawp_api.models.trophies import PlatformType, Trophy, TrophyTitle
 
-from ..helpers.image_cache import get_image_path
+from ..helpers.image_cache import try_get_image_path
 from ..helpers.platform import PLATFORM_PSN
 from .achievement_api import AchievementAPI, AchievementData
 from .profile import Profile, ProfileAPI, ProfileAPIError
@@ -110,11 +110,7 @@ class PSNAchievementAPI(AchievementAPI):
             description="" if secret else trophy.trophy_detail or "",
             locked_description="Hidden trophy." if secret else "",
             rarity=float(earn_rate) if earn_rate is not None else None,
-            image_url=(
-                get_image_path(trophy.trophy_icon_url)
-                if trophy.trophy_icon_url
-                else None
-            ),
+            image_url=try_get_image_path(trophy.trophy_icon_url),
             unlocked=unlocked,
             time_unlocked=(
                 earned_at.isoformat() if unlocked and earned_at else None
@@ -197,5 +193,5 @@ class PSNProfileAPI(ProfileAPI):
         return Profile(
             platform_id=PLATFORM_PSN,
             name=data.get("onlineId", ""),
-            image_url=get_image_path(avatar_url) if avatar_url else "",
+            image_url=try_get_image_path(avatar_url) or "",
         )

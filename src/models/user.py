@@ -25,3 +25,8 @@ class User(UserMixin, db.Model):
     display_gamertags = db.Column(db.Boolean, default=False)
     achievement_count = db.Column(db.Integer, default=0)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
+
+
+# An index, unlike a column constraint, can be added to an existing SQLite
+# table.  Any number of users may still have no PSN account.
+PSN_ID_INDEX = db.Index("uq_users_psn_id", User.psn_id, unique=True)

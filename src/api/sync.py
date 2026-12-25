@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 from flask import url_for
 
-from ..helpers.image_cache import get_image_path
+from ..helpers.image_cache import try_get_image_path
 from ..helpers.platform import (
     PLATFORM_PSN,
     PLATFORM_STEAM,
@@ -71,12 +71,15 @@ def _upsert_title(
             name=name,
             platform=platform,
             platform_title_id=str(platform_title_id),
-            image_url=get_image_path(image_url) if image_url else None,
+            image_url=try_get_image_path(image_url),
             media_type=media_type or None,
             total_achievements=total_achievements,
         )
         db.session.add(db_title)
         db.session.flush()
+    elif db_title.image_url is None:
+        # The cover could not be downloaded before, or was not known.
+        db_title.image_url = try_get_image_path(image_url)
 
     return db_title
 
@@ -369,11 +372,14 @@ def _sync_psn_games(user: User) -> None:
             platform_title_id=title.np_communication_id,
             name=title.title_name or "Unknown Title",
             image_url=title.title_icon_url,
-            media_type=title.np_service_name,
-            total_achievements=(
-                defined.bronze + defined.silver + defined.gold + defined.platinum
-            ),
         )
+        # Expansions add trophies, and titles created by submitting a guide
+        # have no service name, so refresh both on existing rows too.
+        db_title.total_achievements = (
+            defined.bronze + defined.silver + defined.gold + defined.platinum
+        )
+        if title.np_service_name:
+            db_title.media_type = title.np_service_name
 
         _upsert_user_title(
             user_id=user.id,

@@ -2,6 +2,7 @@
 
 from flask import flash, redirect, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 from werkzeug.wrappers import Response
 
 from .. import app
@@ -38,7 +39,13 @@ def psn_link() -> Response:
         return redirect(url_for("settings"))
 
     current_user.psn_id = account_id
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Someone else linked the same account after the check above.
+        db.session.rollback()
+        flash("This PSN account is already linked to another user.", "error")
+        return redirect(url_for("settings"))
 
     flash("PSN account linked successfully!", "success")
     return redirect(url_for("settings"))

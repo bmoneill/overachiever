@@ -2,12 +2,16 @@
 Image cache helper module.
 """
 
+import contextlib
 import hashlib
+import logging
 import os
 import socket
 
 import requests
 from flask import request
+
+logger = logging.getLogger(__name__)
 
 IMAGE_CACHE_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "img")
 
@@ -18,6 +22,9 @@ def get_image_path(image_url: str) -> str:
 
     The filename is derived from the SHA-256 hash of the URL, which is stable
     across process restarts (unlike Python's built-in ``hash()``).
+
+    Raises :class:`OSError` if the image cannot be downloaded or saved.  This
+    includes every ``requests`` exception.
     """
 
     base = f"{request.host_url}/static/img"
@@ -29,16 +36,48 @@ def get_image_path(image_url: str) -> str:
     target_path = f"{IMAGE_CACHE_DIR}/{url_hash}"
 
     if not os.path.exists(target_path):
-        with open(target_path, "wb") as f:
-            response = requests.get(image_url, stream=True, timeout=10)
-            for block in response.iter_content(1024):
-                if not block:
-                    break
-                f.write(block)
+        try:
+            with open(target_path, "wb") as f:
+                response = requests.get(image_url, stream=True, timeout=10)
+                for block in response.iter_content(1024):
+                    if not block:
+                        break
+                    f.write(block)
+        except OSError:
+            # A partial file would be treated as cached from now on.
+            with contextlib.suppress(OSError):
+                os.remove(target_path)
+            raise
 
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.connect(("localhost", 9800))
-        s.sendall(bytes(target_path, "utf-8") + b"\n")
-        s.close()
+        _request_compression(target_path)
 
     return f"{base}/{url_hash}"
+
+
+def _request_compression(path: str) -> None:
+    """Ask the compressor service to shrink an image.
+
+    The image is usable without this, so failures are only logged.
+    """
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.connect(("localhost", 9800))
+        s.sendall(bytes(path, "utf-8") + b"\n")
+    except OSError as exc:
+        logger.warning("Could not reach the image compressor: %s", exc)
+    finally:
+        s.close()
+
+
+def try_get_image_path(image_url: str | None) -> str | None:
+    """Return the cached image path, or ``None`` if there is no image.
+
+    Use this where a missing image should not stop the page from loading.
+    """
+    if not image_url:
+        return None
+    try:
+        return get_image_path(image_url)
+    except OSError as exc:
+        logger.warning("Could not cache an image: %s", type(exc).__name__)
+        return None

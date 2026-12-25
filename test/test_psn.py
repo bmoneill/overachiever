@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import requests
 from psn_fakes import ACCOUNT_ID, TITLE_ID, FakePSN
 
 from src.api import psn, psn_client
@@ -19,6 +20,7 @@ from src.api.sync import (
     sync_user_games,
 )
 from src.helpers.platform import PLATFORM_PSN
+from src.models import db
 from src.models.title import Title
 from src.models.user_title import UserTitle
 
@@ -219,7 +221,7 @@ class TestPSNProfileAPI:
 
     def test_profile(self) -> None:
         """The profile should include the name and large avatar."""
-        with patch.object(psn, "get_image_path", side_effect=lambda u: u):
+        with patch.object(psn, "try_get_image_path", side_effect=lambda u: u):
             profile = PSNProfileAPI().get_user_profile(ACCOUNT_ID)
         assert profile.name == "Ben"
         assert profile.image_url == "https://example.test/l.png"
@@ -250,6 +252,43 @@ class TestPSNSync:
         assert progress.progress_percentage == 40
         assert progress.last_played == "2024-05-06T07:08:09+00:00"
         assert user.achievement_count == 2
+
+    def test_sync_games_refreshes_existing_title(self, make_user) -> None:
+        """Stale totals and missing details should be corrected."""
+        db.session.add(
+            Title(
+                name="From A Guide",
+                platform=PLATFORM_PSN,
+                platform_title_id=TITLE_ID,
+                total_achievements=1,
+            )
+        )
+        user = make_user(psn_id=ACCOUNT_ID)
+
+        assert sync_user_games(user) == []
+
+        title = Title.find_by_platform(PLATFORM_PSN, TITLE_ID)
+        assert title.total_achievements == 3
+        assert title.media_type == "trophy"
+        assert title.image_url
+
+    def test_image_failures_do_not_stop_sync(self, make_user) -> None:
+        """Games, trophies and profiles should load without their images."""
+        user = make_user(psn_id=ACCOUNT_ID)
+        with patch(
+            "src.helpers.image_cache.get_image_path",
+            side_effect=requests.exceptions.ConnectTimeout,
+        ):
+            assert sync_user_games(user) == []
+            sync_title_achievements(user, PLATFORM_PSN, TITLE_ID)
+            assert PSNProfileAPI().get_user_profile(ACCOUNT_ID).image_url == ""
+
+        title = Title.find_by_platform(PLATFORM_PSN, TITLE_ID)
+        assert title.image_url is None
+        assert title.achievements.count() == 3
+
+        sync_user_games(user)
+        assert title.image_url is not None
 
     def test_sync_games_reports_errors(self, make_user, server) -> None:
         """A PSN failure should be returned with its platform name."""
