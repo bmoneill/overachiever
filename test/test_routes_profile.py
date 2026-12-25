@@ -9,12 +9,16 @@ network I/O occurs during tests.
 
 from __future__ import annotations
 
+from typing import Callable
 from unittest.mock import patch
 
+import pytest
 from flask.testing import FlaskClient
 
+from src.models.pinned_game import PinnedGame
 from src.models.user import User
 from src.models.user_follow import UserFollow
+from src.models.user_title import UserTitle
 
 # ------------------------------------------------------------------
 # GET /profile/<username>
@@ -43,6 +47,35 @@ class TestProfilePage:
         response = client.get("/profile/alice")
 
         assert response.status_code == 200
+
+    @pytest.mark.parametrize("progress", [None, 5])
+    def test_pinned_game_with_unknown_progress(
+        self,
+        client: FlaskClient,
+        make_user,
+        make_title,
+        db_session,
+        progress: int | None,
+    ) -> None:
+        """Regression test: the page failed if the progress was unknown."""
+        user = make_user(username="alice", email="alice@example.com")
+        title = make_title(name="Portal", total_achievements=10)
+        db_session.add_all(
+            [
+                PinnedGame(user_id=user.id, title_id=title.id),
+                UserTitle(
+                    user_id=user.id,
+                    title_id=title.id,
+                    current_achievements=progress,
+                ),
+            ]
+        )
+        db_session.commit()
+
+        response = client.get("/profile/alice")
+
+        assert response.status_code == 200
+        assert f"{progress or 0} / 10" in response.text
 
     def test_profile_nonexistent_user_aborts(
         self,
@@ -153,6 +186,28 @@ class TestFollowUser:
             followed_id=target.id,
         ).first()
         assert follow is not None
+
+    def test_double_click(
+        self,
+        auth_client: FlaskClient,
+        auth_user: User,
+        make_user,
+        db_session,
+        run_before_insert: Callable[[str, str], None],
+    ) -> None:
+        """Regression test: one of two identical requests got a 500."""
+        target = make_user(username="target", email="target@example.com")
+        db_session.commit()
+        run_before_insert(
+            "user_follows",
+            "INSERT INTO user_follows (follower_id, followed_id)"
+            f" VALUES ({auth_user.id}, {target.id})",
+        )
+
+        response = auth_client.post("/profile/target/follow")
+
+        assert response.status_code == 302
+        assert UserFollow.query.count() == 1
 
     def test_follow_self_fails(
         self,

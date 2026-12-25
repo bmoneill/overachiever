@@ -2,13 +2,15 @@ services:
   web:
     build: .
     ports:
-      - "5000:5000"
+      - "5000:8001"
     env_file:
       - .env
     volumes:
       - db-data:/app/data
+      - image-cache:/app/src/static/img
       - ./static:/app/static
     restart: unless-stopped
 
 volumes:
   db-data:
+  image-cache:

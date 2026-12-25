@@ -27,7 +27,7 @@
             <form
                 class="auth-form"
                 method="POST"
-                action="{{ url_for('login') }}"
+                action="{{ url_for('login', next=next_page) }}"
             >
                 <label for="username">Username</label>
                 <input

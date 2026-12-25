@@ -14,6 +14,7 @@ detection, and the per-user cap enforced by the route constants
 
 from __future__ import annotations
 
+import pytest
 from flask.testing import FlaskClient
 
 from src.models.pinned_achievement import PinnedAchievement
@@ -447,3 +448,53 @@ class TestRemoveAchievement:
 
         assert response.status_code == 302
         assert db_session.get(PinnedAchievement, pinned_achievement_id) is None
+
+
+# ------------------------------------------------------------------
+# Input that does not come from our own pages
+# ------------------------------------------------------------------
+
+ALL_PATHS = [
+    "/showcase/add-game",
+    "/showcase/remove-game",
+    "/showcase/add-achievement",
+    "/showcase/remove-achievement",
+]
+
+
+class TestUnexpectedInput:
+    """Regression tests for values that used to be trusted."""
+
+    @pytest.mark.parametrize("path", ALL_PATHS)
+    @pytest.mark.parametrize(
+        ("target", "expected"),
+        [
+            ("/profile/testuser", "/profile/testuser"),
+            ("https://evil.example/", "/my-games"),
+            ("//evil.example/", "/my-games"),
+        ],
+    )
+    def test_redirects_stay_on_this_site(
+        self, auth_client: FlaskClient, path: str, target: str, expected: str
+    ) -> None:
+        """All four routes redirected to any website."""
+        response = auth_client.post(path, data={"redirect_url": target})
+
+        assert response.headers["Location"] == expected
+
+    @pytest.mark.parametrize("path", ALL_PATHS)
+    @pytest.mark.parametrize("value", ["abc", "-1", "1.5", "9" * 30, "\x00"])
+    def test_malformed_ids_are_reported(
+        self, auth_client: FlaskClient, path: str, value: str
+    ) -> None:
+        """IDs that are not numbers, or too large, caused a 500."""
+        names = ["platform_id", "title_id", "achievement_id"]
+        names += ["pinned_game_id", "pinned_achievement_id"]
+        for data in (
+            dict.fromkeys(names, value),
+            dict.fromkeys(names, value) | {"platform_id": "1"},
+        ):
+            assert auth_client.post(path, data=data).status_code == 302
+
+        assert PinnedGame.query.count() == 0
+        assert PinnedAchievement.query.count() == 0

@@ -70,6 +70,21 @@ Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
 `localhost`. To use another domain, set `TRUSTED_HOSTS` in your `.env` file to a
 comma-separated list of host names. All other requests get a `400 Bad Request`.
 
+### Secret Key
+
+`SECRET_KEY` protects user sessions, so the application does not start without
+one. Generate it and add it to your `.env` file:
+
+```shell
+python3 -c 'import secrets; print(secrets.token_hex())'
+```
+
+### Serving Without HTTPS
+
+Browsers only send the session cookie over HTTPS, and to `localhost` (except
+Safari). If logging in has no effect because you serve the site over plain HTTP,
+set `SESSION_COOKIE_SECURE` to `false` in your `.env` file.
+
 ### Disabling User Registration
 
 User registration is disabled by default to protect API rate limits.

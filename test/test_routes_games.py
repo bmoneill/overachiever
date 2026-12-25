@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from typing import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 from flask.testing import FlaskClient
 
+from src.models.achievement import Achievement
 from src.models.guide import Guide
+from src.models.title import Title
 from src.models.user_achievement import UserAchievement
 from src.models.user_title import UserTitle
+from src.routes.games import (
+    find_other_platform_achievement_entries,
+    find_other_platform_titles,
+)
 
 GUIDE_PATHS = [
     "/games/anyone/steam/440/guides",
@@ -21,6 +28,35 @@ GUIDE_PATHS = [
 @pytest.mark.parametrize("path", GUIDE_PATHS)
 class TestGuideSubmission:
     """Tests for submitting a guide URL."""
+
+    @pytest.fixture(autouse=True)
+    def _existing_achievement(
+        self, db_session, make_title, make_achievement
+    ) -> None:
+        """Create the game and achievement that the paths refer to."""
+        title = make_title(platform=2, platform_title_id="440")
+        make_achievement(title=title, achievement_id="1")
+        db_session.commit()
+
+    @pytest.mark.parametrize(
+        "url",
+        ["", "example.com", "javascript:alert(1)", "data:text/html,x"]
+        + ["ftp://example.com/", "https://", "http://["],
+    )
+    @patch("src.routes.games.fetch_public_text")
+    def test_only_web_links_are_accepted(
+        self,
+        mock_fetch: MagicMock,
+        auth_client: FlaskClient,
+        path: str,
+        url: str,
+    ) -> None:
+        """Regression test: ``javascript:`` links could be submitted."""
+        response = auth_client.post(path, data={"url": url})
+
+        assert response.status_code == 302
+        mock_fetch.assert_not_called()
+        assert Guide.query.count() == 0
 
     @patch("src.routes.games.fetch_public_text")
     def test_anonymous_submission_fetches_nothing(
@@ -56,6 +92,73 @@ class TestGuideSubmission:
 
         connect.assert_not_called()
         assert Guide.query.one().title is None
+
+
+class TestUnknownGames:
+    """Guides belong to games and achievements that really exist."""
+
+    @pytest.mark.parametrize("path", GUIDE_PATHS)
+    @pytest.mark.parametrize("game_exists", [False, True])
+    @patch("src.routes.games.fetch_public_text", return_value="")
+    def test_nothing_can_be_made_up(
+        self,
+        mock_fetch: MagicMock,
+        auth_client: FlaskClient,
+        db_session,
+        make_title,
+        game_exists: bool,
+        path: str,
+    ) -> None:
+        """Regression test: this put any text on the public list of games."""
+        if game_exists:
+            make_title(platform=2, platform_title_id="440")
+            db_session.commit()
+        query = {"game_name": "BUY PILLS", "achievement_name": "BUY PILLS"}
+
+        auth_client.post(
+            path, query_string=query, data={"url": "https://example.com/"}
+        )
+        page = auth_client.get(path, query_string=query, follow_redirects=True)
+
+        assert "BUY PILLS" not in page.text
+        assert Title.query.count() == game_exists
+        assert Achievement.query.count() == 0
+
+    def test_names_are_not_patterns(
+        self, db_session, make_title, make_achievement
+    ) -> None:
+        """Regression test: a game named "%" matched every other game."""
+        make_title(platform=2, name="Portal")
+        halo = make_title(platform=2, name="HALO")
+        achievement = make_achievement(title=halo, achievement_name="First")
+
+        assert find_other_platform_titles("%", 1) == []
+        assert find_other_platform_achievement_entries("%", "%", 1) == []
+        entries = find_other_platform_achievement_entries("Halo", "FIRST", 1)
+        assert [entry["achievement"] for entry in entries] == [achievement]
+
+
+class TestLibraryPage:
+    """Tests for the list of a player's games."""
+
+    def test_query_count(
+        self,
+        client: FlaskClient,
+        db_session,
+        auth_user,
+        make_title,
+        record_queries: Callable,
+    ) -> None:
+        """Regression test: one query was sent for every game."""
+        for _ in range(20):
+            title = make_title()
+            db_session.add(UserTitle(user_id=auth_user.id, title_id=title.id))
+        db_session.commit()
+
+        with record_queries() as queries:
+            assert client.get("/games/testuser").status_code == 200
+
+        assert len(queries) <= 10
 
 
 class TestMediaTypeIsNotTakenFromTheUrl:

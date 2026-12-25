@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import batched
-from typing import Any
 
-from ..helpers.transactions import save
+from ..helpers.transactions import save, update_row
 from ..models import db
 from ..models.title import Title
 from ..models.user_title import UserTitle
@@ -23,10 +22,10 @@ class LibraryEntry:
     """
 
     platform_title_id: str
-    name: str
+    name: str | None = None
     image_path: str | None = None
     media_type: str | None = None
-    total_achievements: int = 0
+    total_achievements: int | None = None
     current_achievements: int | None = None
     progress_percentage: int | None = None
     last_played: str = ""
@@ -55,19 +54,21 @@ def save_library(
             if title_id not in titles:
                 titles[title_id] = _new_title(platform, entry)
             else:
-                # Both may have been missing or wrong so far.
-                _update(
+                # These may have been missing or wrong so far.
+                update_row(
                     titles[title_id],
+                    name=entry.name or None,
                     image_url=entry.image_path,
                     media_type=entry.media_type or None,
                 )
+                titles[title_id].raise_total(entry.total_achievements)
 
             if title_id not in user_titles:
                 user_titles[title_id] = _new_user_title(
                     user_id, titles[title_id], entry
                 )
             else:
-                _update(
+                update_row(
                     user_titles[title_id],
                     current_achievements=entry.current_achievements,
                     progress_percentage=entry.progress_percentage,
@@ -104,12 +105,12 @@ def _load_user_titles(user_id: int, platform: int) -> dict[str, UserTitle]:
 def _new_title(platform: int, entry: LibraryEntry) -> Title:
     """Add a :class:`Title` for ``entry`` to the session."""
     title = Title(
-        name=entry.name,
+        name=entry.name or "Unknown Title",
         platform=platform,
         platform_title_id=entry.platform_title_id,
         image_url=entry.image_path,
         media_type=entry.media_type or None,
-        total_achievements=entry.total_achievements,
+        total_achievements=entry.total_achievements or 0,
     )
     db.session.add(title)
     return title
@@ -128,10 +129,3 @@ def _new_user_title(
     )
     db.session.add(user_title)
     return user_title
-
-
-def _update(row: db.Model, **values: Any) -> None:
-    """Set the columns of ``row`` whose new value is known and different."""
-    for column, value in values.items():
-        if value is not None and getattr(row, column) != value:
-            setattr(row, column, value)

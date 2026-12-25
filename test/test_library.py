@@ -103,6 +103,44 @@ class TestSaveLibrary:
         assert title.image_url == "/static/img/7"
         assert title.media_type == "Game"
 
+    def test_corrects_name(self, user: User, make_title, db_session) -> None:
+        """Regression test: made-up names stayed after a sync."""
+        title = make_title(
+            platform=PLATFORM_XBOX, platform_title_id="7", name="BUY PILLS"
+        )
+        db_session.commit()
+
+        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        assert title.name == "Game 7"
+
+        save_library(user.id, PLATFORM_XBOX, [LibraryEntry("7")])
+        assert title.name == "Game 7"
+
+    @pytest.mark.parametrize(
+        ("reported", "expected"), [(12, 12), (8, 10), (0, 10), (None, 10)]
+    )
+    def test_total_only_grows(
+        self, user: User, reported: int | None, expected: int
+    ) -> None:
+        """Regression test: achievements added to a game were not counted.
+
+        The platforms sometimes report no total, or one that is too low.
+        """
+        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(
+            user.id, PLATFORM_XBOX, [_entry(total_achievements=reported)]
+        )
+
+        assert Title.query.one().total_achievements == expected
+
+    def test_name_is_not_required(self, user: User) -> None:
+        """Games are listed even if the platform does not name them."""
+        save_library(user.id, PLATFORM_XBOX, [LibraryEntry("7")])
+
+        title = Title.query.one()
+        assert title.name == "Unknown Title"
+        assert title.total_achievements == 0
+
     def test_rows_of_others_are_untouched(self, user: User, make_user) -> None:
         """Users share titles, but not their progress.  IDs are per platform."""
         other = make_user()

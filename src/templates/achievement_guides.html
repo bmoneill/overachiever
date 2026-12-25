@@ -117,7 +117,7 @@
             <p class="subtitle">Guides for {{ achievement_name }}</p>
             <a
                 class="back-link"
-                href="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id, game_name=game_name, media_type=media_type) }}"
+                href="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id) }}"
                 >&larr; Back to achievements</a
             >
 
@@ -216,7 +216,7 @@
                             <input type="checkbox" />
                             {% if entry.achievement %}
                             <a
-                                href="{{ url_for('achievement_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, achievement_id=entry.achievement.achievement_id, game_name=entry.title.name, achievement_name=entry.achievement.achievement_name, media_type=entry.title.media_type or '') }}"
+                                href="{{ url_for('achievement_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, achievement_id=entry.achievement.achievement_id) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
@@ -229,7 +229,7 @@
                             </a>
                             {% else %}
                             <a
-                                href="{{ url_for('game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, game_name=entry.title.name, media_type=entry.title.media_type or '') }}"
+                                href="{{ url_for('game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
@@ -254,7 +254,7 @@
                 <h2>Submit a Guide</h2>
                 <form
                     method="POST"
-                    action="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=achievement_id, game_name=game_name, achievement_name=achievement_name, media_type=media_type) }}"
+                    action="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=achievement_id) }}"
                 >
                     <div class="form-row">
                         <input

@@ -142,7 +142,16 @@ class TestTitleSync:
 
     def test_simultaneous_first_syncs(self, user: User, db_path: Path) -> None:
         """An achievement created in the meantime is used, not duplicated."""
-        db.session.add(Title(name="G1", platform=2, platform_title_id="1"))
+        db.session.add(
+            Title(
+                name="G1",
+                platform=2,
+                platform_title_id="1",
+                # Correct already, so that nothing is written before the
+                # achievement.
+                total_achievements=1,
+            )
+        )
         db.session.commit()
         interfered = _once_before_insert(
             "achievements",

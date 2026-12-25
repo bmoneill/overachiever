@@ -11,14 +11,22 @@ from __future__ import annotations
 
 import hashlib
 import os
-from typing import Callable, Generator
+from contextlib import contextmanager
+from typing import Callable, Generator, Iterator
 from unittest.mock import patch
 
 import pytest
 from flask import Flask, g
 from flask.testing import FlaskClient
+from sqlalchemy import event
 from werkzeug.security import generate_password_hash
 
+# The application reads these when it is imported.  They are set here so that
+# the tests neither need a .env file nor depend on what it contains.
+os.environ["SECRET_KEY"] = "testing-secret-key"
+os.environ["ALLOW_REGISTRATION"] = "true"
+
+from src.api import sync
 from src.api.api_request import API_CACHE
 from src.models import db as _db
 from src.models.achievement import Achievement
@@ -110,15 +118,61 @@ def _mock_mail_client() -> Generator:
 
 @pytest.fixture(autouse=True)
 def _clear_api_cache() -> Generator:
-    """Keep cached API responses from leaking into other tests."""
+    """Keep cached data from leaking into other tests."""
     API_CACHE.clear()
+    sync._icon_lookup.clear()
     yield
     API_CACHE.clear()
+    sync._icon_lookup.clear()
 
 
 # ------------------------------------------------------------------
 # Convenience helpers available to all test modules
 # ------------------------------------------------------------------
+
+
+@pytest.fixture()
+def record_queries(db_session) -> Callable:
+    """Return a context manager that yields a list of the queries sent."""
+
+    @contextmanager
+    def _record() -> Iterator[list[str]]:
+        queries: list[str] = []
+
+        def listener(_conn, _cursor, sql, *_args) -> None:
+            queries.append(sql)
+
+        event.listen(_db.engine, "before_cursor_execute", listener)
+        try:
+            yield queries
+        finally:
+            event.remove(_db.engine, "before_cursor_execute", listener)
+
+    return _record
+
+
+@pytest.fixture()
+def run_before_insert(db_session) -> Iterator[Callable[[str, str], None]]:
+    """Return a function that lets another request be faster.
+
+    It takes a table, and an SQL statement to run right before the next row is
+    inserted into that table.
+    """
+    listeners = []
+
+    def _run(table: str, statement: str) -> None:
+        pending = [statement]
+
+        def listener(_conn, cursor, sql, *_args) -> None:
+            if pending and sql.startswith(f"INSERT INTO {table} "):
+                cursor.connection.execute(pending.pop())
+
+        event.listen(_db.engine, "before_cursor_execute", listener)
+        listeners.append(listener)
+
+    yield _run
+    for listener in listeners:
+        event.remove(_db.engine, "before_cursor_execute", listener)
 
 
 @pytest.fixture()

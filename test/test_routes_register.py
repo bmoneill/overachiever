@@ -7,6 +7,7 @@ successful account creation, and the ``ALLOW_REGISTRATION`` toggle.
 
 from __future__ import annotations
 
+from typing import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -171,6 +172,38 @@ class TestRegisterUsernames:
 
         assert response.headers["Location"].endswith("/register")
         assert User.query.count() == 0
+        mock_send.assert_not_called()
+
+
+class TestRegisterTwice:
+    """The form can be submitted twice, e.g. by a double click."""
+
+    @patch("src.routes.register.send_verification_email")
+    def test_second_request_is_told_that_the_name_is_taken(
+        self,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        db_session,
+        run_before_insert: Callable[[str, str], None],
+    ) -> None:
+        """Regression test: one of two identical requests got a 500."""
+        run_before_insert(
+            "users",
+            "INSERT INTO users (username, email, password_hash,"
+            " email_verified) VALUES ('newcomer', 's@example.com', 'h', 0)",
+        )
+        response = client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": "s@example.com",
+                "password": "secret123",
+            },
+            follow_redirects=True,
+        )
+
+        assert response.status_code == 200
+        assert "already taken" in response.text
         mock_send.assert_not_called()
 
 

@@ -380,7 +380,7 @@
                             >
                                 {% if game.title.platform in platform_slugs %}
                                 <a
-                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[game.title.platform], title_id=game.title.platform_title_id, game_name=game.title.name) }}"
+                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[game.title.platform], title_id=game.title.platform_title_id) }}"
                                 >
                                     <img
                                         class="platform-icon"
@@ -419,7 +419,7 @@
                             <input
                                 type="hidden"
                                 name="redirect_url"
-                                value="{{ request.url }}"
+                                value="{{ url_for('profile', username=target_user.username) }}"
                             />
                             <button
                                 type="submit"
@@ -462,7 +462,7 @@
                                 {% if ach.achievement.platform_id in
                                 platform_slugs %}
                                 <a
-                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[ach.achievement.platform_id], title_id=ach.achievement.platform_title_id, game_name=ach.achievement.game_name) }}"
+                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[ach.achievement.platform_id], title_id=ach.achievement.platform_title_id) }}"
                                 >
                                     <img
                                         class="platform-icon"
@@ -494,7 +494,7 @@
                             <input
                                 type="hidden"
                                 name="redirect_url"
-                                value="{{ request.url }}"
+                                value="{{ url_for('profile', username=target_user.username) }}"
                             />
                             <button
                                 type="submit"

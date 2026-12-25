@@ -11,6 +11,8 @@ from flask import flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from .. import app
+from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.redirects import local_path_or
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.pinned_achievement import PinnedAchievement
@@ -25,18 +27,17 @@ MAX_PINNED_ACHIEVEMENTS = 5
 @login_required
 def showcase_add_game():
     """Add a game to the current user's profile showcase."""
-    platform_id = request.form.get("platform_id", "")
+    platform_id = request.form.get("platform_id", type=int)
     title_id = request.form.get("title_id", "")
-    redirect_url = request.form.get("redirect_url", url_for("my_games"))
+    redirect_url = local_path_or(
+        request.form.get("redirect_url"), url_for("my_games")
+    )
 
-    if not platform_id or not title_id:
+    if platform_id not in PLATFORM_ID_MAP or not title_id:
         flash("Missing game information.", "error")
         return redirect(redirect_url)
 
-    db_title = Title.find_by_platform(
-        int(platform_id),
-        str(title_id),
-    )
+    db_title = Title.find_by_platform(platform_id, title_id)
 
     if db_title is None:
         flash("Game not found in the database.", "error")
@@ -71,7 +72,9 @@ def showcase_add_game():
 def showcase_remove_game():
     """Remove a game from the current user's profile showcase."""
     pinned_game_id = request.form.get("pinned_game_id", "")
-    redirect_url = request.form.get("redirect_url", url_for("my_games"))
+    redirect_url = local_path_or(
+        request.form.get("redirect_url"), url_for("my_games")
+    )
 
     if not pinned_game_id:
         flash("Missing game information.", "error")
@@ -89,19 +92,21 @@ def showcase_remove_game():
 @login_required
 def showcase_add_achievement():
     """Add an achievement to the current user's profile showcase."""
-    platform_id = request.form.get("platform_id", "")
+    platform_id = request.form.get("platform_id", type=int)
     title_id = request.form.get("title_id", "")
     achievement_id = request.form.get("achievement_id", "")
-    redirect_url = request.form.get("redirect_url", url_for("my_games"))
+    redirect_url = local_path_or(
+        request.form.get("redirect_url"), url_for("my_games")
+    )
 
-    if not platform_id or not title_id or not achievement_id:
+    if platform_id not in PLATFORM_ID_MAP or not title_id or not achievement_id:
         flash("Missing achievement information.", "error")
         return redirect(redirect_url)
 
     db_achievement = Achievement.find_by_platform(
-        int(platform_id),
-        int(title_id),
-        str(achievement_id),
+        platform_id,
+        title_id,
+        achievement_id,
     )
 
     if db_achievement is None:
@@ -138,7 +143,9 @@ def showcase_add_achievement():
 def showcase_remove_achievement():
     """Remove an achievement from the current user's profile showcase."""
     pinned_achievement_id = request.form.get("pinned_achievement_id", "")
-    redirect_url = request.form.get("redirect_url", url_for("my_games"))
+    redirect_url = local_path_or(
+        request.form.get("redirect_url"), url_for("my_games")
+    )
 
     if not pinned_achievement_id:
         flash("Missing achievement information.", "error")

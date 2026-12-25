@@ -8,12 +8,14 @@ from flask import jsonify, request
 from flask_login import current_user, login_required
 
 from .. import app
+from ..helpers.transactions import save
 from ..models import db
 from ..models.guide import Guide
 from ..models.guide_rating import GuideRating
+from ._helpers import MAX_ID
 
 
-@app.route("/api/guides/<int:guide_id>/rate", methods=["POST"])
+@app.route(f"/api/guides/<int(max={MAX_ID}):guide_id>/rate", methods=["POST"])
 @login_required
 def rate_guide(guide_id: int):
     """
@@ -36,30 +38,36 @@ def rate_guide(guide_id: int):
     if guide is None:
         return jsonify({"error": "Guide not found."}), 404
 
-    payload = request.get_json(silent=True) or {}
-    if "rating" not in payload or not isinstance(payload["rating"], bool):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(
+        payload.get("rating"), bool
+    ):
         return jsonify({"error": "Field 'rating' (boolean) is required."}), 400
 
     new_rating: bool = payload["rating"]
     user_id: int = current_user.id
 
-    existing: GuideRating | None = GuideRating.query.filter_by(
-        guide_id=guide_id, user_id=user_id
-    ).first()
+    def write() -> None:
+        """Create, update or remove the user's vote."""
+        existing: GuideRating | None = GuideRating.query.filter_by(
+            guide_id=guide_id, user_id=user_id
+        ).first()
 
-    if existing is None:
-        # No prior vote — create one.
-        db.session.add(
-            GuideRating(guide_id=guide_id, user_id=user_id, rating=new_rating)
-        )
-    elif existing.rating == new_rating:
-        # Same value — toggle off (remove vote).
-        db.session.delete(existing)
-    else:
-        # Different value — update vote.
-        existing.rating = new_rating
+        if existing is None:
+            # No prior vote — create one.
+            db.session.add(
+                GuideRating(
+                    guide_id=guide_id, user_id=user_id, rating=new_rating
+                )
+            )
+        elif existing.rating == new_rating:
+            # Same value — toggle off (remove vote).
+            db.session.delete(existing)
+        else:
+            # Different value — update vote.
+            existing.rating = new_rating
 
-    db.session.commit()
+    save(write)
 
     up, down = GuideRating.get_counts(guide_id)
     user_vote = GuideRating.get_user_vote(guide_id, user_id)

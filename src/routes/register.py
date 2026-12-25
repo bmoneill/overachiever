@@ -2,6 +2,7 @@
 
 from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .. import app
@@ -60,8 +61,14 @@ def register():
             email_verified=False,
         )
         db.session.add(new_user)
-        # Flush to obtain new_user.id before committing.
-        db.session.flush()
+        try:
+            # Flush to obtain new_user.id before committing.
+            db.session.flush()
+        except IntegrityError:
+            # Another request was faster, e.g. because of a double click.
+            db.session.rollback()
+            flash("Username or email is already taken.", "error")
+            return redirect(url_for("register"))
 
         token_record = EmailVerificationToken.create_for_user(new_user.id)
         db.session.commit()

@@ -4,7 +4,7 @@ Covers all twelve public and private functions in the synchronisation
 layer:
 
 * ``_upsert_title`` — DB upsert helper
-* ``_sync_single_achievement`` — per-achievement upsert logic
+* ``_sync_achievements`` — per-achievement upsert logic
 * ``_fetch_steam_achievement_counts`` — batch Steam achievement counts
 * ``_sync_xbox_games`` / ``_sync_steam_games`` — per-platform game-list sync
 * ``sync_user_games`` — top-level game-sync orchestrator
@@ -20,6 +20,7 @@ SQLite instance provided by the ``db_session`` fixture in ``conftest.py``.
 
 from __future__ import annotations
 
+from typing import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -29,7 +30,7 @@ from src.api.sync import (
     _build_steam_icon_lookup,
     _fetch_steam_achievement_counts,
     _normalize_name,
-    _sync_single_achievement,
+    _sync_achievements,
     _sync_steam_games,
     _sync_xbox_games,
     _upsert_title,
@@ -206,12 +207,12 @@ class TestUpsertTitle:
 
 
 # ===================================================================
-# _sync_single_achievement
+# _sync_achievements
 # ===================================================================
 
 
-class TestSyncSingleAchievement:
-    """Tests for :func:`_sync_single_achievement`."""
+class TestSyncAchievements:
+    """Tests for :func:`_sync_achievements`."""
 
     def test_creates_new_achievement_and_user_achievement(
         self, db_session
@@ -235,10 +236,9 @@ class TestSyncSingleAchievement:
             time_unlocked="2024-01-15T12:00:00Z",
         )
 
-        _sync_single_achievement(
+        _sync_achievements(
             db_title=title,
-            platform_id=PLATFORM_XBOX,
-            ach=ach_data,
+            achievements=[ach_data],
             user_id=user.id,
         )
         db_session.commit()
@@ -271,10 +271,9 @@ class TestSyncSingleAchievement:
             unlocked=False,
         )
 
-        _sync_single_achievement(
+        _sync_achievements(
             db_title=title,
-            platform_id=PLATFORM_XBOX,
-            ach=ach_data,
+            achievements=[ach_data],
             user_id=user.id,
         )
         db_session.commit()
@@ -315,10 +314,9 @@ class TestSyncSingleAchievement:
             time_unlocked="2024-06-01T00:00:00Z",
         )
 
-        _sync_single_achievement(
+        _sync_achievements(
             db_title=title,
-            platform_id=PLATFORM_XBOX,
-            ach=ach_data,
+            achievements=[ach_data],
             user_id=user.id,
         )
         db_session.commit()
@@ -353,10 +351,9 @@ class TestSyncSingleAchievement:
             unlocked=False,
         )
 
-        _sync_single_achievement(
+        _sync_achievements(
             db_title=title,
-            platform_id=PLATFORM_XBOX,
-            ach=ach_data,
+            achievements=[ach_data],
             user_id=user.id,
         )
         db_session.commit()
@@ -395,10 +392,9 @@ class TestSyncSingleAchievement:
             unlocked=False,
         )
 
-        _sync_single_achievement(
+        _sync_achievements(
             db_title=title,
-            platform_id=PLATFORM_XBOX,
-            ach=ach_data,
+            achievements=[ach_data],
             user_id=user.id,
         )
         db_session.commit()
@@ -950,6 +946,48 @@ class TestSyncTitleAchievements:
         assert "Xbox360Game" in str(call_kwargs)
 
 
+class TestLargeTitles:
+    """Some games have thousands of achievements."""
+
+    def _view(self, user: User, count: int) -> tuple[int, int]:
+        """Sync and load a title, and return how many rows are found."""
+        achievements = [
+            AchievementData(
+                platform_id=PLATFORM_STEAM,
+                platform_title_id="440",
+                achievement_id=str(i),
+                achievement_name=f"Achievement {i}",
+                game_name="Game",
+                unlocked=i % 2 == 0,
+            )
+            # The first one is repeated, which must not be a problem.
+            for i in [0, *range(count)]
+        ]
+        with patch("src.api.sync.SteamAchievementAPI") as api:
+            api.return_value.get_user_achievements_for_title.return_value = (
+                achievements
+            )
+            sync_title_achievements(user, PLATFORM_STEAM, "440")
+        unlocked, locked = load_title_achievements(
+            user.id, PLATFORM_STEAM, "440"
+        )
+        return len(unlocked), len(locked)
+
+    def test_query_count(self, db_session, record_queries: Callable) -> None:
+        """Regression test: three queries were sent per achievement."""
+        user = _create_user(db_session, steam_id="7")
+        title = _create_title(db_session, PLATFORM_STEAM, "440")
+        db_session.commit()
+
+        assert self._view(user, 50) == (25, 25)
+        assert self._view(user, 60) == (30, 30)
+        with record_queries() as queries:
+            assert self._view(user, 60) == (30, 30)
+
+        assert len(queries) <= 10
+        assert title.total_achievements == 60
+
+
 # ===================================================================
 # load_title_achievements
 # ===================================================================
@@ -1306,6 +1344,33 @@ class TestResolveXboxIconFallbacks:
     def test_empty_list_is_noop(self) -> None:
         """Passing an empty list should not raise."""
         resolve_xbox_icon_fallbacks([])
+
+    def test_icons_are_looked_up_once_and_not_saved(
+        self, db_session, record_queries: Callable
+    ) -> None:
+        """Regression test: every view read all Steam achievements.
+
+        It also changed the achievements, so that the page had to wait for
+        others to finish writing to the database.
+        """
+        steam = _create_title(db_session, PLATFORM_STEAM, "440")
+        _create_achievement(
+            db_session, steam, "a", "First Blood", image_url="/static/fb.png"
+        )
+        xbox = _create_title(db_session, PLATFORM_XBOX, "7")
+        achievement = _create_achievement(db_session, xbox, "1", "First blood!")
+        db_session.commit()
+
+        icons = []
+        with record_queries() as queries:
+            for _ in range(3):
+                db_session.expire_all()
+                resolve_xbox_icon_fallbacks([achievement])
+                icons.append(achievement.image_url)
+                assert not db_session.dirty
+
+        assert icons == ["/static/fb.png"] * 3
+        assert sum("ORDER BY" in query for query in queries) == 1
 
     @patch("src.api.sync._build_steam_icon_lookup")
     def test_does_not_call_lookup_when_no_xbox_missing(

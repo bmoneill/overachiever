@@ -12,11 +12,13 @@ COPY .env .
 COPY scripts/ ./scripts/
 COPY start.sh .
 
-RUN mkdir -p /app/data && chown app:app /app/data
+# The application writes its database and downloaded images here
+RUN mkdir -p /app/data /app/src/static/img \
+    && chown app:app /app/data /app/src/static/img
 
 USER app
 
-EXPOSE 5000
+EXPOSE 8001
 
 ENV FLASK_APP=/app/__main__.py
 ENV DATABASE=/app/data/overachiever.db

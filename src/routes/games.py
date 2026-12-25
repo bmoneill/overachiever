@@ -11,10 +11,13 @@ No raw API response dicts are touched inside this module.
 
 from html import unescape
 from typing import Any
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy import func
+from sqlalchemy.orm import contains_eager, joinedload
 
 from .. import app
 from ..api.achievement_api import AchievementAPIError
@@ -33,7 +36,13 @@ from ..models.pinned_achievement import PinnedAchievement
 from ..models.pinned_game import PinnedGame
 from ..models.title import Title
 from ..models.user_title import UserTitle
-from ._helpers import get_platform_or_abort, get_user_or_abort
+from ._helpers import (
+    MAX_ID,
+    get_platform_or_abort,
+    get_title_or_abort,
+    get_user_by_username,
+    get_user_or_abort,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -94,7 +103,7 @@ def find_other_platform_titles(
         (:class:`~src.models.title.Title`) and ``"platform_slug"`` (str).
     """
     titles = Title.query.filter(
-        Title.name.ilike(game_name),
+        func.lower(Title.name) == func.lower(game_name),
         Title.platform != exclude_platform_id,
     ).all()
     return [
@@ -127,7 +136,7 @@ def find_other_platform_achievement_entries(
         found on that platform).
     """
     titles = Title.query.filter(
-        Title.name.ilike(game_name),
+        func.lower(Title.name) == func.lower(game_name),
         Title.platform != exclude_platform_id,
     ).all()
 
@@ -135,7 +144,8 @@ def find_other_platform_achievement_entries(
     for t in titles:
         ach = Achievement.query.filter(
             Achievement.title_id == t.id,
-            Achievement.achievement_name.ilike(achievement_name),
+            func.lower(Achievement.achievement_name)
+            == func.lower(achievement_name),
         ).first()
         entries.append(
             {
@@ -145,6 +155,19 @@ def find_other_platform_achievement_entries(
             }
         )
     return entries
+
+
+def is_web_url(url: str) -> bool:
+    """Return whether ``url`` is a complete address of a website.
+
+    Guides are shown as links.  Those with another scheme, such as
+    ``javascript:``, could run code on our pages when they are opened.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 def fetch_url_metadata(url: str) -> tuple[str | None, str | None]:
@@ -206,6 +229,15 @@ def fetch_url_metadata(url: str) -> tuple[str | None, str | None]:
 @app.route("/games/<username>")
 def games(username: str):
     """Show the list of games a player owns across all linked platforms."""
+    if (
+        username.isdecimal()
+        and len(username) <= len(str(MAX_ID))
+        and get_user_by_username(username) is None
+    ):
+        # Titles used to have this address, which kept users with such a name
+        # from seeing their games.
+        return redirect(url_for("all_game_achievements", title_id=username))
+
     target_user = get_user_or_abort(username)
 
     # 1. Sync from external APIs → DB
@@ -215,7 +247,10 @@ def games(username: str):
 
     # 2. Query DB
     user_titles = (
-        UserTitle.query.filter_by(user_id=target_user.id).join(Title).all()
+        UserTitle.query.filter_by(user_id=target_user.id)
+        .join(UserTitle.title)
+        .options(contains_eager(UserTitle.title))
+        .all()
     )
 
     return render_template(
@@ -315,7 +350,6 @@ def game_achievements(username: str, platform: str, title_id: str):
         title_id=title_id,
         platform=platform,
         platform_id=platform_id,
-        media_type=db_title.media_type or "",
         game_image_url=db_title.image_url or "",
         is_own_page=is_own_page,
         game_is_pinned=game_is_pinned,
@@ -337,15 +371,7 @@ def game_achievements(username: str, platform: str, title_id: str):
 def game_guides(username: str, platform: str, title_id: str):
     """Show and submit guides for a game (not tied to a specific achievement)."""
     platform_id = get_platform_or_abort(platform)
-    media_type = request.args.get("media_type", "")
-
-    # Resolve game name from DB, fall back to query param
-    db_title = Title.find_by_platform(platform_id, title_id)
-    game_name = (
-        db_title.name
-        if db_title
-        else request.args.get("game_name", f"Title ID: {title_id}")
-    )
+    game_name = get_title_or_abort(platform_id, title_id).name
 
     if request.method == "POST":
         if not current_user.is_authenticated:
@@ -353,8 +379,11 @@ def game_guides(username: str, platform: str, title_id: str):
             return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
-        if not url:
-            flash("Please provide a URL.", "error")
+        if not is_web_url(url):
+            flash(
+                "Please provide a link that starts with http:// or https://.",
+                "error",
+            )
         else:
             title, description = fetch_url_metadata(url)
             guide = Guide(
@@ -376,14 +405,13 @@ def game_guides(username: str, platform: str, title_id: str):
                 username=username,
                 platform=platform,
                 title_id=title_id,
-                game_name=game_name,
-                media_type=media_type,
             )
         )
 
     guides = (
         Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
         .filter(Guide.achievement_id.is_(None))
+        .options(joinedload(Guide.user))
         .all()
     )
 
@@ -400,7 +428,6 @@ def game_guides(username: str, platform: str, title_id: str):
         username=username,
         title_id=title_id,
         platform=platform,
-        media_type=media_type,
         other_platform_titles=other_platform_titles,
         guide_ratings=guide_ratings,
         is_authenticated=current_user.is_authenticated,
@@ -419,30 +446,20 @@ def achievement_guides(
 ):
     """Show and submit guides for a specific achievement."""
     platform_id = get_platform_or_abort(platform)
-    media_type = request.args.get("media_type", "")
+    game_name = get_title_or_abort(platform_id, title_id).name
 
-    # Resolve names from DB, falling back to query params
-    db_title = Title.find_by_platform(platform_id, title_id)
-    game_name = (
-        db_title.name
-        if db_title
-        else request.args.get("game_name", f"Title ID: {title_id}")
-    )
-
-    achievement_name = request.args.get(
-        "achievement_name", f"Achievement ID: {achievement_id}"
-    )
-    achievement_description = request.args.get("achievement_description", "")
-
-    # Use DB achievement data for better names when available
-    db_ach_existing = Achievement.find_by_platform(
-        platform_id, title_id, achievement_id
-    )
-    if db_ach_existing:
-        achievement_name = db_ach_existing.achievement_name or achievement_name
-        achievement_description = (
-            db_ach_existing.description or achievement_description
+    db_ach = Achievement.find_by_platform(platform_id, title_id, achievement_id)
+    if db_ach is None:
+        flash("Achievement not found.", "error")
+        return redirect(
+            url_for(
+                "game_guides",
+                username=username,
+                platform=platform,
+                title_id=title_id,
+            )
         )
+    achievement_name = db_ach.achievement_name
 
     if request.method == "POST":
         if not current_user.is_authenticated:
@@ -450,41 +467,13 @@ def achievement_guides(
             return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
-        if not url:
-            flash("Please provide a URL.", "error")
+        if not is_web_url(url):
+            flash(
+                "Please provide a link that starts with http:// or https://.",
+                "error",
+            )
         else:
             title, description = fetch_url_metadata(url)
-
-            # Ensure an Achievement record exists
-            db_ach = (
-                Achievement.query.join(Title)
-                .filter(
-                    Title.platform == platform_id,
-                    Title.platform_title_id == str(title_id),
-                    Achievement.achievement_id == str(achievement_id),
-                )
-                .first()
-            )
-
-            if db_ach is None:
-                # Ensure a Title row exists
-                if db_title is None:
-                    db_title = Title(
-                        name=game_name,
-                        platform=platform_id,
-                        platform_title_id=str(title_id),
-                    )
-                    db.session.add(db_title)
-                    db.session.flush()
-
-                db_ach = Achievement(
-                    achievement_id=str(achievement_id),
-                    title_id=int(db_title.id),
-                    achievement_name=achievement_name,
-                    description=achievement_description or None,
-                )
-                db.session.add(db_ach)
-                db.session.flush()
 
             ach_pk = db_ach.id
 
@@ -520,18 +509,13 @@ def achievement_guides(
                 platform=platform,
                 title_id=title_id,
                 achievement_id=achievement_id,
-                game_name=game_name,
-                achievement_name=achievement_name,
-                achievement_description=achievement_description,
-                media_type=media_type,
             )
         )
 
-    # Look up the Achievement record to find linked guides
-    db_ach = Achievement.find_by_platform(platform_id, title_id, achievement_id)
-
     guides = (
-        Guide.query.filter_by(achievement_id=db_ach.id).all() if db_ach else []
+        Guide.query.filter_by(achievement_id=db_ach.id)
+        .options(joinedload(Guide.user))
+        .all()
     )
 
     other_platform_entries = find_other_platform_achievement_entries(
@@ -551,7 +535,6 @@ def achievement_guides(
         title_id=title_id,
         achievement_id=achievement_id,
         platform=platform,
-        media_type=media_type,
         other_platform_entries=other_platform_entries,
         guide_ratings=guide_ratings,
         is_authenticated=current_user.is_authenticated,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 from sqlalchemy.exc import IntegrityError
 
@@ -33,3 +33,14 @@ def save(write: Callable[[], None]) -> None:
             db.session.rollback()
             if attempt == ATTEMPTS:
                 raise
+
+
+def update_row(row: db.Model, **values: Any) -> None:
+    """Set the columns of ``row`` whose new value is known and different.
+
+    :param row: An instance of any model.
+    :param values: The new values.  Columns that are ``None`` are left alone.
+    """
+    for column, value in values.items():
+        if value is not None and getattr(row, column) != value:
+            setattr(row, column, value)
