@@ -1,61 +1,38 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Log In – Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Log in — Overachiever{% endblock %}
+{% block page_class %}page-auth{% endblock %}
+{% block before_messages %}
+<header class="page-head"><h1>Log in</h1></header>
+{% endblock %}
+{% block content %}
+<form class="form-stack" method="POST" action="{{ url_for('login') }}">
+    <div class="field">
+        <label for="username">Username</label>
+        <input
+            type="text"
+            id="username"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            required
         />
-        <style>
-            .container {
-                text-align: center;
-                max-width: 480px;
-            }
-        </style>
-    </head>
-    <body class="auth-page">
-        <div class="container">
-            <p class="subtitle">Log in to your account</p>
-
-            {% with messages = get_flashed_messages(with_categories=true) %}{%
-            for category, message in messages %}
-            <div class="{{ category }}">{{ message }}</div>
-            {% endfor %}{% endwith %}
-
-            <form
-                class="auth-form"
-                method="POST"
-                action="{{ url_for('login') }}"
-            >
-                <label for="username">Username</label>
-                <input
-                    type="text"
-                    id="username"
-                    name="username"
-                    required
-                    placeholder="Username"
-                />
-
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    required
-                    placeholder="Password"
-                />
-
-                <button type="submit">Log In</button>
-            </form>
-
-            {% if allow_registration %}
-            <p class="alt-link">
-                Don't have an account?
-                <a href="{{ url_for('register') }}">Register</a>
-            </p>
-            {% endif %}
-        </div>
-    </body>
-</html>
+    </div>
+    <div class="field">
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            required
+        />
+    </div>
+    <button class="btn btn-primary" type="submit">Log in</button>
+</form>
+{% if allow_registration %}
+<p class="auth-foot">
+    New here? <a href="{{ url_for('register') }}">Create an account</a>
+</p>
+{% endif %}
+{% endblock %}

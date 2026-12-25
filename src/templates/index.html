@@ -1,202 +1,214 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .hero {
-                text-align: center;
-                padding: 3rem 0 2rem;
-            }
-            .hero h1 {
-                font-size: 2.6rem;
-                color: var(--oa-primary);
-                margin-bottom: 0.5rem;
-            }
-            .hero .tagline {
-                font-size: 1.1rem;
-                color: var(--oa-fg-muted);
-                line-height: 1.6;
-                max-width: 540px;
-                margin: 0 auto 1.5rem;
-            }
-            .hero .description {
-                font-size: 0.95rem;
-                color: var(--oa-fg-dim);
-                line-height: 1.6;
-                max-width: 540px;
-                margin: 0 auto 2rem;
-            }
-            .auth-links {
-                display: flex;
-                justify-content: center;
-                gap: 1rem;
-                margin-bottom: 1rem;
-            }
-            .auth-links a {
-                display: inline-block;
-                padding: 0.7rem 1.75rem;
-                border-radius: 6px;
-                font-size: 1rem;
-                font-weight: 600;
-                text-decoration: none;
-                transition: background 0.2s;
-            }
-            .btn-primary {
-                background: var(--oa-primary);
-                color: var(--oa-fg-on-primary) !important;
-            }
-            .btn-primary:hover {
-                background: var(--oa-primary-hover);
-            }
-            .btn-secondary {
-                background: var(--oa-surface);
-                color: var(--oa-fg);
-                border: 1px solid var(--oa-border);
-            }
-            .btn-secondary:hover {
-                background: var(--oa-surface-hover);
-                border-color: var(--oa-primary);
-            }
-            .browse-link {
-                display: block;
-                text-align: center;
-                margin-top: 0.75rem;
-                color: var(--oa-primary-light);
-                text-decoration: none;
-                font-size: 0.95rem;
-            }
-            .browse-link:hover {
-                text-decoration: underline;
-                color: var(--oa-primary-lighter);
-            }
-            .divider {
-                border: none;
-                border-top: 1px solid var(--oa-border);
-                margin: 2.5rem 0;
-            }
-            .guide-context {
-                font-size: 0.8rem;
-                color: var(--oa-primary-lighter);
-                margin-top: 0.35rem;
-            }
-            .guide-context a {
-                color: var(--oa-primary-lighter);
-                text-decoration: none;
-            }
-            .guide-context a:hover {
-                text-decoration: underline;
-            }
-            .guide-meta {
-                font-size: 0.8rem;
-                color: var(--oa-fg-dim);
-                margin-top: 0.35rem;
-            }
-            .guide-meta .date {
-                margin-left: 0.5rem;
-                color: var(--oa-fg-faint);
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
-            <div class="hero">
-                <p class="tagline">
-                    Track your achievements, share guides, and complete every
-                    game.
-                </p>
-                <p class="description">
-                    Overachiever connects to your Xbox and Steam accounts to
-                    give you a unified view of your achievement progress. Browse
-                    community-submitted guides for any game, or sign in to track
-                    your own collection and share tips with fellow
-                    completionists.
-                </p>
-                <div class="auth-links">
-                    <a class="btn-primary" href="{{ url_for('login') }}"
-                        >Log In</a
-                    >
-                    <a class="btn-secondary" href="{{ url_for('register') }}"
-                        >Register</a
-                    >
-                </div>
-                <a
-                    class="browse-link"
-                    href="{{ url_for('public_guides_index') }}"
-                    >📖 Browse all guides</a
-                >
-            </div>
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Overachiever: track achievements across platforms{% endblock %}
 
-            <hr class="divider" />
+{# "alice in Halo Infinite, 3 hours ago" #}
+{% macro unlock_context(unlock) %}
+<a href="{{ url_for('profile', username=unlock.username) }}"
+    >{{ unlock.username }}</a
+>
+in {{ unlock.achievement.game_name }}, {{ unlock.when }}
+{% endmacro %}
 
-            <h2 class="section-header">🕐 Recently Submitted Guides</h2>
-
-            {% if recent_guides %} {% for guide in recent_guides %}
-            <div class="guide-card">
-                <a
-                    class="guide-title"
-                    href="{{ guide.url }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ guide.title or guide.url }}</a
-                >
-                {% if guide.description %}
-                <div class="guide-description">{{ guide.description }}</div>
-                {% endif %} {% if guide.game_name %}
-                <div class="guide-context">
-                    <a
-                        href="{{ url_for('public_game_guides', platform=platform_slugs[guide.platform_id], title_id=guide.title_id) }}"
-                        >{{ guide.game_name }}</a
-                    >
-                    {% if guide.achievement_name %} &mdash; {{
-                    guide.achievement_name }}{% endif %}
-                </div>
-                {% endif %}
-                <div class="guide-meta">
-                    {% if guide.author %}Submitted by {{ guide.author }}{% else
-                    %}Anonymous{% endif %} {% if guide.created_at %}
-                    <span class="date">{{ guide.created_at[:10] }}</span>
-                    {% endif %}
-                </div>
-            </div>
-            {% endfor %} {% else %}
-            <p class="no-results">
-                No guides have been submitted yet. Be the first!
-            </p>
-            {% endif %} {% if top_achievers %}
-            <hr class="divider" />
-
-            <h2 class="section-header">🏅 Top Achievers</h2>
-
-            {% for user in top_achievers %}
-            <div
-                class="guide-card"
-                style="display: flex; align-items: center; gap: 1rem"
+{% block content %}
+<section class="hero">
+    <div class="hero-text">
+        <h1>Every achievement you've earned, in one place</h1>
+        <p>
+            Overachiever brings your Xbox and Steam progress together, so you
+            can see what's left, find a guide and finish the game.
+        </p>
+        <div class="actions">
+            {% if allow_registration %}
+            <a class="btn btn-primary" href="{{ url_for('register') }}"
+                >Create an account</a
             >
-                <div
-                    class="rank-badge {% if loop.index == 1 %}gold{% elif loop.index == 2 %}silver{% elif loop.index == 3 %}bronze{% else %}default{% endif %}"
-                >
-                    #{{ loop.index }}
-                </div>
-                <div style="flex: 1">
+            <a class="btn" href="{{ url_for('login') }}">Log in</a>
+            {% else %}
+            <a class="btn btn-primary" href="{{ url_for('login') }}">Log in</a>
+            <a class="btn" href="{{ url_for('all_games') }}">Browse games</a>
+            {% endif %}
+        </div>
+    </div>
+    {% if recent_unlocks %}
+    {% set newest = recent_unlocks[0] %}
+    <div class="unlock-feed">
+        <h2 class="section-header">Just unlocked</h2>
+        <article class="unlock-featured">
+            {{ ui.thumb(newest.achievement.image_url, newest.achievement.name) }}
+            <div>
+                <h3>
                     <a
-                        class="guide-title"
-                        href="{{ url_for('profile', username=user.username) }}"
-                        >{{ user.username }}</a
+                        href="{{ url_for('all_game_achievements', title_id=newest.achievement.title_id) }}"
+                        >{{ newest.achievement.name }}</a
                     >
-                    <div class="guide-meta" style="margin-top: 0.25rem">
-                        {{ user.achievement_count }} achievement{{ 's' if
-                        user.achievement_count != 1 else '' }} unlocked
+                </h3>
+                <p>{{ unlock_context(newest) }}</p>
+            </div>
+        </article>
+        {% if recent_unlocks | length > 1 %}
+        <ul class="rows">
+            {% for unlock in recent_unlocks[1:] %}
+            <li class="row">
+                {{ ui.thumb(unlock.achievement.image_url, unlock.achievement.name) }}
+                <div class="row-main">
+                    <div class="row-title">
+                        <a
+                            href="{{ url_for('all_game_achievements', title_id=unlock.achievement.title_id) }}"
+                            >{{ unlock.achievement.name }}</a
+                        >
+                    </div>
+                    <p class="row-text">{{ unlock_context(unlock) }}</p>
+                </div>
+                {{ ui.score(unlock.achievement.gamerscore) }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+    {% else %}
+    <img
+        class="hero-trophy"
+        src="{{ url_for('static', filename='logo.svg') }}"
+        alt=""
+    />
+    {% endif %}
+</section>
+
+{% if stats.achievements %}
+<dl class="stats">
+    {% for value, label in [
+        (stats.achievements, "achievements unlocked"),
+        (stats.players, "players"),
+        (stats.games, "games tracked"),
+        (stats.guides, "guides shared"),
+    ] %}
+    <div>
+        <dt>{{ label }}</dt>
+        <dd>{{ "{:,}".format(value) }}</dd>
+    </div>
+    {% endfor %}
+</dl>
+{% endif %}
+
+{% if popular_games %}
+<section class="section">
+    <h2 class="section-header">
+        Popular games
+        <a class="section-link count" href="{{ url_for('all_games') }}"
+            >See all games</a
+        >
+    </h2>
+    <div class="games-grid">
+        {% for game in popular_games %}
+        <a
+            class="game-card"
+            href="{{ url_for('all_game_achievements', title_id=game.title.id) }}"
+        >
+            {{ ui.thumb(game.title.image_url, game.title.name) }}
+            <div class="game-info">
+                <div class="game-name">{{ game.title.name }}</div>
+                <div class="game-meta">
+                    {{ ui.platform_icon(platform_slugs[game.title.platform]) }}
+                    <span>{{ game.players }} player{{ 's' if game.players != 1 }}</span>
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<div class="split">
+    {% if rarest_unlocks %}
+    <section class="section">
+        <h2 class="section-header">Rarest unlocks</h2>
+        <ul class="rows">
+            {% for achievement in rarest_unlocks %}
+            <li class="row">
+                {{ ui.thumb(achievement.image_url, achievement.name) }}
+                <div class="row-main">
+                    <div class="row-title">
+                        <a
+                            href="{{ url_for('all_game_achievements', title_id=achievement.title_id) }}"
+                            >{{ achievement.name }}</a
+                        >
+                    </div>
+                    <p class="row-text">{{ achievement.game_name }}</p>
+                    <div class="row-meta">
+                        {{ ui.rarity(achievement.rarity_percentage) }}
                     </div>
                 </div>
-            </div>
-            {% endfor %} {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %} {% if top_achievers %}
+    <section class="section">
+        <h2 class="section-header">Top achievers</h2>
+        <ol class="rows">
+            {% for user in top_achievers %}
+            <li class="row">
+                <span class="rank rank-{{ loop.index }}">{{ loop.index }}</span>
+                {{ ui.thumb(none, user.username, class="avatar") }}
+                <div class="row-main">
+                    <div class="row-title">
+                        <a
+                            href="{{ url_for('profile', username=user.username) }}"
+                            >{{ user.username }}</a
+                        >
+                    </div>
+                    <div class="row-meta">
+                        {{ "{:,}".format(user.achievement_count) }}
+                        achievement{{ 's' if user.achievement_count != 1 }}
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ol>
+    </section>
+    {% endif %}
+</div>
+
+<section class="section">
+    <h2 class="section-header">
+        Recent guides
+        <a
+            class="section-link count"
+            href="{{ url_for('public_guides_index') }}"
+            >See all guides</a
+        >
+    </h2>
+    <div class="guides-grid">
+    {% for guide in recent_guides %}
+    <article class="guide-card">
+        <a
+            class="guide-title"
+            href="{{ guide.url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ guide.title or guide.url }}</a
+        >
+        {% if guide.description %}
+        <p class="guide-description">{{ guide.description }}</p>
+        {% endif %} {% if guide.game_name %}
+        <div class="guide-context">
+            <a
+                href="{{ url_for('public_game_guides', platform=platform_slugs[guide.platform_id], title_id=guide.title_id) }}"
+                >{{ guide.game_name }}</a
+            >{% if guide.achievement_name %}: {{ guide.achievement_name }}{% endif %}
         </div>
-    </body>
-</html>
+        {% endif %}
+        <div class="guide-meta">
+            <span>Submitted by {{ guide.author or "Anonymous" }}</span>
+            {% if guide.created_at %}
+            <span>{{ guide.created_at[:10] }}</span>
+            {% endif %}
+        </div>
+    </article>
+    {% else %}
+    <p class="no-results">No guides have been submitted yet. Be the first!</p>
+    {% endfor %}
+    </div>
+</section>
+{% endblock %}

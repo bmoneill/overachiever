@@ -1,134 +1,107 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{{ game_name }} — Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
-            <h1>🏆 {{ game_name }}</h1>
-            <p class="subtitle">All Achievements</p>
-            <a class="back-link" href="{{ url_for('all_games') }}"
-                >&larr; Back to all games</a
-            >
-            <a
-                class="guides-link"
-                href="{{ url_for('public_game_guides', platform=platform, title_id=platform_title_id) }}"
-                >📖 Game Guides</a
-            >
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ game_name }} — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block before_messages %}
+<a class="breadcrumb" href="{{ url_for('all_games') }}"
+    >{{ ui.icon("back") }} All games</a
+>
+<header class="game-head">
+    {{ ui.thumb(game_image_url, game_name) }}
+    <div class="game-head-text">
+        <h1>{{ game_name }}</h1>
+        <p class="lede">
+            {{ ui.platform_icon(platform) }} {{ ui.platform_name(platform) }}
+        </p>
+    </div>
+    <a
+        class="btn"
+        href="{{ url_for('public_game_guides', platform=platform, title_id=platform_title_id) }}"
+        >{{ ui.icon("book") }} Guides</a
+    >
+</header>
+{% endblock %}
+{% block content %}
+{% if achievements %}
+<div class="controls">
+    <input
+        id="achievement-search"
+        type="search"
+        placeholder="Search achievements"
+        aria-label="Search achievements"
+        autocomplete="off"
+    />
+    <select id="achievement-sort" aria-label="Sort by">
+        <option value="az">A–Z</option>
+        <option value="gamerscore">Gamerscore</option>
+        <option value="rarity">Rarest first</option>
+    </select>
+</div>
 
-            {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-            <div class="error">{{ message }}</div>
-            {% endfor %}
-            {% endwith %}
+<p class="achievement-count" id="achievement-count" role="status">
+    {{ achievements | length }} achievement{{ 's' if achievements | length != 1 }}
+</p>
 
-            {% if achievements %}
-            <div class="controls">
-                <input
-                    class="search-input"
-                    id="achievement-search"
-                    type="text"
-                    placeholder="Search achievements…"
-                    autocomplete="off"
-                />
-                <select class="sort-select" id="achievement-sort">
-                    <option value="az">A–Z</option>
-                    <option value="gamerscore">Gamerscore</option>
-                    <option value="rarity">Rarity</option>
-                </select>
-            </div>
-
-            <div class="achievement-count" id="achievement-count">
-                {{ achievements | length }} achievement{{ 's' if achievements | length != 1 else '' }}
-            </div>
-
-            <div id="achievements-container">
-                {% for a in achievements %}
-                <div
-                    class="achievement"
-                    data-name="{{ a.name | lower }}"
-                    data-desc="{{ (a.description or '') | lower }}"
-                    data-gamerscore="{{ a.gamerscore if a.gamerscore is not none else 0 }}"
-                    data-rarity="{{ a.rarity_percentage if a.rarity_percentage is not none else 100 }}"
+<div class="achievement-list" id="achievements-container">
+    {% for a in achievements %}
+    <article
+        class="achievement"
+        data-name="{{ a.name | lower }}"
+        data-desc="{{ (a.description or '') | lower }}"
+        data-gamerscore="{{ a.gamerscore if a.gamerscore is not none else 0 }}"
+        data-rarity="{{ a.rarity_percentage if a.rarity_percentage is not none else 100 }}"
+    >
+        {{ ui.thumb(a.image_url, a.name, lazy=true) }}
+        <div class="row-main">
+            <h2 class="row-title">{{ a.name }}</h2>
+            <p class="row-text">{{ a.description or "Secret achievement" }}</p>
+            <div class="row-meta">
+                {{ ui.rarity(a.rarity_percentage) }}
+                <a
+                    href="{{ url_for('public_game_guides', platform=platform, title_id=platform_title_id) }}"
+                    >Guides{% if a.guide_count %} ({{ a.guide_count }}){% endif %}</a
                 >
-                    {% if a.image_url %}
-                    <img
-                        class="achievement-icon"
-                        data-src="{{ a.image_url }}"
-                        alt=""
-                    />
-                    {% else %}
-                    <div class="achievement-icon"></div>
-                    {% endif %}
-                    <div class="achievement-info">
-                        <div class="achievement-name">{{ a.name }}</div>
-                        <div class="achievement-desc">
-                            {{ a.description or "Secret achievement" }}
-                        </div>
-                        {% if a.rarity_percentage is not none %}
-                        <div class="achievement-rarity">
-                            {{ a.rarity_percentage }}% of players unlocked this
-                        </div>
-                        {% endif %}
-                        <a
-                            class="achievement-guides-link"
-                            href="{{ url_for('public_game_guides', platform=platform, title_id=platform_title_id) }}"
-                            >📖 Guides{% if a.guide_count %} ({{ a.guide_count }}){% endif %}</a
-                        >
-                    </div>
-                    {% if a.gamerscore is not none %}
-                    <div class="achievement-score">{{ a.gamerscore }}G</div>
-                    {% endif %}
-                </div>
-                {% endfor %}
-
-                <p class="no-results" id="no-results" style="display: none">
-                    No achievements match your search.
-                </p>
             </div>
-
-            {% include '_pagination.html' %}
-            {% else %}
-            <p class="no-results">
-                No achievement data available for this title.
-            </p>
-            {% endif %}
         </div>
-
-        <script src="{{ url_for('static', filename='pagination.js') }}"></script>
-        <script>
-            OAPagination({
-                containerId: "achievements-container",
-                cardSelector: ".achievement",
-                pageSize: 50,
-                searchInputId: "achievement-search",
-                searchAttrs: ["data-name", "data-desc"],
-                sortSelectId: "achievement-sort",
-                sortModes: {
-                    az: { attr: "data-name", dir: "asc" },
-                    gamerscore: {
-                        attr: "data-gamerscore",
-                        type: "number",
-                        dir: "desc",
-                    },
-                    rarity: {
-                        attr: "data-rarity",
-                        type: "number",
-                        dir: "asc",
-                        defaultVal: 100,
-                    },
-                },
-                noResultsId: "no-results",
-                countId: "achievement-count",
-                countSuffix: "achievement",
-            });
-        </script>
-    </body>
-</html>
+        {{ ui.score(a.gamerscore) }}
+    </article>
+    {% endfor %}
+    <p class="no-results" id="no-results" style="display: none">
+        No achievements match your search.
+    </p>
+</div>
+{% include "_pagination.html" %}
+{% else %}
+<p class="no-results">No achievement data available for this title.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ ui.asset('pagination.js') }}"></script>
+<script>
+    OAPagination({
+        containerId: "achievements-container",
+        cardSelector: ".achievement",
+        pageSize: 50,
+        searchInputId: "achievement-search",
+        searchAttrs: ["data-name", "data-desc"],
+        sortSelectId: "achievement-sort",
+        sortModes: {
+            az: { attr: "data-name", dir: "asc" },
+            gamerscore: {
+                attr: "data-gamerscore",
+                type: "number",
+                dir: "desc",
+            },
+            rarity: {
+                attr: "data-rarity",
+                type: "number",
+                dir: "asc",
+                defaultVal: 100,
+            },
+        },
+        noResultsId: "no-results",
+        countId: "achievement-count",
+        countSuffix: "achievement",
+    });
+</script>
+{% endblock %}

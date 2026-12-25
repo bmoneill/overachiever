@@ -1,143 +1,97 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Games — Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-    </head>
-    <body>
-        {% include '_navbar.html' %}
-        <p class="subtitle">
-            <a href="{{ url_for('profile', username=username) }}"
-                >{{ username }}'s Games</a
-            >
-        </p>
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ username }}'s games — Overachiever{% endblock %}
+{% block before_messages %}
+<header class="page-head">
+    <h1>{{ username }}'s games</h1>
+    <p class="lede">
+        <a href="{{ url_for('profile', username=username) }}">View profile</a>
+    </p>
+</header>
+{% endblock %}
+{% block content %}
+{% if all_games %}
+<div class="controls">
+    <input
+        id="game-search"
+        type="search"
+        placeholder="Search games"
+        aria-label="Search games"
+        autocomplete="off"
+    />
+    {{ ui.platform_filter(all_games | map(attribute="platform")) }}
+    <select id="game-sort" aria-label="Sort by">
+        <option value="az">A–Z</option>
+        <option value="last-played">Last played</option>
+        <option value="achievements">Most unlocked</option>
+    </select>
+</div>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-        <div class="error">{{ message }}</div>
-        {% endfor %}
-        {% endwith %}
-
-        {% if all_games %}
-        <div class="controls">
-            <input
-                class="search-input"
-                id="game-search"
-                type="text"
-                placeholder="Search games…"
-                autocomplete="off"
-            />
-            <select class="platform-select" id="platform-filter">
-                <option value="all">All Platforms</option>
-                <option value="xbox">Xbox</option>
-                <option value="steam">Steam</option>
-            </select>
-            <select class="sort-select" id="game-sort">
-                <option value="az">A–Z</option>
-                <option value="last-played">Last Played</option>
-                <option value="achievements">Achievements Unlocked</option>
-            </select>
-        </div>
-
-        <div class="games-grid" id="games-grid">
-            {% for game in all_games %}
-            {% set total = game.title.total_achievements %}
-            {% if not (game.platform == "steam" and total == 0) %}
-            <a
-                class="game-card"
-                href="{{ url_for('game_achievements', username=username, platform=game.platform, title_id=game.platform_title_id, media_type=game.media_type, game_name=game.name) }}"
-                data-name="{{ game.name | lower }}"
-                data-achievements="{{ game.current_achievements if game.current_achievements is not none else 0 }}"
-                data-last-played="{{ game.last_played }}"
-                data-platform="{{ game.platform }}"
-            >
-                {% if game.image_url %}
-                <img
-                    class="game-thumb"
-                    data-src="{{ game.image_url }}"
-                    alt="{{ game.name }}"
-                />
+<div class="games-grid achievement-list" id="games-grid">
+    {% for game in all_games %}
+    {% set total = game.title.total_achievements %}
+    {% if not (game.platform == "steam" and total == 0) %}
+    <a
+        class="game-card"
+        href="{{ url_for('game_achievements', username=username, platform=game.platform, title_id=game.platform_title_id, media_type=game.media_type, game_name=game.name) }}"
+        data-name="{{ game.name | lower }}"
+        data-achievements="{{ game.current_achievements if game.current_achievements is not none else 0 }}"
+        data-last-played="{{ game.last_played }}"
+        data-platform="{{ game.platform }}"
+    >
+        {{ ui.thumb(game.image_url, game.name, lazy=true) }}
+        <div class="game-info">
+            <div class="game-name">{{ game.name or "Unknown Title" }}</div>
+            <div class="game-meta">
+                {{ ui.platform_icon(game.platform) }}
+                {% if game.current_achievements is not none and total %}
+                <span>{{ game.current_achievements }} of {{ total }} achievements</span>
                 {% else %}
-                <img
-                    class="game-thumb"
-                    data-src="https://via.placeholder.com/64?text=?"
-                    alt="No image"
-                />
+                <span>Achievements available</span>
                 {% endif %}
-                <div class="game-info">
-                    <div class="game-name-row">
-                        <img
-                            class="platform-icon"
-                            src="{{ url_for('static', filename=game.platform + '.svg') }}"
-                            alt="{{ game.platform }}"
-                        />
-                        <div class="game-name" title="{{ game.name }}">
-                            {{ game.name or "Unknown Title" }}
-                        </div>
-                    </div>
-                    {% if game.current_achievements is not none and total %}
-                    <div class="game-progress">
-                        {{ game.current_achievements }} / {{ total }}
-                        achievements
-                    </div>
-                    <div class="progress-bar">
-                        <div
-                            class="progress-bar-fill"
-                            style="width: {{ (game.current_achievements * 100 / total) | round | int if total > 0 else 0 }}%"
-                        ></div>
-                    </div>
-                    {% else %}
-                    <div class="game-progress">Achievements available</div>
-                    {% endif %}
-                </div>
-            </a>
+            </div>
+            {% if game.current_achievements is not none and total %}
+            {{ ui.progress(game.current_achievements, total) }}
             {% endif %}
-            {% endfor %}
-            <p class="no-results" id="no-results" style="display: none">
-                No games match your search.
-            </p>
         </div>
-        {% include '_pagination.html' %}
-        {% else %}
-        <div class="games-grid">
-            <p class="no-results">
-                No games found. Link an account in
-                <a href="{{ url_for('settings') }}" class="text-primary"
-                    >Settings</a
-                >
-                to get started.
-            </p>
-        </div>
-        {% endif %}
-
-        <script src="{{ url_for('static', filename='pagination.js') }}"></script>
-        <script>
-            OAPagination({
-                containerId: "games-grid",
-                cardSelector: ".game-card",
-                pageSize: 50,
-                searchInputId: "game-search",
-                searchAttrs: ["data-name"],
-                sortSelectId: "game-sort",
-                sortModes: {
-                    az: { attr: "data-name", dir: "asc" },
-                    "last-played": { attr: "data-last-played", dir: "desc" },
-                    achievements: {
-                        attr: "data-achievements",
-                        type: "number",
-                        dir: "desc",
-                    },
-                },
-                platformFilterId: "platform-filter",
-                platformAttr: "data-platform",
-                hiddenClass: "hidden",
-                noResultsId: "no-results",
-            });
-        </script>
-    </body>
-</html>
+    </a>
+    {% endif %}
+    {% endfor %}
+    <p class="no-results" id="no-results" style="display: none">
+        No games match your search.
+    </p>
+</div>
+{% include "_pagination.html" %}
+{% else %}
+<p class="no-results">
+    No games found. Link an account in
+    <a href="{{ url_for('settings') }}">Settings</a> to get started.
+</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ ui.asset('pagination.js') }}"></script>
+<script>
+    OAPagination({
+        containerId: "games-grid",
+        cardSelector: ".game-card",
+        pageSize: 50,
+        searchInputId: "game-search",
+        searchAttrs: ["data-name"],
+        sortSelectId: "game-sort",
+        sortModes: {
+            az: { attr: "data-name", dir: "asc" },
+            "last-played": { attr: "data-last-played", dir: "desc" },
+            achievements: {
+                attr: "data-achievements",
+                type: "number",
+                dir: "desc",
+            },
+        },
+        platformFilterId: "platform-filter",
+        platformAttr: "data-platform",
+        hiddenClass: "hidden",
+        noResultsId: "no-results",
+    });
+</script>
+{% endblock %}

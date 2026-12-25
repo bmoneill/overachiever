@@ -1,208 +1,87 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Settings – Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .profile-row {
-                display: flex;
-                align-items: center;
-                gap: 1rem;
-            }
-            .profile-row img {
-                width: 64px;
-                height: 64px;
-                border-radius: 50%;
-                border: 2px solid var(--oa-primary);
-                object-fit: cover;
-            }
-            .profile-info {
-                flex: 1;
-            }
-            .profile-info .gamertag {
-                font-size: 1.15rem;
-                font-weight: 600;
-                color: var(--oa-fg);
-            }
-            .profile-info .xuid-label {
-                font-size: 0.8rem;
-                color: var(--oa-fg-faint);
-                margin-top: 0.15rem;
-            }
-            .not-linked {
-                color: var(--oa-fg-faint);
-                font-size: 0.9rem;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
-            <p class="subtitle">Account Settings</p>
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Settings — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
 
-            {% with messages = get_flashed_messages(with_categories=true) %} {%
-            for category, message in messages %}
-            <div class="{{ category }}">{{ message }}</div>
-            {% endfor %} {% endwith %}
+{# A linked platform account with its unlink button. #}
+{% macro linked_account(profile, name, id_label, account_id, unlink_url) %}
+<div class="row">
+    {{ ui.thumb(profile.image_url if profile else none, profile.name if profile else name, class="avatar") }}
+    <div class="row-main">
+        <div class="row-title">{{ profile.name if profile else "Linked" }}</div>
+        <div class="row-meta">{{ id_label }}: {{ account_id }}</div>
+    </div>
+    <form method="POST" action="{{ unlink_url }}">
+        <button
+            type="submit"
+            class="btn btn-danger btn-small"
+            onclick="return confirm('Unlink your {{ name }} account?')"
+        >
+            Unlink
+        </button>
+    </form>
+</div>
+{% endmacro %}
 
-            <h2 class="section-title">Linked Accounts</h2>
-
-            <div class="card">
-                <div class="card-header">Xbox</div>
-                {% if current_user.xuid %}
-                <div class="profile-row">
-                    {% if xbox_profile and xbox_profile.image_url %}
-                    <img src="{{ xbox_profile.image_url }}" alt="Xbox Avatar" />
-                    {% endif %}
-                    <div class="profile-info">
-                        {% if xbox_profile %}
-                        <div class="gamertag">{{ xbox_profile.name }}</div>
-                        {% else %}
-                        <div class="gamertag">Linked</div>
-                        {% endif %}
-                        <div class="xuid-label">
-                            XUID: {{ current_user.xuid }}
-                        </div>
-                    </div>
-                    <form method="POST" action="{{ url_for('xbox_unlink') }}">
-                        <button
-                            type="submit"
-                            class="btn btn-red"
-                            onclick="return confirm('Unlink your Xbox account?')"
-                        >
-                            Unlink
-                        </button>
-                    </form>
-                </div>
-                {% else %}
-                <form
-                    method="POST"
-                    action="{{ url_for('xbox_link') }}"
-                    style="display: flex; align-items: center; gap: 0.75rem"
-                >
-                    <input
-                        type="text"
-                        name="gamertag"
-                        placeholder="Enter Gamertag"
-                        required
-                        class="settings-input"
-                        style="flex: 1"
-                    />
-                    <button type="submit" class="btn btn-green">Link</button>
-                </form>
-                {% endif %}
-            </div>
-
-            <div class="card">
-                <div class="card-header">Steam</div>
-                {% if current_user.steam_id %}
-                <div class="profile-row">
-                    {% if steam_profile and steam_profile.image_url %}
-                    <img
-                        src="{{ steam_profile.image_url }}"
-                        alt="Steam Avatar"
-                    />
-                    {% endif %}
-                    <div class="profile-info">
-                        {% if steam_profile %}
-                        <div class="gamertag">{{ steam_profile.name }}</div>
-                        {% else %}
-                        <div class="gamertag">Linked</div>
-                        {% endif %}
-                        <div class="xuid-label">
-                            Steam ID: {{ current_user.steam_id }}
-                        </div>
-                    </div>
-                    <form method="POST" action="{{ url_for('steam_unlink') }}">
-                        <button
-                            type="submit"
-                            class="btn btn-red"
-                            onclick="return confirm('Unlink your Steam account?')"
-                        >
-                            Unlink
-                        </button>
-                    </form>
-                </div>
-                {% else %}
-                <form
-                    method="POST"
-                    action="{{ url_for('steam_link') }}"
-                    id="steam-link-form"
-                >
-                    <input
-                        type="text"
-                        name="steam_input"
-                        id="steam-input"
-                        placeholder="Enter Steam ID"
-                        required
-                        class="settings-input"
-                        style="margin-bottom: 0.75rem"
-                    />
-                    <input
-                        type="hidden"
-                        name="steam_input_type"
-                        id="steam-input-type"
-                        value="steam_id"
-                    />
-                    <div style="display: flex; gap: 0">
-                        <button
-                            type="button"
-                            id="btn-steam-id"
-                            onclick="setSteamMode('steam_id')"
-                            class="toggle-btn active"
-                        >
-                            Steam ID
-                        </button>
-                        <button
-                            type="button"
-                            id="btn-vanity-url"
-                            onclick="setSteamMode('vanity_url')"
-                            class="toggle-btn"
-                        >
-                            Vanity URL
-                        </button>
-                    </div>
-                    <button
-                        type="submit"
-                        class="btn btn-green"
-                        style="width: 100%; margin-top: 0.75rem"
-                    >
-                        Link
-                    </button>
-                </form>
-                <script>
-                    function setSteamMode(mode) {
-                        var hiddenInput =
-                            document.getElementById("steam-input-type");
-                        var textInput = document.getElementById("steam-input");
-                        var btnSteamId =
-                            document.getElementById("btn-steam-id");
-                        var btnVanity =
-                            document.getElementById("btn-vanity-url");
-                        hiddenInput.value = mode;
-                        if (mode === "steam_id") {
-                            textInput.placeholder = "Enter Steam ID";
-                            btnSteamId.classList.add("active");
-                            btnVanity.classList.remove("active");
-                        } else {
-                            textInput.placeholder =
-                                "Enter Steam vanity username";
-                            btnVanity.classList.add("active");
-                            btnSteamId.classList.remove("active");
-                        }
-                    }
-                </script>
-                {% endif %}
-            </div>
-
-            <a class="back-link" href="{{ url_for('my_games') }}"
-                >← Back to Games</a
-            >
+{% block before_messages %}
+<header class="page-head">
+    <h1>Settings</h1>
+    <p class="lede">
+        Link your accounts to bring their achievements into Overachiever.
+    </p>
+</header>
+{% endblock %}
+{% block content %}
+<section class="card">
+    <h2 class="card-header">Xbox</h2>
+    {% if current_user.xuid %}
+    {{ linked_account(xbox_profile, "Xbox", "XUID", current_user.xuid, url_for('xbox_unlink')) }}
+    {% else %}
+    <form class="inline-form" method="POST" action="{{ url_for('xbox_link') }}">
+        <div class="field">
+            <label for="gamertag">Gamertag</label>
+            <input type="text" id="gamertag" name="gamertag" required />
         </div>
-    </body>
-</html>
+        <button type="submit" class="btn btn-primary">Link Xbox</button>
+    </form>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2 class="card-header">Steam</h2>
+    {% if current_user.steam_id %}
+    {{ linked_account(steam_profile, "Steam", "Steam ID", current_user.steam_id, url_for('steam_unlink')) }}
+    {% else %}
+    <form method="POST" action="{{ url_for('steam_link') }}">
+        <fieldset class="segmented field">
+            <legend class="visually-hidden">What you're entering</legend>
+            <label>
+                <input
+                    type="radio"
+                    name="steam_input_type"
+                    value="steam_id"
+                    checked
+                />
+                Steam ID
+            </label>
+            <label>
+                <input type="radio" name="steam_input_type" value="vanity_url" />
+                Vanity URL
+            </label>
+        </fieldset>
+        <div class="inline-form segmented-follow">
+            <div class="field">
+                <label for="steam-input">Steam ID or vanity name</label>
+                <input
+                    type="text"
+                    id="steam-input"
+                    name="steam_input"
+                    required
+                />
+            </div>
+            <button type="submit" class="btn btn-primary">Link Steam</button>
+        </div>
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

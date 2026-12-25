@@ -1,55 +1,31 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Achievement Guides — Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .guide-count {
-                font-size: 0.85rem;
-                color: var(--oa-fg-muted);
-            }
-        </style>
-    </head>
-    <body>
-        {% include '_navbar.html' %}
-
-        <p class="subtitle">Achievement Guides</p>
-
-        {% if games %}
-        <div class="games-grid">
-            {% for game in games %}
-            <a
-                class="game-card"
-                href="{{ url_for('public_game_guides', platform=platform_slugs[game.platform_id], title_id=game.title_id) }}"
-            >
-                <div class="game-info">
-                    <div class="game-name-row">
-                        <img
-                            class="platform-icon"
-                            src="{{ url_for('static', filename=platform_slugs[game.platform_id] + '.svg') }}"
-                            alt="{{ platform_slugs[game.platform_id] }}"
-                        />
-                        <div class="game-name" title="{{ game.game_name }}">
-                            {{ game.game_name }}
-                        </div>
-                    </div>
-                    <div class="guide-count">
-                        {{ game.guide_count }} guide{{ 's' if game.guide_count
-                        != 1 else '' }}
-                    </div>
-                </div>
-            </a>
-            {% endfor %}
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Achievement guides — Overachiever{% endblock %}
+{% block before_messages %}
+<header class="page-head">
+    <h1>Achievement guides</h1>
+    <p class="lede">Guides shared by players, grouped by game.</p>
+</header>
+{% endblock %}
+{% block content %}
+{% if games %}
+<div class="games-grid">
+    {% for game in games %}
+    <a
+        class="game-card"
+        href="{{ url_for('public_game_guides', platform=platform_slugs[game.platform_id], title_id=game.title_id) }}"
+    >
+        <div class="game-info">
+            <div class="game-name">{{ game.game_name }}</div>
+            <div class="game-meta">
+                {{ ui.platform_icon(platform_slugs[game.platform_id]) }}
+                <span>{{ game.guide_count }} guide{{ 's' if game.guide_count != 1 }}</span>
+            </div>
         </div>
-        {% else %}
-        <div class="games-grid">
-            <p class="no-results">No guides have been submitted yet.</p>
-        </div>
-        {% endif %}
-    </body>
-</html>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<p class="no-results">No guides have been submitted yet.</p>
+{% endif %}
+{% endblock %}
