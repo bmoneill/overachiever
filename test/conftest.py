@@ -728,10 +728,13 @@ def route_app(app) -> Flask:
     from flask_login import LoginManager
 
     from src import app as src_app
+    from src.helpers import csrf
 
     # Templates & static files live under src/
     app.template_folder = os.path.join(_SRC_DIR, "templates")
     app.static_folder = os.path.join(_SRC_DIR, "static")
+
+    csrf.init_app(app)
 
     # Flask-Login
     lm = LoginManager()

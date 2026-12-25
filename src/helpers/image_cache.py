@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import socket
+import uuid
 
 import requests
 from flask import request
@@ -36,17 +37,20 @@ def get_image_path(image_url: str) -> str:
     target_path = f"{IMAGE_CACHE_DIR}/{url_hash}"
 
     if not os.path.exists(target_path):
+        # Other requests may be saving the same image, so write to a separate
+        # file and move it into place only once it is complete.
+        temp_path = f"{target_path}.{uuid.uuid4().hex}.tmp"
         try:
-            with open(target_path, "wb") as f:
+            with open(temp_path, "wb") as f:
                 response = requests.get(image_url, stream=True, timeout=10)
                 for block in response.iter_content(1024):
                     if not block:
                         break
                     f.write(block)
+            os.replace(temp_path, target_path)
         except OSError:
-            # A partial file would be treated as cached from now on.
             with contextlib.suppress(OSError):
-                os.remove(target_path)
+                os.remove(temp_path)
             raise
 
         _request_compression(target_path)

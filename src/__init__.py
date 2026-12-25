@@ -8,10 +8,14 @@ from dotenv import load_dotenv
 from flask import Flask
 from flask_login import LoginManager
 
+from .helpers import csrf
+
 load_dotenv()
 
 app = Flask(__name__, static_folder=None)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
+
+csrf.init_app(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)

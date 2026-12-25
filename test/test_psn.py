@@ -321,6 +321,35 @@ class TestPSNSync:
         title = Title.find_by_platform(PLATFORM_PSN, TITLE_ID)
         assert title.name == "Old Game"
 
+    def test_secret_trophy_stays_hidden_from_others(
+        self, auth_client, auth_user, make_user, server
+    ) -> None:
+        """One user earning a secret trophy must not reveal it to others."""
+        earner = make_user(psn_id="1")
+        sync_user_games(earner)
+        sync_title_achievements(earner, PLATFORM_PSN, TITLE_ID)
+        auth_user.psn_id = ACCOUNT_ID
+        db.session.commit()
+
+        def nothing_earned(path: str, query: dict) -> tuple[int, Any]:
+            """Answer as PSN does for a user with no trophies."""
+            if path.endswith("/trophies") and "/users/" in path:
+                return 200, {
+                    "trophies": [{"trophyId": i} for i in range(3)],
+                }
+            return _handler(path, query)
+
+        page = f"/games/{{}}/psn/{TITLE_ID}"
+        shown = auth_client.get(page.format(earner.username)).text
+        assert "Revealed." in shown
+
+        server.handler = nothing_earned
+        hidden = auth_client.get(page.format(auth_user.username)).text
+        assert "Secret Earned" in hidden
+        assert "revealed." not in hidden.lower()
+        assert "Hidden trophy." in hidden
+        assert "Earn every trophy." in hidden
+
     def test_sync_title_not_linked(self, make_user) -> None:
         """A user without a PSN account should get a clear error."""
         with pytest.raises(AchievementAPIError, match="no linked PSN"):

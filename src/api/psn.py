@@ -108,7 +108,9 @@ class PSNAchievementAPI(AchievementAPI):
             achievement_id=str(trophy.trophy_id),
             achievement_name=trophy.trophy_name or "",
             description="" if secret else trophy.trophy_detail or "",
-            locked_description="Hidden trophy." if secret else "",
+            locked_description=(
+                "Hidden trophy." if trophy.trophy_hidden else ""
+            ),
             rarity=float(earn_rate) if earn_rate is not None else None,
             image_url=try_get_image_path(trophy.trophy_icon_url),
             unlocked=unlocked,
