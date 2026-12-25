@@ -4,7 +4,10 @@ Initializes the database.
 
 import os
 
+from sqlalchemy.schema import CreateIndex
+
 from .models import db
+from .models.user import PSN_ID_INDEX
 
 _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,3 +29,6 @@ def init_app(app):
 
     with app.app_context():
         db.create_all()
+        # create_all() does not add new indexes to tables that already exist.
+        db.session.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
+        db.session.commit()

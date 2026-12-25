@@ -80,6 +80,26 @@ def test_link_taken(
     assert auth_user.psn_id is None
 
 
+def test_link_race(auth_client, auth_user, db_session, resolve) -> None:
+    """A link made by someone else after the check should be rejected."""
+    db_session.add(
+        User(
+            username="other",
+            email="other@example.com",
+            password_hash="x",
+            psn_id=ACCOUNT_ID,
+        )
+    )
+    db_session.commit()
+    # Make the check miss the other user, as it would during a race.
+    with patch("src.routes.settings_psn.User") as user_model:
+        user_model.query.filter.return_value.first.return_value = None
+        page = _link(auth_client)
+
+    assert "another user" in page
+    assert db_session.get(User, auth_user.id).psn_id is None
+
+
 def test_unlink(auth_client, auth_user, db_session) -> None:
     """Unlinking should clear the account ID."""
     auth_user.psn_id = ACCOUNT_ID
