@@ -10,7 +10,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 
 ### a. Information You Provide
 
-* Account identifiers (Steam ID, Xbox Gamertag)
+* Account identifiers (Steam ID, Xbox Gamertag, PSN online ID and account ID)
 * Email address (if provided)
 * Content you submit (comments, guides)
 
@@ -22,7 +22,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 
 ### c. Third-Party Data
 
-* Achievement, library, and gameplay data from linked Steam or Xbox accounts
+* Achievement, library, and gameplay data from linked Steam, Xbox or PlayStation accounts
 * Profile metadata (username, avatar)
 * Collected via APIs or public profiles, subject to your privacy settings
 
@@ -46,7 +46,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 ## 5. Sharing of Information
 
 * Service providers (hosting, analytics)
-* Third-party APIs (Steam, Xbox)
+* Third-party APIs (Steam, Xbox, PlayStation Network)
 * Advertising partners (Google AdSense)
 * Legal authorities if required
 * Some disclosures may be considered a “sale” or “sharing” under CCPA
@@ -63,7 +63,7 @@ We keep data as long as needed to provide the Service, comply with law, or resol
 
 ## 8. Account Linking and Control
 
-You control data shared through Steam/Xbox privacy settings. Disconnecting stops future collection but does not remove stored data unless requested.
+You control data shared through Steam/Xbox/PlayStation privacy settings. Disconnecting stops future collection but does not remove stored data unless requested.
 
 ## 9. Consent Management
 

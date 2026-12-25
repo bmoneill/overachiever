@@ -25,13 +25,16 @@ packaging==26.0
 pillow==13.0.0
 platformdirs==4.9.4
 pluggy==1.6.0
+psnawp==3.1.0
+pycountry==26.2.16
 pydantic==2.12.5
 pydantic_core==2.41.5
 Pygments==2.20.0
 pylint==4.0.9
+pyrate-limiter==4.6.0
 pytest==9.0.3
 python-dotenv==1.2.2
-requests==2.33.0
+requests==2.33.1
 ruff==0.15.9
 soupsieve==4.0
 SQLAlchemy==2.0.48
