@@ -36,6 +36,11 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "http://169.254.169.254/latest/")
             self.end_headers()
             return
+        if self.path == "/redirect-port":
+            self.send_response(302)
+            self.send_header("Location", "http://8.8.8.8:6379/")
+            self.end_headers()
+            return
         if self.path == "/loop":
             self.send_response(302)
             self.send_header("Location", "/loop")
@@ -86,6 +91,13 @@ def server() -> Generator[ThreadingHTTPServer, None, None]:
     yield httpd
     httpd.shutdown()
     httpd.server_close()
+
+
+@pytest.fixture()
+def allow_any_port() -> Generator[None, None, None]:
+    """Lift the rule on ports, because the test server uses a random one."""
+    with patch.object(safe_fetch, "ALLOWED_PORTS", range(65536)):
+        yield
 
 
 @pytest.fixture()
@@ -147,16 +159,19 @@ class TestFetchBlocksInternalTargets:
 
     @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "2130706433"])
     def test_loopback_is_refused(
-        self, server: ThreadingHTTPServer, host: str
+        self, server: ThreadingHTTPServer, allow_any_port: None, host: str
     ) -> None:
         """Loopback is refused by address, by name and in decimal form."""
-        with pytest.raises(UnsafeURLError):
+        with pytest.raises(UnsafeURLError, match="public address"):
             fetch_public_text(f"http://{host}:{server.server_port}/")
 
         assert server.paths == []
 
     def test_redirect_to_internal_address_is_refused(
-        self, server: ThreadingHTTPServer, allow_loopback: None
+        self,
+        server: ThreadingHTTPServer,
+        allow_loopback: None,
+        allow_any_port: None,
     ) -> None:
         """A public page cannot redirect the server to an internal one."""
         with pytest.raises(UnsafeURLError, match="public address"):
@@ -208,11 +223,80 @@ class TestFetchBlocksInternalTargets:
     )
     def test_other_schemes_are_refused(self, url: str) -> None:
         """Only http and https URLs can be fetched."""
-        with pytest.raises(requests.RequestException):
+        with pytest.raises(UnsafeURLError, match="plain web address"):
             fetch_public_text(url)
 
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://user:password@example.com/",
+            "http://example.com\\@10.0.0.1/",
+            "http://example.com\\.evil.example/",
+            "http://exa mple.com/",
+            "http://example.com/\r\nX-Header: 1",
+            "http:///path",
+            "http://",
+            " http://example.com/",
+        ],
+    )
+    def test_ambiguous_urls_are_refused(self, url: str) -> None:
+        """Nothing is looked up if it is unclear which host is meant."""
+        with (
+            patch("socket.getaddrinfo") as resolve,
+            pytest.raises(UnsafeURLError, match="plain web address"),
+        ):
+            fetch_public_text(url)
 
-@pytest.mark.usefixtures("allow_loopback")
+        resolve.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("url", "port"),
+        [
+            ("http://example.com", 80),
+            ("HTTPS://Example.com/a b?q=é&x=@#top", 443),
+            ("http://example.com:443/user@home", 443),
+            ("https://[2606:4700:4700::1111]/", 443),
+        ],
+    )
+    def test_ordinary_urls_are_accepted(self, url: str, port: int) -> None:
+        """Links that people really share still work."""
+        record = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", port))
+        with (
+            patch("socket.getaddrinfo", return_value=[record]),
+            patch("socket.create_connection", side_effect=OSError) as connect,
+            pytest.raises(requests.ConnectionError),
+        ):
+            fetch_public_text(url)
+
+        assert connect.call_args.args[0] == ("8.8.8.8", port)
+
+    @pytest.mark.parametrize("port", [22, 6379, 8080])
+    def test_unusual_ports_are_refused(self, port: int) -> None:
+        """The server cannot be used to look for services on other hosts."""
+        with (
+            patch("socket.getaddrinfo") as resolve,
+            patch("socket.create_connection") as connect,
+            pytest.raises(UnsafeURLError, match="port"),
+        ):
+            fetch_public_text(f"http://8.8.8.8:{port}/")
+
+        resolve.assert_not_called()
+        connect.assert_not_called()
+
+    def test_redirect_to_unusual_port_is_refused(
+        self, server: ThreadingHTTPServer, allow_loopback: None
+    ) -> None:
+        """The rule on ports also covers what a page redirects to."""
+        with (
+            patch.object(safe_fetch, "ALLOWED_PORTS", {server.server_port}),
+            pytest.raises(UnsafeURLError, match="port"),
+        ):
+            fetch_public_text(_url(server, "/redirect-port"))
+
+        assert server.paths == ["/redirect-port"]
+
+
+@pytest.mark.usefixtures("allow_loopback", "allow_any_port")
 class TestFetchLimits:
     """Tests for successful fetches and the limits placed on them."""
 

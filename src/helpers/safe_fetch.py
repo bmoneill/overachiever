@@ -9,6 +9,8 @@ response.  :func:`fetch_public_text` guards against this:
 * The destination address is checked at the moment each connection is opened,
   and the connection goes to exactly the address that was checked.  Redirects
   and DNS answers that change between lookups are therefore covered too.
+* Only the usual ports for websites are contacted, so that the server cannot be
+  used to look for other services.
 * A deadline applies to the whole fetch, rather than to each socket read.
 * Only the first part of the body is read.
 """
@@ -17,8 +19,10 @@ from __future__ import annotations
 
 import functools
 import ipaddress
+import re
 import socket
 import threading
+from collections.abc import Container
 from typing import Any
 
 import requests
@@ -31,9 +35,16 @@ SOCKET_TIMEOUT: float = 5
 TOTAL_TIMEOUT: float = 10
 MAX_BYTES: int = 1024 * 1024
 MAX_REDIRECTS: int = 5
+ALLOWED_PORTS: Container[int] = frozenset({80, 443})
 
 _CHUNK_SIZE = 8192
 _NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+# Has a host, but no credentials.  Libraries disagree about where the host ends
+# if it is followed by a backslash.
+_WEB_URL = re.compile(
+    r"https?://[^\x00-\x20\x7f/?#\\@]+(?:[/?#][^\x00-\x1f\x7f]*)?",
+    re.IGNORECASE,
+)
 
 
 class UnsafeURLError(Exception):
@@ -128,6 +139,8 @@ class _GuardedConnectionMixin:
 
     def _new_conn(self) -> socket.socket:
         """Connect to an address that has been checked to be public."""
+        if self.port not in ALLOWED_PORTS:
+            raise UnsafeURLError("URL uses a port that is not allowed.")
         error: OSError | None = None
         try:
             for address in _resolve_public(self._dns_host, self.port):
@@ -228,11 +241,16 @@ def fetch_public_text(url: str) -> str:
     The text is cut off after :data:`MAX_BYTES`.
 
     :param url: The ``http`` or ``https`` URL to fetch.
-    :raises UnsafeURLError: If the URL, or anything it redirects to, is not on
-        the public internet, or if fetching takes longer than
-        :data:`TOTAL_TIMEOUT` seconds.
+    :raises UnsafeURLError: If the URL is malformed, if it or anything it
+        redirects to is not on the public internet or uses an unusual port, or
+        if fetching takes longer than :data:`TOTAL_TIMEOUT` seconds.
     :raises requests.RequestException: If the request fails.
     """
+    # This only covers the form of the URL.  Where it leads to is checked when
+    # the connection is opened, since only then the address is known.
+    if not _WEB_URL.fullmatch(url):
+        raise UnsafeURLError("URL is not a plain web address.")
+
     with _Deadline(TOTAL_TIMEOUT) as deadline, requests.Session() as session:
         # Proxies from the environment would bypass the address check.
         session.trust_env = False

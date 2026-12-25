@@ -6,7 +6,7 @@ import re
 
 # One slash, since "//host" and "/\host" lead to another website.  Browsers
 # ignore some control characters, which could be used to hide a second slash.
-_LOCAL_PATH = re.compile(r"/(?![/\\])[^\x00-\x1f\x7f]*")
+_LOCAL_PATH = re.compile(r"/(?P<rest>(?![/\\])[^\x00-\x1f\x7f]*)")
 
 
 def local_path_or(target: str | None, default: str) -> str:
@@ -19,6 +19,8 @@ def local_path_or(target: str | None, default: str) -> str:
     :param target: The address from the request, if there is one.
     :param default: The address to use instead.
     """
-    if target and _LOCAL_PATH.fullmatch(target):
-        return target
-    return default
+    match = _LOCAL_PATH.fullmatch(target or "")
+    if match is None:
+        return default
+    # The fixed slash at the start is what keeps visitors on this website.
+    return "/" + match["rest"]

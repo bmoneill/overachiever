@@ -60,13 +60,15 @@
                 {% if game.image_url %}
                 <img
                     class="game-thumb"
-                    data-src="{{ game.image_url }}"
+                    loading="lazy"
+                    src="{{ game.image_url }}"
                     alt="{{ game.name }}"
                 />
                 {% else %}
                 <img
                     class="game-thumb"
-                    data-src="https://via.placeholder.com/64?text=?"
+                    loading="lazy"
+                    src="https://via.placeholder.com/64?text=?"
                     alt="No image"
                 />
                 {% endif %}

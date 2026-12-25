@@ -3,6 +3,9 @@ name: Deploy
 on:
   workflow_dispatch:
 
+# Only connects to the server, so it needs no access to the repository.
+permissions: {}
+
 jobs:
   update:
     runs-on: ubuntu-latest
