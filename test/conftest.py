@@ -99,7 +99,6 @@ def mock_image_cache() -> Generator:
     targets = [
         "src.api.steam.get_image_path",
         "src.api.xbox.get_image_path",
-        "src.api.sync.get_image_path",
         "src.helpers.image_cache.get_image_path",
     ]
     patches = [patch(t, side_effect=_fake_get_image_path) for t in targets]
@@ -124,6 +123,13 @@ def _clear_api_cache() -> Generator:
     yield
     API_CACHE.clear()
     sync._icon_lookup.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_psn_token() -> Generator:
+    """Ignore any real ``PSN_NPSSO`` so tests never contact PSN."""
+    with patch("src.api.psn_client.PSN_NPSSO", None):
+        yield
 
 
 # ------------------------------------------------------------------
@@ -811,10 +817,13 @@ def route_app(app) -> Flask:
     from flask_login import LoginManager
 
     from src import app as src_app
+    from src.helpers import csrf
 
     # Templates & static files live under src/
     app.template_folder = os.path.join(_SRC_DIR, "templates")
     app.static_folder = os.path.join(_SRC_DIR, "static")
+
+    csrf.init_app(app)
 
     # Flask-Login
     lm = LoginManager()

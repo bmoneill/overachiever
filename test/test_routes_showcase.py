@@ -285,6 +285,33 @@ class TestAddAchievement:
         ).first()
         assert pinned is not None
 
+    def test_add_achievement_with_text_title_id(
+        self,
+        auth_client: FlaskClient,
+        auth_user,
+        make_title,
+        make_achievement,
+        db_session,
+    ) -> None:
+        """PSN title IDs are not numbers and should still be found."""
+        title = make_title(platform=0, platform_title_id="NPWR10600_00")
+        achievement = make_achievement(title=title, achievement_id="0")
+        db_session.commit()
+
+        response = auth_client.post(
+            "/showcase/add-achievement",
+            data={
+                "platform_id": "0",
+                "title_id": "NPWR10600_00",
+                "achievement_id": "0",
+                "redirect_url": "/",
+            },
+        )
+
+        assert response.status_code == 302
+        pinned = PinnedAchievement.query.filter_by(user_id=auth_user.id).one()
+        assert pinned.achievement_id == achievement.id
+
     def test_add_achievement_missing_info(
         self,
         auth_client: FlaskClient,

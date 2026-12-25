@@ -12,9 +12,10 @@ COPY .env .
 COPY scripts/ ./scripts/
 COPY start.sh .
 
-# The application writes its database and downloaded images here
-RUN mkdir -p /app/data /app/src/static/img \
-    && chown app:app /app/data /app/src/static/img
+RUN mkdir -p /app/data && chown app:app /app/data
+
+# The app downloads game icons and avatars into this folder at runtime.
+RUN mkdir -p /app/src/static/img && chown -R app:app /app/src/static/img
 
 USER app
 

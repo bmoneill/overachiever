@@ -96,7 +96,7 @@ class TestLibrarySync:
         with (
             patch.object(image_cache, "IMAGE_CACHE_DIR", str(tmp_path / "i")),
             patch.object(image_cache.requests, "get", fake_get),
-            patch("src.api.sync.get_image_path", _get_image_path),
+            patch("src.helpers.image_cache.get_image_path", _get_image_path),
         ):
             assert sync_user_games(user) == []
             image_cache._downloads.join()

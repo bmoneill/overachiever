@@ -7,12 +7,13 @@ from flask import Flask
 from flask_login import LoginManager
 
 from .config import configure
-from .helpers import csrf
+from .helpers import cross_site, csrf
 
 load_dotenv()
 
 app = Flask(__name__, static_folder=None)
 configure(app)
+cross_site.init_app(app)
 csrf.init_app(app)
 
 login_manager = LoginManager()

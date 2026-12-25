@@ -5,6 +5,7 @@ from flask_login import current_user, login_required
 
 from .. import app
 from ..api.profile import ProfileAPIError
+from ..api.psn import PSNProfileAPI
 from ..api.steam import SteamProfileAPI
 from ..api.xbox import XboxProfileAPI
 from ..models import db
@@ -32,10 +33,18 @@ def settings():
         except ProfileAPIError:
             pass
 
+    psn_profile = None
+    if current_user.psn_id:
+        try:
+            psn_profile = PSNProfileAPI().get_user_profile(current_user.psn_id)
+        except ProfileAPIError:
+            pass
+
     return render_template(
         "settings.html",
         xbox_profile=xbox_profile,
         steam_profile=steam_profile,
+        psn_profile=psn_profile,
         xbox_pending=get_pending_xbox_link(),
     )
 

@@ -48,9 +48,8 @@ def configure(app: Flask) -> None:
     """Apply the configuration to the Flask application."""
     app.secret_key = get_secret_key()
     app.config["TRUSTED_HOSTS"] = get_trusted_hosts()
-    # Browsers then neither send the session over plain HTTP, nor along with
-    # forms and images embedded in other websites.
+    # Browsers then do not send the session over plain HTTP.  See
+    # helpers/csrf.py for the setting that keeps it from other websites.
     app.config["SESSION_COOKIE_SECURE"] = env_flag(
         "SESSION_COOKIE_SECURE", default=True
     )
-    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"

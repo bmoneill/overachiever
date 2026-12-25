@@ -59,7 +59,7 @@ class TestConfigure:
     def test_session_cookie_is_protected(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Regression test: the cookie had neither of these attributes."""
+        """Regression test: the cookie was also sent without encryption."""
         monkeypatch.delenv("SESSION_COOKIE_SECURE", raising=False)
         monkeypatch.setenv("SECRET_KEY", "k")
         app = Flask(__name__)
@@ -67,7 +67,6 @@ class TestConfigure:
 
         assert app.secret_key == "k"
         assert app.config["SESSION_COOKIE_SECURE"] is True
-        assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
         assert app.config["SESSION_COOKIE_HTTPONLY"] is True
 
     def test_plain_http_can_be_allowed(

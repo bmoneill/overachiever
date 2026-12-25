@@ -11,7 +11,6 @@ No raw API response dicts are touched inside this module.
 
 from html import unescape
 from typing import Any
-from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from flask import flash, redirect, render_template, request, url_for
@@ -28,6 +27,7 @@ from ..api.sync import (
 )
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.safe_fetch import fetch_public_text
+from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -155,19 +155,6 @@ def find_other_platform_achievement_entries(
             }
         )
     return entries
-
-
-def is_web_url(url: str) -> bool:
-    """Return whether ``url`` is a complete address of a website.
-
-    Guides are shown as links.  Those with another scheme, such as
-    ``javascript:``, could run code on our pages when they are opened.
-    """
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return False
-    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 def fetch_url_metadata(url: str) -> tuple[str | None, str | None]:
@@ -379,11 +366,10 @@ def game_guides(username: str, platform: str, title_id: str):
             return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
-        if not is_web_url(url):
-            flash(
-                "Please provide a link that starts with http:// or https://.",
-                "error",
-            )
+        if not url:
+            flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
             guide = Guide(
@@ -467,11 +453,10 @@ def achievement_guides(
             return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
-        if not is_web_url(url):
-            flash(
-                "Please provide a link that starts with http:// or https://.",
-                "error",
-            )
+        if not url:
+            flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
 

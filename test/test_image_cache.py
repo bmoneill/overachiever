@@ -27,7 +27,7 @@ import requests
 from flask import Flask
 
 from src.helpers import image_cache
-from src.helpers.image_cache import get_image_path
+from src.helpers.image_cache import get_image_path, try_get_image_path
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -165,6 +165,21 @@ class TestGetImagePathCacheMiss:
                 image_cache._downloads.join()
             assert self._cached_files() == {}
 
+    def test_failure_keeps_another_workers_image(self) -> None:
+        """A failed download must not delete one that finished meanwhile."""
+        target = Path(image_cache.IMAGE_CACHE_DIR) / _EXPECTED_HASH
+
+        def finish_elsewhere(*_args, **_kwargs) -> None:
+            """Let another worker save the image, then fail."""
+            target.write_bytes(b"img")
+            raise requests.ConnectTimeout
+
+        with patch("requests.get", side_effect=finish_elsewhere):
+            get_image_path(_TEST_URL)
+            image_cache._downloads.join()
+
+        assert self._cached_files() == {_EXPECTED_HASH: b"img"}
+
     def test_failed_download_is_retried_later(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -201,3 +216,17 @@ class TestNotifyCompressor:
         """Regression test: images failed while the compressor was down."""
         with patch("socket.create_connection", side_effect=OSError):
             image_cache._notify_compressor("/some/path")
+
+
+class TestTryGetImagePath:
+    """Tests for :func:`try_get_image_path`."""
+
+    def test_try_get_image_path(self) -> None:
+        """Missing URLs and failures should both give ``None``."""
+        target = "src.helpers.image_cache.get_image_path"
+        with patch(target, return_value="/img") as get_path:
+            assert try_get_image_path(_TEST_URL) == "/img"
+            assert try_get_image_path("") is None
+            assert try_get_image_path(None) is None
+            get_path.side_effect = PermissionError
+            assert try_get_image_path(_TEST_URL) is None

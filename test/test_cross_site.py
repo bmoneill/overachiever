@@ -1,4 +1,4 @@
-"""Tests for :mod:`src.helpers.csrf` and its use by the app."""
+"""Tests for :mod:`src.helpers.cross_site` and its use by the app."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from flask import Request
 from werkzeug.test import EnvironBuilder
 
 from src import app as src_app
-from src.helpers.csrf import is_cross_site
+from src.helpers.cross_site import is_cross_site
 
 SITE = "https://overachiever.io"
 
@@ -78,7 +78,7 @@ class TestApplicationIsProtected:
 
     def test_there_are_routes_to_check(self) -> None:
         """Make sure that the test below does not pass for lack of routes."""
-        assert ("POST", "/settings/steam/unlink") in _changing_routes()
+        assert ("POST", "/settings/psn/unlink") in _changing_routes()
         assert len(_changing_routes()) >= 15
 
     @pytest.mark.parametrize(("method", "path"), _changing_routes())

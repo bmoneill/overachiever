@@ -117,3 +117,17 @@ def _notify_compressor(path: str) -> None:
             connection.sendall(f"{path}\n".encode())
     except OSError as exc:
         log.warning("Image compressor is not reachable: %s", exc)
+
+
+def try_get_image_path(image_url: str | None) -> str | None:
+    """Return the cached image path, or ``None`` if there is no image.
+
+    Use this where a missing image should not stop the page from loading.
+    """
+    if not image_url:
+        return None
+    try:
+        return get_image_path(image_url)
+    except OSError as exc:
+        log.warning("Could not cache an image: %s", type(exc).__name__)
+        return None

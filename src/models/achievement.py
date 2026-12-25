@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.platform import PLATFORM_ID_MAP, SECRET_WHEN_LOCKED
 from . import db
 
 
@@ -85,6 +85,17 @@ class Achievement(db.Model):
     @name.setter
     def name(self, value: str) -> None:
         self.achievement_name = value
+
+    @property
+    def description_when_locked(self) -> str | None:
+        """Description to show a user who has not unlocked this.
+
+        ``description`` is shared by everyone, so it holds the real text of
+        a secret achievement once any user has unlocked it.
+        """
+        if self.platform_id in SECRET_WHEN_LOCKED and self.locked_description:
+            return self.locked_description
+        return self.description or self.locked_description
 
     @property
     def rarity_percentage(self) -> float | None:

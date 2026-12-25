@@ -5,6 +5,7 @@ from flask_login import current_user, login_required
 
 from .. import app
 from ..api.profile import ProfileAPIError
+from ..api.psn import PSNProfileAPI
 from ..api.steam import SteamProfileAPI
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..api.xbox import XboxProfileAPI
@@ -27,6 +28,7 @@ def profile(username: str):
 
     xbox_profile = None
     steam_profile = None
+    psn_profile = None
 
     if target_user.display_gamertags:
         if target_user.xuid:
@@ -40,6 +42,14 @@ def profile(username: str):
             try:
                 api = SteamProfileAPI()
                 steam_profile = api.get_user_profile(target_user.steam_id)
+            except ProfileAPIError:
+                pass
+
+        if target_user.psn_id:
+            try:
+                psn_profile = PSNProfileAPI().get_user_profile(
+                    target_user.psn_id
+                )
             except ProfileAPIError:
                 pass
 
@@ -104,6 +114,7 @@ def profile(username: str):
         target_user=target_user,
         xbox_profile=xbox_profile,
         steam_profile=steam_profile,
+        psn_profile=psn_profile,
         is_own_profile=is_own_profile,
         pinned_games=pinned_games,
         pinned_achievements=pinned_achievements,

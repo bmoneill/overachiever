@@ -157,6 +157,67 @@
                 {% endif %}
             </div>
 
+            <div class="card">
+                <div class="card-header">PlayStation</div>
+                {% if current_user.psn_id %}
+                <div class="profile-row">
+                    {% if psn_profile and psn_profile.image_url %}
+                    <img src="{{ psn_profile.image_url }}" alt="PSN Avatar" />
+                    {% endif %}
+                    <div class="profile-info">
+                        {% if psn_profile %}
+                        <div class="gamertag">{{ psn_profile.name }}</div>
+                        {% else %}
+                        <div class="gamertag">Linked</div>
+                        {% endif %}
+                        <div class="xuid-label">
+                            Account ID: {{ current_user.psn_id }}
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ url_for('psn_unlink') }}">
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        />
+                        <button
+                            type="submit"
+                            class="btn btn-red"
+                            onclick="return confirm('Unlink your PSN account?')"
+                        >
+                            Unlink
+                        </button>
+                    </form>
+                </div>
+                {% else %}
+                <form
+                    method="POST"
+                    action="{{ url_for('psn_link') }}"
+                    style="display: flex; align-items: center; gap: 0.75rem"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    />
+                    <input
+                        type="text"
+                        name="online_id"
+                        placeholder="Enter PSN Online ID"
+                        maxlength="16"
+                        required
+                        class="settings-input"
+                        style="flex: 1"
+                    />
+                    <button type="submit" class="btn btn-green">Link</button>
+                </form>
+                <p class="not-linked">
+                    Your PlayStation privacy settings must let anyone see your
+                    trophies.
+                </p>
+                {% endif %}
+            </div>
+
             <a class="back-link" href="{{ url_for('my_games') }}"
                 >← Back to Games</a
             >
