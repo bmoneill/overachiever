@@ -95,7 +95,9 @@ def get_rarest_unlocks(limit: int = 5) -> list[Achievement]:
             .label("place"),
         )
         .filter(Achievement.rarity > 0)
-        .filter(Achievement.user_achievements.any())
+        .filter(
+            Achievement.id.in_(db.session.query(UserAchievement.achievement_id))
+        )
         .subquery()
     )
     return (

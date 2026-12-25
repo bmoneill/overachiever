@@ -18,6 +18,7 @@ import pytest
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
+from src.api.sync import _icon_lookup_cache
 from src.models import db as _db
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -97,6 +98,14 @@ def mock_image_cache() -> Generator:
     yield mocks
     for p in patches:
         p.stop()
+
+
+@pytest.fixture(autouse=True)
+def clear_icon_lookup_cache() -> Generator:
+    """Keep the cached Steam icon lookup from leaking between tests."""
+    _icon_lookup_cache.clear()
+    yield
+    _icon_lookup_cache.clear()
 
 
 # ------------------------------------------------------------------
