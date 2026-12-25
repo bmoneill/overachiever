@@ -25,14 +25,15 @@
 
 ## Overview
 
-This is an achievement manager for Xbox and Steam users, utilizing
+This is an achievement manager for Xbox, Steam and PlayStation users, utilizing
 [Flask](https://flask.palletsprojects.com/en/stable/), the
-[Steam Web API](https://steamcommunity.com/dev), and the
-[OpenXBL API](https://xbl.io/). It is substantially faster than
+[Steam Web API](https://steamcommunity.com/dev), the
+[OpenXBL API](https://xbl.io/), and
+[PSNAWP](https://pypi.org/project/PSNAWP/). It is substantially faster than
 the Xbox Android app.
 
 Using Overachiever, you can easily access and share your achievement statistics
-across your Xbox and Steam libraries, as well as access user-contributed guides
+across your Xbox, Steam and PlayStation libraries, as well as access user-contributed guides
 for locked achievements.
 
 ## Features
@@ -46,7 +47,7 @@ for locked achievements.
 - [x] User-contributed achievement guides
 - [x] User showcase
 - [x] User stats
-- [ ] PlayStation support
+- [x] PlayStation support
 - [x] Achievement guide ranking
 - [ ] SSO support
 
@@ -63,6 +64,27 @@ cp .env.example .env
 # Configure, add API keys to .env
 docker compose up --build
 ```
+
+### PlayStation setup
+
+Sony has no public trophy API, so PlayStation support uses
+[PSNAWP](https://pypi.org/project/PSNAWP/), an unofficial wrapper. Sony's terms
+prohibit automated access and **the account used may be banned**, so use a
+dedicated PSN account rather than your own.
+
+1. Sign in to the dedicated account at <https://www.playstation.com>.
+2. In the same browser, open <https://ca.account.sony.com/api/v1/ssocookie> and
+   copy the 64-character `npsso` value.
+3. Set `PSN_NPSSO` in `.env` and restart Overachiever.
+
+The token grants access to the account, so treat it like a password. It lasts
+about two months. When it expires, PlayStation syncing stops and previously
+synced trophies stay visible until you replace it.
+
+Users link their account with their online ID, and must allow anyone to see
+their trophies in their PlayStation privacy settings. Each process sends at most
+100 PSN requests per 15 minutes. If you run more than two gunicorn workers,
+lower `MAX_REQUESTS_PER_WINDOW` in `src/api/psn_client.py`.
 
 ### Disabling User Registration
 

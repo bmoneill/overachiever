@@ -518,7 +518,7 @@
                 {% endif %} {% if target_user.display_gamertags %}
                 <h2 class="section-title">Linked Accounts</h2>
 
-                {% if xbox_profile or steam_profile %}
+                {% if xbox_profile or steam_profile or psn_profile %}
                 <div class="card">
                     {% if xbox_profile %}
                     <div class="gamertag-row">
@@ -557,6 +557,26 @@
                         <div class="gamertag-info">
                             <div class="gamertag-name">
                                 {{ steam_profile.name }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %} {% if psn_profile %}
+                    <div class="gamertag-row">
+                        <img
+                            class="platform-icon"
+                            src="{{ url_for('static', filename='psn.svg') }}"
+                            alt="PlayStation"
+                        />
+                        {% if psn_profile.image_url %}
+                        <img
+                            class="avatar"
+                            src="{{ psn_profile.image_url }}"
+                            alt="PSN Avatar"
+                        />
+                        {% endif %}
+                        <div class="gamertag-info">
+                            <div class="gamertag-name">
+                                {{ psn_profile.name }}
                             </div>
                         </div>
                     </div>

@@ -22,7 +22,12 @@ from typing import TYPE_CHECKING
 from flask import url_for
 
 from ..helpers.image_cache import get_image_path
-from ..helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX, X360_MEDIA_TYPES
+from ..helpers.platform import (
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+    X360_MEDIA_TYPES,
+)
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
@@ -30,6 +35,7 @@ from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
 from .achievement_api import AchievementAPIError, AchievementData
+from .psn import PSNAchievementAPI, fetch_trophy_titles
 from .steam import SteamAchievementAPI, steam_get
 from .xbox import XboxAchievementAPI, xbl_get
 
@@ -341,6 +347,51 @@ def _sync_steam_games(user: User) -> None:
     db.session.commit()
 
 
+def _sync_psn_games(user: User) -> None:
+    """Fetch PSN trophy titles for *user* and upsert Title + UserTitle rows.
+
+    The title's trophy service name is kept in ``media_type`` because it is
+    needed to request the title's trophies.  PSN does not report when a game
+    was last played, so the date of the latest trophy is used instead.
+    """
+    if not user.psn_id:
+        return
+
+    for title in fetch_trophy_titles(user.psn_id):
+        if not title.np_communication_id:
+            continue
+
+        defined = title.defined_trophies
+        earned = title.earned_trophies
+
+        db_title = _upsert_title(
+            platform=PLATFORM_PSN,
+            platform_title_id=title.np_communication_id,
+            name=title.title_name or "Unknown Title",
+            image_url=title.title_icon_url,
+            media_type=title.np_service_name,
+            total_achievements=(
+                defined.bronze + defined.silver + defined.gold + defined.platinum
+            ),
+        )
+
+        _upsert_user_title(
+            user_id=user.id,
+            title=db_title,
+            current_achievements=(
+                earned.bronze + earned.silver + earned.gold + earned.platinum
+            ),
+            progress_percentage=title.progress,
+            last_played=(
+                title.last_updated_datetime.isoformat()
+                if title.last_updated_datetime
+                else ""
+            ),
+        )
+
+    db.session.commit()
+
+
 # ---------------------------------------------------------------------------
 # Public sync API
 # ---------------------------------------------------------------------------
@@ -349,7 +400,7 @@ def _sync_steam_games(user: User) -> None:
 def sync_user_games(user: User) -> list[str]:
     """Sync game titles for all linked platforms.
 
-    Fetches Xbox and/or Steam game lists and upserts :class:`Title` and
+    Fetches Xbox, Steam and/or PSN game lists and upserts :class:`Title` and
     :class:`UserTitle` rows.  Also updates the user's aggregate
     ``achievement_count``.
 
@@ -369,6 +420,12 @@ def sync_user_games(user: User) -> list[str]:
             _sync_steam_games(user)
         except AchievementAPIError as exc:
             errors.append(f"Steam: {exc}")
+
+    if user.psn_id:
+        try:
+            _sync_psn_games(user)
+        except AchievementAPIError as exc:
+            errors.append(f"PSN: {exc}")
 
     # Recompute aggregate achievement count from UserTitle rows.
     total = sum(
@@ -416,6 +473,19 @@ def sync_title_achievements(
         api = SteamAchievementAPI(steam_id=user.steam_id)
         achievements = api.get_user_achievements_for_title(
             user.steam_id, platform_title_id
+        )
+    elif platform_id == PLATFORM_PSN:
+        if not user.psn_id:
+            raise AchievementAPIError("This user has no linked PSN account.")
+        # Trophies carry no game name, and the service name must be right, so
+        # both come from the title saved by the game-list sync.
+        psn_title = Title.find_by_platform(platform_id, platform_title_id)
+        if psn_title is None:
+            raise AchievementAPIError("This game has not been synced yet.")
+        media_type = psn_title.media_type or ""
+        api = PSNAchievementAPI(service_name=media_type)
+        achievements = api.get_user_achievements_for_title(
+            user.psn_id, platform_title_id
         )
     else:
         raise AchievementAPIError(f"Unsupported platform: {platform_id}")
@@ -473,9 +543,10 @@ def load_title_achievements(
     Xbox achievements that are missing an icon will have the Steam
     icon-fallback logic applied automatically.
     """
-    db_achievements = Title.find_by_platform(
-        platform_id, platform_title_id
-    ).achievements
+    db_title = Title.find_by_platform(platform_id, platform_title_id)
+    if db_title is None:
+        return [], []
+    db_achievements = db_title.achievements
 
     unlocked: list[Achievement] = []
     locked: list[Achievement] = []

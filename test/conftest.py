@@ -87,6 +87,7 @@ def mock_image_cache() -> Generator:
     definition.
     """
     targets = [
+        "src.api.psn.get_image_path",
         "src.api.steam.get_image_path",
         "src.api.xbox.get_image_path",
         "src.api.sync.get_image_path",
@@ -97,6 +98,13 @@ def mock_image_cache() -> Generator:
     yield mocks
     for p in patches:
         p.stop()
+
+
+@pytest.fixture(autouse=True)
+def no_psn_token() -> Generator:
+    """Ignore any real ``PSN_NPSSO`` so tests never contact PSN."""
+    with patch("src.api.psn_client.PSN_NPSSO", None):
+        yield
 
 
 # ------------------------------------------------------------------

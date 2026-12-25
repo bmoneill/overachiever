@@ -16,6 +16,7 @@ from . import (  # noqa: F401
     register,
     search,
     settings,
+    settings_psn,
     showcase,
     static,
     timeline,
