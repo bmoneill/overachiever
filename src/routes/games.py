@@ -445,9 +445,9 @@ def achievement_guides(
     )
     if db_ach_existing:
         achievement_name = db_ach_existing.achievement_name or achievement_name
-        achievement_description = (
-            db_ach_existing.description or achievement_description
-        )
+        # Only needed to create a missing achievement.  The saved text may be
+        # secret, so it must not end up in the redirect URL below.
+        achievement_description = ""
 
     if request.method == "POST":
         url = request.form.get("url", "").strip()
@@ -524,7 +524,7 @@ def achievement_guides(
                 achievement_id=achievement_id,
                 game_name=game_name,
                 achievement_name=achievement_name,
-                achievement_description=achievement_description,
+                achievement_description=achievement_description or None,
                 media_type=media_type,
             )
         )
