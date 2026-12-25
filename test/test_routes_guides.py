@@ -7,6 +7,8 @@ rendering and invalid-platform handling.
 
 from __future__ import annotations
 
+from typing import Callable
+
 from flask.testing import FlaskClient
 
 
@@ -87,3 +89,34 @@ class TestPublicGameGuides:
         response = client.get("/guides/invalid/123")
 
         assert response.status_code == 302
+
+
+class TestQueryCount:
+    """Regression tests: the pages ran a query for each guide or game."""
+
+    def test_guides(
+        self,
+        client: FlaskClient,
+        db_session,
+        make_title,
+        make_achievement,
+        make_guide,
+        make_user,
+        record_queries: Callable,
+    ) -> None:
+        """The number of queries does not depend on the number of guides."""
+        for i in range(20):
+            title = make_title(platform=1, platform_title_id=str(i))
+            make_guide(
+                achievement=make_achievement(title=title), title_id=str(i)
+            )
+        for _ in range(20):
+            achievement = make_achievement(title=title)
+            make_guide(achievement=achievement, title_id="19", user=make_user())
+        db_session.commit()
+
+        for path in ("/guides", "/guides/xbox/19"):
+            db_session.expire_all()
+            with record_queries() as queries:
+                assert client.get(path).status_code == 200
+            assert len(queries) <= 6, path

@@ -51,7 +51,7 @@
             {% if not (game.platform == "steam" and total == 0) %}
             <a
                 class="game-card"
-                href="{{ url_for('game_achievements', username=username, platform=game.platform, title_id=game.platform_title_id, media_type=game.media_type, game_name=game.name) }}"
+                href="{{ url_for('game_achievements', username=username, platform=game.platform, title_id=game.platform_title_id) }}"
                 data-name="{{ game.name | lower }}"
                 data-achievements="{{ game.current_achievements if game.current_achievements is not none else 0 }}"
                 data-last-played="{{ game.last_played }}"
@@ -60,13 +60,15 @@
                 {% if game.image_url %}
                 <img
                     class="game-thumb"
-                    data-src="{{ game.image_url }}"
+                    loading="lazy"
+                    src="{{ game.image_url }}"
                     alt="{{ game.name }}"
                 />
                 {% else %}
                 <img
                     class="game-thumb"
-                    data-src="https://via.placeholder.com/64?text=?"
+                    loading="lazy"
+                    src="https://via.placeholder.com/64?text=?"
                     alt="No image"
                 />
                 {% endif %}

@@ -5,6 +5,7 @@ from flask_login import current_user, login_user
 from werkzeug.security import check_password_hash
 
 from .. import app
+from ..helpers.redirects import local_path_or
 from ._helpers import ALLOW_REGISTRATION, get_user_by_username
 
 
@@ -19,20 +20,21 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("my_games"))
 
+    next_page = request.args.get("next")
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
         if not username or not password:
             flash("Please fill in all fields.", "error")
-            return redirect(url_for("login"))
+            return redirect(url_for("login", next=next_page))
 
         user = get_user_by_username(username)
         if user is None or not check_password_hash(
             user.password_hash, password
         ):
             flash("Invalid username or password.", "error")
-            return redirect(url_for("login"))
+            return redirect(url_for("login", next=next_page))
 
         if not user.email_verified:
             # Store the user in the session so the resend page can pick it up.
@@ -45,7 +47,10 @@ def login():
             return redirect(url_for("verify_email_sent"))
 
         login_user(user)
-        next_page = request.args.get("next")
-        return redirect(next_page or url_for("my_games"))
+        return redirect(local_path_or(next_page, url_for("my_games")))
 
-    return render_template("login.html", allow_registration=ALLOW_REGISTRATION)
+    return render_template(
+        "login.html",
+        allow_registration=ALLOW_REGISTRATION,
+        next_page=next_page,
+    )

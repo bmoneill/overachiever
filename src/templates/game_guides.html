@@ -112,7 +112,7 @@
             <p class="subtitle">Game Guides</p>
             <a
                 class="back-link"
-                href="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id, game_name=game_name, media_type=media_type) }}"
+                href="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id) }}"
                 >&larr; Back to achievements</a
             >
 
@@ -201,7 +201,7 @@
                         <label>
                             <input type="checkbox" />
                             <a
-                                href="{{ url_for('game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, game_name=entry.title.name, media_type=entry.title.media_type or '') }}"
+                                href="{{ url_for('game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
@@ -222,7 +222,7 @@
                 <form
                     class="submit-form"
                     method="POST"
-                    action="{{ url_for('game_guides', username=username, platform=platform, title_id=title_id, game_name=game_name, media_type=media_type) }}"
+                    action="{{ url_for('game_guides', username=username, platform=platform, title_id=title_id) }}"
                 >
                     <input
                         type="text"

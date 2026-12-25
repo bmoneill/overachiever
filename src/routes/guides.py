@@ -6,10 +6,12 @@ from typing import Any
 
 from flask import render_template
 from flask_login import current_user
-from sqlalchemy import func
+from sqlalchemy import and_, func
+from sqlalchemy.orm import contains_eager, joinedload
 
 from .. import app
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
 from ..models.guide_rating import GuideRating
@@ -20,28 +22,29 @@ from ._helpers import get_platform_or_abort
 @app.route("/guides")
 def public_guides_index():
     """Public guides index."""
-    # Get guide counts grouped by (platform_id, title_id)
-    guide_groups = (
-        Guide.query.with_entities(
-            Guide.platform_id, Guide.title_id, func.count().label("guide_count")
+    rows = (
+        db.session.query(
+            Guide.platform_id, Guide.title_id, Title.name, func.count()
+        )
+        .join(
+            Title,
+            and_(
+                Title.platform == Guide.platform_id,
+                Title.platform_title_id == Guide.title_id,
+            ),
         )
         .group_by(Guide.platform_id, Guide.title_id)
-        .all()
+        .order_by(Title.name)
     )
-
-    games = []
-    for row in guide_groups:
-        title = Title.find_by_platform(row.platform_id, str(row.title_id))
-        if title:
-            games.append(
-                {
-                    "platform_id": row.platform_id,
-                    "title_id": row.title_id,
-                    "game_name": title.name,
-                    "guide_count": row.guide_count,
-                }
-            )
-    games.sort(key=lambda g: g["game_name"])
+    games = [
+        {
+            "platform_id": platform_id,
+            "title_id": title_id,
+            "game_name": name,
+            "guide_count": count,
+        }
+        for platform_id, title_id, name, count in rows
+    ]
 
     return render_template(
         "public_guides_index.html",
@@ -92,6 +95,7 @@ def public_game_guides(platform, title_id):
     game_guides = (
         Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
         .filter(Guide.achievement_id.is_(None))
+        .options(joinedload(Guide.user))
         .order_by(Guide.id)
         .all()
     )
@@ -100,6 +104,7 @@ def public_game_guides(platform, title_id):
         Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
         .filter(Guide.achievement_id.isnot(None))
         .join(Guide.achievement)
+        .options(contains_eager(Guide.achievement), joinedload(Guide.user))
         .order_by(Achievement.achievement_name, Guide.id)
         .all()
     )

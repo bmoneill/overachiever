@@ -113,6 +113,18 @@ class TestSteamGet:
         with pytest.raises(AchievementAPIError, match="Failed to reach"):
             steam_get("/some/path")
 
+    @patch("src.api.steam.make_request")
+    def test_connection_error_hides_details(
+        self, mock_req: MagicMock, mock_steam_api_key: None
+    ) -> None:
+        """The message is shown to users, so it must not quote the error."""
+        mock_req.side_effect = requests.exceptions.ConnectionError(
+            "Max retries exceeded with url: /x?key=secret-key"
+        )
+        with pytest.raises(AchievementAPIError) as exc_info:
+            steam_get("/x")
+        assert "secret-key" not in str(exc_info.value)
+
 
 # ===================================================================
 # SteamAchievementAPI — schema / title achievements
@@ -602,68 +614,6 @@ class TestSteamAchievementAPIInternals:
         """Constructor should store the supplied steam_id."""
         api = SteamAchievementAPI(steam_id="76561198000000000")
         assert api.steam_id == "76561198000000000"
-
-
-# ===================================================================
-# SteamProfileAPI — resolve_vanity_url
-# ===================================================================
-
-
-class TestSteamProfileAPIVanity:
-    """Tests for :meth:`SteamProfileAPI.resolve_vanity_url`."""
-
-    @patch("src.api.steam.steam_get")
-    def test_successful_resolution(self, mock_get: MagicMock) -> None:
-        """Should return the Steam ID on success."""
-        mock_get.return_value = {
-            "success": 1,
-            "steamid": "76561198000000000",
-        }
-        api = SteamProfileAPI()
-
-        result = api.resolve_vanity_url("myvanity")
-        assert result == "76561198000000000"
-
-    @patch("src.api.steam.steam_get")
-    def test_failed_resolution(self, mock_get: MagicMock) -> None:
-        """Should raise ``ProfileAPIError`` when the name cannot be resolved."""
-        mock_get.return_value = {"success": 42}
-        api = SteamProfileAPI()
-
-        with pytest.raises(ProfileAPIError, match="Could not resolve"):
-            api.resolve_vanity_url("badname")
-
-    @patch("src.api.steam.steam_get")
-    def test_empty_steamid_raises(self, mock_get: MagicMock) -> None:
-        """Should raise when the API returns success but an empty steamid."""
-        mock_get.return_value = {"success": 1, "steamid": ""}
-        api = SteamProfileAPI()
-
-        with pytest.raises(ProfileAPIError, match="No Steam ID"):
-            api.resolve_vanity_url("weirdcase")
-
-    @patch("src.api.steam.steam_get")
-    def test_api_error_wraps_into_profile_error(
-        self, mock_get: MagicMock
-    ) -> None:
-        """``AchievementAPIError`` from ``steam_get`` should become
-        ``ProfileAPIError``."""
-        mock_get.side_effect = AchievementAPIError("boom")
-        api = SteamProfileAPI()
-
-        with pytest.raises(ProfileAPIError, match="Failed to resolve"):
-            api.resolve_vanity_url("whatever")
-
-    @patch("src.api.steam.steam_get")
-    def test_strips_whitespace_from_steamid(self, mock_get: MagicMock) -> None:
-        """Leading/trailing whitespace in the returned steamid should be stripped."""
-        mock_get.return_value = {
-            "success": 1,
-            "steamid": "  76561198000000000  ",
-        }
-        api = SteamProfileAPI()
-        result = api.resolve_vanity_url("spacey")
-        assert result == "76561198000000000"
 
 
 # ===================================================================

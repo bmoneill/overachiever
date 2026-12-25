@@ -6,7 +6,7 @@ particularly Steam Community URLs.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -37,12 +37,9 @@ class TestFetchUrlMetadata:
         with app.app_context():
             from src.routes.games import fetch_url_metadata
 
-            mock_response = MagicMock()
-            mock_response.text = steam_guide_response
-            mock_response.status_code = 200
-
             with patch(
-                "src.routes.games.requests.get", return_value=mock_response
+                "src.routes.games.fetch_public_text",
+                return_value=steam_guide_response,
             ):
                 title, description = fetch_url_metadata(
                     "http://steamcommunity.com/sharedfiles/filedetails/?id=3261584799"
@@ -65,12 +62,8 @@ class TestFetchUrlMetadata:
                 </head>
             </html>
             """
-            mock_response = MagicMock()
-            mock_response.text = html_response
-            mock_response.status_code = 200
-
             with patch(
-                "src.routes.games.requests.get", return_value=mock_response
+                "src.routes.games.fetch_public_text", return_value=html_response
             ):
                 title, description = fetch_url_metadata(
                     "http://example.com/guide"
@@ -92,12 +85,8 @@ class TestFetchUrlMetadata:
                 </head>
             </html>
             """
-            mock_response = MagicMock()
-            mock_response.text = html_response
-            mock_response.status_code = 200
-
             with patch(
-                "src.routes.games.requests.get", return_value=mock_response
+                "src.routes.games.fetch_public_text", return_value=html_response
             ):
                 title, description = fetch_url_metadata(
                     "http://example.com/guide"
@@ -112,7 +101,7 @@ class TestFetchUrlMetadata:
             from src.routes.games import fetch_url_metadata
 
             with patch(
-                "src.routes.games.requests.get",
+                "src.routes.games.fetch_public_text",
                 side_effect=Exception("Connection error"),
             ):
                 title, description = fetch_url_metadata(
@@ -128,7 +117,7 @@ class TestFetchUrlMetadata:
             from src.routes.games import fetch_url_metadata
 
             with patch(
-                "src.routes.games.requests.get",
+                "src.routes.games.fetch_public_text",
                 side_effect=TimeoutError("Timeout"),
             ):
                 title, description = fetch_url_metadata(

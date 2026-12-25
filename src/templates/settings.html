@@ -79,7 +79,23 @@
                         </button>
                     </form>
                 </div>
-                {% else %}
+                {% else %} {% if xbox_pending %}
+                <form
+                    method="POST"
+                    action="{{ url_for('xbox_link_verify') }}"
+                    style="margin-bottom: 1.5rem"
+                >
+                    <p style="margin-bottom: 0.75rem">
+                        To show that <strong>{{ xbox_pending.gamertag }}</strong>
+                        is yours, add this code to your Xbox bio. You can remove
+                        it once your account is linked.
+                    </p>
+                    <p style="margin-bottom: 0.75rem">
+                        <strong>{{ xbox_pending.code }}</strong>
+                    </p>
+                    <button type="submit" class="btn btn-green">Verify</button>
+                </form>
+                {% endif %}
                 <form
                     method="POST"
                     action="{{ url_for('xbox_link') }}"
@@ -129,74 +145,15 @@
                     </form>
                 </div>
                 {% else %}
-                <form
-                    method="POST"
-                    action="{{ url_for('steam_link') }}"
-                    id="steam-link-form"
-                >
-                    <input
-                        type="text"
-                        name="steam_input"
-                        id="steam-input"
-                        placeholder="Enter Steam ID"
-                        required
-                        class="settings-input"
-                        style="margin-bottom: 0.75rem"
-                    />
-                    <input
-                        type="hidden"
-                        name="steam_input_type"
-                        id="steam-input-type"
-                        value="steam_id"
-                    />
-                    <div style="display: flex; gap: 0">
-                        <button
-                            type="button"
-                            id="btn-steam-id"
-                            onclick="setSteamMode('steam_id')"
-                            class="toggle-btn active"
-                        >
-                            Steam ID
-                        </button>
-                        <button
-                            type="button"
-                            id="btn-vanity-url"
-                            onclick="setSteamMode('vanity_url')"
-                            class="toggle-btn"
-                        >
-                            Vanity URL
-                        </button>
-                    </div>
+                <form method="POST" action="{{ url_for('steam_link') }}">
                     <button
                         type="submit"
                         class="btn btn-green"
-                        style="width: 100%; margin-top: 0.75rem"
+                        style="width: 100%"
                     >
-                        Link
+                        Sign in through Steam
                     </button>
                 </form>
-                <script>
-                    function setSteamMode(mode) {
-                        var hiddenInput =
-                            document.getElementById("steam-input-type");
-                        var textInput = document.getElementById("steam-input");
-                        var btnSteamId =
-                            document.getElementById("btn-steam-id");
-                        var btnVanity =
-                            document.getElementById("btn-vanity-url");
-                        hiddenInput.value = mode;
-                        if (mode === "steam_id") {
-                            textInput.placeholder = "Enter Steam ID";
-                            btnSteamId.classList.add("active");
-                            btnVanity.classList.remove("active");
-                        } else {
-                            textInput.placeholder =
-                                "Enter Steam vanity username";
-                            btnVanity.classList.add("active");
-                            btnSteamId.classList.remove("active");
-                        }
-                    }
-                </script>
                 {% endif %}
             </div>
 

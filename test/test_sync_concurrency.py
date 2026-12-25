@@ -1,0 +1,171 @@
+"""Regression tests for syncs that run while others use the site.
+
+These use a database file, as in production, so that several connections with
+their own transactions are possible.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Generator
+from unittest.mock import patch
+
+import pytest
+import requests
+from flask import Flask
+from sqlalchemy import event
+
+from src.api.sync import sync_title_achievements, sync_user_games
+from src.helpers import image_cache
+from src.helpers.platform import PLATFORM_STEAM
+from src.models import db
+from src.models.achievement import Achievement
+from src.models.title import Title
+from src.models.user import User
+from src.models.user_title import UserTitle
+
+# Tests replace the reference to this function in other modules.
+_get_image_path = image_cache.get_image_path
+
+
+@pytest.fixture()
+def db_path(tmp_path: Path) -> Path:
+    """Path of the database file."""
+    return tmp_path / "test.db"
+
+
+@pytest.fixture()
+def user(db_path: Path) -> Generator[User, None, None]:
+    """A user with a linked Steam account, in a database file."""
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
+    db.init_app(app)
+    with app.test_request_context("/"):
+        db.create_all()
+        user = User(
+            username="u", email="u@example.com", password_hash="h", steam_id="7"
+        )
+        db.session.add(user)
+        db.session.commit()
+        yield user
+        db.session.remove()
+        db.engine.dispose()
+
+
+def _steam_library(path: str, params: dict | None = None) -> dict:
+    """Answer Steam requests about a library of three games."""
+    if "GetOwnedGames" in path:
+        return {"games": [{"appid": i, "name": f"G{i}"} for i in (1, 2, 3)]}
+    return {"games": []}
+
+
+def _once_before_insert(table: str, db_path: Path, statement: str) -> list[str]:
+    """Run ``statement`` on another connection before the next insert.
+
+    This is what happens when two requests both find a row missing.  Returns
+    a list that contains ``statement`` once it was run.
+    """
+    done: list[str] = []
+
+    def interfere(_conn, _cursor, sql, *_args) -> None:
+        if not done and sql.startswith(f"INSERT INTO {table} "):
+            done.append(statement)
+            with sqlite3.connect(db_path, timeout=0) as other:
+                other.execute(statement)
+
+    event.listen(db.engine, "before_cursor_execute", interfere)
+    return done
+
+
+@patch("src.api.sync.steam_get", _steam_library)
+class TestLibrarySync:
+    """Syncing a library must not get in the way of other requests."""
+
+    def test_images_are_not_downloaded_by_the_request(
+        self, user: User, tmp_path: Path
+    ) -> None:
+        """The request would hold the write lock while it downloads."""
+        threads = []
+
+        def fake_get(*_args: object, **_kwargs: object) -> None:
+            threads.append(threading.current_thread())
+            raise requests.ConnectionError
+
+        with (
+            patch.object(image_cache, "IMAGE_CACHE_DIR", str(tmp_path / "i")),
+            patch.object(image_cache.requests, "get", fake_get),
+            patch("src.helpers.image_cache.get_image_path", _get_image_path),
+        ):
+            assert sync_user_games(user) == []
+            image_cache._downloads.join()
+
+        assert UserTitle.query.count() == 3
+        assert len(threads) == 3
+        assert threading.current_thread() not in threads
+
+    @pytest.mark.parametrize(
+        ("table", "statement"),
+        [
+            (
+                "titles",
+                "INSERT INTO titles (name, platform, platform_title_id)"
+                " VALUES ('G1', 2, '1')",
+            ),
+            (
+                "user_titles",
+                "INSERT INTO user_titles (user_id, title_id) VALUES (1, 1)",
+            ),
+        ],
+    )
+    def test_simultaneous_first_syncs(
+        self, user: User, db_path: Path, table: str, statement: str
+    ) -> None:
+        """Rows created by another request in the meantime are no error."""
+        if table == "user_titles":
+            # Only the user's own rows are missing.
+            sync_user_games(user)
+            UserTitle.query.delete()
+            db.session.commit()
+        interfered = _once_before_insert(table, db_path, statement)
+
+        assert sync_user_games(user) == []
+
+        assert interfered
+        assert Title.query.count() == 3
+        assert UserTitle.query.filter_by(user_id=user.id).count() == 3
+
+
+class TestTitleSync:
+    """The same applies to the achievements of a single title."""
+
+    def test_simultaneous_first_syncs(self, user: User, db_path: Path) -> None:
+        """An achievement created in the meantime is used, not duplicated."""
+        db.session.add(
+            Title(
+                name="G1",
+                platform=2,
+                platform_title_id="1",
+                # Correct already, so that nothing is written before the
+                # achievement.
+                total_achievements=1,
+            )
+        )
+        db.session.commit()
+        interfered = _once_before_insert(
+            "achievements",
+            db_path,
+            "INSERT INTO achievements (achievement_id, title_id,"
+            " achievement_name) VALUES ('A', 1, 'First')",
+        )
+        schema = {"achievements": [{"name": "A", "displayName": "First"}]}
+
+        with patch(
+            "src.api.steam.steam_get",
+            return_value={"game": {"availableGameStats": schema}},
+        ):
+            sync_title_achievements(user, PLATFORM_STEAM, "1")
+
+        assert interfered
+        assert Achievement.query.one().achievement_name == "First"

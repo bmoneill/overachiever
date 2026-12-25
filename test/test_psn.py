@@ -290,6 +290,26 @@ class TestPSNSync:
         sync_user_games(user)
         assert title.image_url is not None
 
+    def test_sync_query_count(self, make_user, record_queries, server) -> None:
+        """Large libraries should not need a query for every game."""
+        user = make_user(psn_id=ACCOUNT_ID)
+        db.session.commit()
+        titles = [
+            _title(f"NPWR{i:05}_00", f"Game {i}", "trophy") for i in range(50)
+        ]
+
+        server.handler = lambda path, query: (
+            200,
+            {"trophyTitles": titles, "totalItemCount": 50},
+        )
+
+        assert sync_user_games(user) == []
+        with record_queries() as queries:
+            assert sync_user_games(user) == []
+
+        assert UserTitle.query.count() == 50
+        assert len(queries) <= 8
+
     def test_sync_games_reports_errors(self, make_user, server) -> None:
         """A PSN failure should be returned with its platform name."""
         server.handler = lambda path, query: (403, {})
@@ -308,9 +328,7 @@ class TestPSNSync:
         sync_user_games(user)
         server.calls.clear()
 
-        sync_title_achievements(
-            user, PLATFORM_PSN, TITLE_ID, media_type="trophy2"
-        )
+        sync_title_achievements(user, PLATFORM_PSN, TITLE_ID)
 
         assert server.calls[0][1]["npServiceName"] == ["trophy"]
         unlocked, locked = load_title_achievements(
@@ -330,6 +348,7 @@ class TestPSNSync:
         sync_title_achievements(earner, PLATFORM_PSN, TITLE_ID)
         auth_user.psn_id = ACCOUNT_ID
         db.session.commit()
+        sync_user_games(auth_user)
 
         def nothing_earned(path: str, query: dict) -> tuple[int, Any]:
             """Answer as PSN does for a user with no trophies."""

@@ -55,10 +55,10 @@ def test_redirect_does_not_reveal_secret(
     assert Achievement.query.one().description == SECRET
 
 
-def test_unknown_achievement_uses_given_description(
+def test_unknown_achievement_is_not_created(
     auth_client, auth_user, db_session
 ) -> None:
-    """The query value should still describe a newly created achievement."""
+    """Anyone could otherwise add any text to the public list of games."""
     with patch(
         "src.routes.games.fetch_url_metadata", return_value=(None, None)
     ):
@@ -67,4 +67,5 @@ def test_unknown_achievement_uses_given_description(
             "?achievement_description=From+the+link",
             data={"url": "https://example.com/guide"},
         )
-    assert Achievement.query.one().description == "From the link"
+    assert Achievement.query.count() == 0
+    assert Guide.query.count() == 0

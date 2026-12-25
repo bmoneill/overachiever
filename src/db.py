@@ -27,8 +27,11 @@ def init_app(app):
 
     db.init_app(app)
 
-    with app.app_context():
-        db.create_all()
+    with app.app_context(), db.engine.connect() as connection:
+        # Worker processes start at the same time.  The lock makes them wait
+        # for each other, so that they do not try to create the same tables.
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        db.metadata.create_all(connection)
         # create_all() does not add new indexes to tables that already exist.
-        db.session.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
-        db.session.commit()
+        connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
+        connection.commit()

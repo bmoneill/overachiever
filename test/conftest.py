@@ -11,13 +11,23 @@ from __future__ import annotations
 
 import hashlib
 import os
-from typing import Generator
+from contextlib import contextmanager
+from typing import Callable, Generator, Iterator
 from unittest.mock import patch
 
 import pytest
-from flask import Flask
+from flask import Flask, g
+from flask.testing import FlaskClient
+from sqlalchemy import event
 from werkzeug.security import generate_password_hash
 
+# The application reads these when it is imported.  They are set here so that
+# the tests neither need a .env file nor depend on what it contains.
+os.environ["SECRET_KEY"] = "testing-secret-key"
+os.environ["ALLOW_REGISTRATION"] = "true"
+
+from src.api import sync
+from src.api.api_request import API_CACHE
 from src.models import db as _db
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -99,6 +109,23 @@ def mock_image_cache() -> Generator:
 
 
 @pytest.fixture(autouse=True)
+def _mock_mail_client() -> Generator:
+    """Make sure that no test sends an actual email."""
+    with patch("src.helpers.email._get_client"):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _clear_api_cache() -> Generator:
+    """Keep cached data from leaking into other tests."""
+    API_CACHE.clear()
+    sync._icon_lookup.clear()
+    yield
+    API_CACHE.clear()
+    sync._icon_lookup.clear()
+
+
+@pytest.fixture(autouse=True)
 def no_psn_token() -> Generator:
     """Ignore any real ``PSN_NPSSO`` so tests never contact PSN."""
     with patch("src.api.psn_client.PSN_NPSSO", None):
@@ -108,6 +135,68 @@ def no_psn_token() -> Generator:
 # ------------------------------------------------------------------
 # Convenience helpers available to all test modules
 # ------------------------------------------------------------------
+
+
+@pytest.fixture()
+def record_queries(db_session) -> Callable:
+    """Return a context manager that yields a list of the queries sent."""
+
+    @contextmanager
+    def _record() -> Iterator[list[str]]:
+        queries: list[str] = []
+
+        def listener(_conn, _cursor, sql, *_args) -> None:
+            queries.append(sql)
+
+        event.listen(_db.engine, "before_cursor_execute", listener)
+        try:
+            yield queries
+        finally:
+            event.remove(_db.engine, "before_cursor_execute", listener)
+
+    return _record
+
+
+@pytest.fixture()
+def run_before_insert(db_session) -> Iterator[Callable[[str, str], None]]:
+    """Return a function that lets another request be faster.
+
+    It takes a table, and an SQL statement to run right before the next row is
+    inserted into that table.
+    """
+    listeners = []
+
+    def _run(table: str, statement: str) -> None:
+        pending = [statement]
+
+        def listener(_conn, cursor, sql, *_args) -> None:
+            if pending and sql.startswith(f"INSERT INTO {table} "):
+                cursor.connection.execute(pending.pop())
+
+        event.listen(_db.engine, "before_cursor_execute", listener)
+        listeners.append(listener)
+
+    yield _run
+    for listener in listeners:
+        event.remove(_db.engine, "before_cursor_execute", listener)
+
+
+@pytest.fixture()
+def switch_user() -> Callable[[FlaskClient, User], None]:
+    """Return a function that logs a client in as another user.
+
+    Flask-Login remembers the user in ``flask.g``, which all requests of a
+    test share because of the application context opened by ``db_session``.
+    Changing only the session would therefore have no effect.
+    """
+
+    def _switch(client: FlaskClient, user: User) -> None:
+        with client.session_transaction() as session:
+            session["_user_id"] = str(user.id)
+            session["_fresh"] = True
+        g.pop("_login_user", None)
+
+    return _switch
 
 
 @pytest.fixture()

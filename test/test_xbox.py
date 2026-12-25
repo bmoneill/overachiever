@@ -163,8 +163,8 @@ class TestNormalizeX360Achievement:
         result = _normalize_x360_achievement(raw)
 
         assert len(result["mediaAssets"]) == 1
-        # The URL goes through get_image_path (mocked by conftest)
-        assert "url" in result["mediaAssets"][0]
+        # Caching happens later, when the achievement is parsed.
+        assert result["mediaAssets"][0]["url"] == raw["imageResolved"]
 
     def test_empty_image_resolved_yields_empty_media_assets(self) -> None:
         """An empty ``imageResolved`` should produce an empty ``mediaAssets`` list."""
@@ -301,6 +301,18 @@ class TestXblGet:
         mock_req.side_effect = requests.exceptions.ConnectionError("refused")
         with pytest.raises(AchievementAPIError, match="Failed to reach"):
             xbl_get("/v2/something")
+
+    @patch("src.api.xbox.make_request")
+    def test_connection_error_hides_details(
+        self, mock_req: MagicMock, mock_openxbl_api_key: None
+    ) -> None:
+        """The message is shown to users, so it must not quote the error."""
+        mock_req.side_effect = requests.exceptions.ConnectionError(
+            "Max retries exceeded with url: /x?key=secret-key"
+        )
+        with pytest.raises(AchievementAPIError) as exc_info:
+            xbl_get("/x")
+        assert "secret-key" not in str(exc_info.value)
 
     @patch("src.api.xbox.make_request")
     def test_returns_raw_for_non_dict(
@@ -818,6 +830,106 @@ class TestXboxAchievementAPIInherited:
         result = api.get_locked_title_achievements("12345", "100")
         assert len(result) == 1
         assert result[0].achievement_id == "2"
+
+
+# ===================================================================
+# Icon caching
+# ===================================================================
+
+
+class TestXboxIconsAreCachedOnce:
+    """Icons must be cached from their original URL, and only once.
+
+    Caching an already cached path again made the server request its own URL,
+    whose host was taken from the client-controlled ``Host`` header.
+    """
+
+    ICON = "https://img.example.com/icon.png"
+
+    @pytest.mark.parametrize(
+        ("media_type", "icon_fields"),
+        [
+            ("Game", {"mediaAssets": [{"url": ICON}]}),
+            ("Xbox360Game", {"imageResolved": ICON}),
+        ],
+    )
+    def test_only_the_original_url_is_cached(
+        self, media_type: str, icon_fields: dict
+    ) -> None:
+        """Both formats and both public methods cache just the source URL."""
+        raw = {"achievements": [{"id": "1", "name": "A", **icon_fields}]}
+        api = XboxAchievementAPI(xuid="12345", media_type=media_type)
+
+        with (
+            patch("src.api.xbox.xbl_get", return_value=raw),
+            patch(
+                "src.api.xbox.get_image_path", return_value="/static/img/x"
+            ) as mock_cache,
+        ):
+            result = api.get_title_achievements("100")
+
+        mock_cache.assert_called_once_with(self.ICON)
+        assert result[0].image_url == "/static/img/x"
+
+
+# ===================================================================
+# User input in OpenXBL paths
+# ===================================================================
+
+UNSAFE_SEGMENTS = [
+    "..",
+    "../clubs/delete/1",
+    "..\\clubs",
+    "..%2Fclubs",
+    "a/b",
+    "a?b=c",
+    "a\nb",
+]
+
+
+class TestOpenXblPathInput:
+    """User input must not be able to select another OpenXBL endpoint."""
+
+    @pytest.mark.parametrize("gamertag", UNSAFE_SEGMENTS)
+    def test_unsafe_gamertag_is_not_sent(self, gamertag: str) -> None:
+        """A gamertag that could change the path is refused locally."""
+        with (
+            patch("src.api.xbox.xbl_get") as mock_get,
+            pytest.raises(ProfileAPIError, match="Invalid characters"),
+        ):
+            XboxProfileAPI.get_xuid_from_gamertag(gamertag)
+        mock_get.assert_not_called()
+
+    @pytest.mark.parametrize("media_type", ["Game", "Xbox360Game"])
+    @pytest.mark.parametrize("title_id", UNSAFE_SEGMENTS)
+    def test_unsafe_title_id_is_not_sent(
+        self, title_id: str, media_type: str
+    ) -> None:
+        """A title ID that could change the path is refused locally."""
+        api = XboxAchievementAPI(xuid="12345", media_type=media_type)
+        with (
+            patch("src.api.xbox.xbl_get") as mock_get,
+            pytest.raises(AchievementAPIError, match="Invalid characters"),
+        ):
+            api.get_user_achievements_for_title("12345", title_id)
+        mock_get.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("gamertag", "encoded"),
+        [
+            ("Cool Gamer", "Cool%20Gamer"),
+            ("Gamer#1234", "Gamer%231234"),
+            ("Zoë", "Zo%C3%AB"),
+        ],
+    )
+    def test_real_gamertags_are_encoded(
+        self, gamertag: str, encoded: str
+    ) -> None:
+        """Spaces, suffixes and non-ASCII letters keep working."""
+        people = {"people": [{"gamertag": gamertag, "xuid": "1"}]}
+        with patch("src.api.xbox.xbl_get", return_value=people) as mock_get:
+            assert XboxProfileAPI.get_xuid_from_gamertag(gamertag) == "1"
+        mock_get.assert_called_once_with(f"/v2/search/{encoded}")
 
 
 # ===================================================================

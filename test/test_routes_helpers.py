@@ -10,9 +10,13 @@ Covers:
 
 from __future__ import annotations
 
+import importlib.util
+from unittest.mock import patch
+
 import pytest
 from werkzeug.exceptions import HTTPException
 
+from src import login_manager
 from src.routes._helpers import (
     ALLOW_REGISTRATION,
     get_platform_or_abort,
@@ -205,6 +209,18 @@ class TestGetUserOrAbort:
 class TestAllowRegistration:
     """Tests for the :data:`ALLOW_REGISTRATION` module-level constant."""
 
-    def test_default_is_true(self) -> None:
-        """``ALLOW_REGISTRATION`` should be ``True`` when the env var is unset or 'true'."""
+    def test_can_be_enabled(self) -> None:
+        """It should be ``True`` when the env var is 'true', as in tests."""
         assert ALLOW_REGISTRATION is True
+
+    def test_is_disabled_by_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Regression test: the README says so, but it was enabled."""
+        monkeypatch.delenv("ALLOW_REGISTRATION")
+        spec = importlib.util.find_spec("src.routes._helpers")
+        fresh = importlib.util.module_from_spec(spec)
+        with patch.object(login_manager, "user_loader"):
+            spec.loader.exec_module(fresh)
+
+        assert fresh.ALLOW_REGISTRATION is False

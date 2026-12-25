@@ -16,10 +16,13 @@ retrieve persisted data.
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING
+from threading import Lock
+from typing import TYPE_CHECKING, Any
 
 from flask import url_for
+from sqlalchemy.orm.attributes import set_committed_value
 
 from ..helpers.image_cache import try_get_image_path
 from ..helpers.platform import (
@@ -28,6 +31,7 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
 )
+from ..helpers.transactions import save, update_row
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
@@ -35,12 +39,18 @@ from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
 from .achievement_api import AchievementAPIError, AchievementData
+from .library import LibraryEntry, save_library
 from .psn import PSNAchievementAPI, fetch_trophy_titles
 from .steam import SteamAchievementAPI, steam_get
 from .xbox import XboxAchievementAPI, xbl_get
 
 if TYPE_CHECKING:
     from ..models.user import User
+
+ICON_LOOKUP_EXPIRY = 10 * 60  # 10 minutes
+
+_icon_lookup: dict[str, Any] = {}
+_icon_lookup_lock = Lock()
 
 
 # ---------------------------------------------------------------------------
@@ -84,128 +94,92 @@ def _upsert_title(
     return db_title
 
 
-def _upsert_user_title(
-    user_id: int,
-    title: Title,
-    current_achievements: int | None = None,
-    progress_percentage: int | None = None,
-    last_played: str | None = None,
-) -> UserTitle:
-    """Find or create a :class:`UserTitle` row.
-
-    The total achievement count for a title is stored on the
-    :class:`Title` model rather than here.
-
-    Returns the (possibly new) ``UserTitle`` instance.  The caller is
-    responsible for committing the session.
-    """
-    ut: UserTitle | None = UserTitle.query.filter_by(
-        user_id=user_id,
-        title_id=title.id,
-    ).first()
-
-    if ut is None:
-        ut = UserTitle(
-            user_id=user_id,
-            title_id=title.id,
-            current_achievements=current_achievements,
-            progress_percentage=progress_percentage,
-            last_played=last_played,
-        )
-        db.session.add(ut)
-    else:
-        ut.current_achievements = current_achievements
-        ut.progress_percentage = progress_percentage
-        if last_played:
-            ut.last_played = last_played
-
-    return ut
-
-
-def _sync_single_achievement(
+def _sync_achievements(
     db_title: Title,
-    platform_id: int,
-    ach: AchievementData,
+    achievements: list[AchievementData],
     user_id: int,
     is_x360: bool = False,
 ) -> None:
-    """Upsert one :class:`Achievement` and its :class:`UserAchievement`.
+    """Upsert the achievements of a title and which of them a user unlocked.
 
-    The caller is responsible for committing the session.
+    All existing rows are loaded at once, since there can be thousands.  The
+    caller is responsible for committing the session.
     """
+    existing: dict[str, Achievement] = {
+        db_ach.achievement_id: db_ach for db_ach in db_title.achievements
+    }
+    unlocks: dict[int, UserAchievement] = _load_unlocks(user_id, db_title)
+    icons: dict[str, str] = _load_x360_icons(db_title) if is_x360 else {}
 
-    db_ach: Achievement | None = Achievement.find_by_platform(
-        platform_id,
-        ach.platform_title_id,
-        ach.achievement_id,
-    )
+    # Repeated achievements would otherwise be created twice.
+    unique = {str(ach.achievement_id): ach for ach in achievements}
+    for achievement_id, ach in unique.items():
+        image_url = icons.get(achievement_id) or ach.image_url or None
 
-    # Determine image URL (prefer local Xbox 360 icon override).
-    image_url: str | None = ach.image_url
-    if is_x360:
-        try:
-            title_id_int = int(ach.platform_title_id)
-        except (ValueError, TypeError) as e:
-            title_id_int = None
-        if title_id_int is not None:
-            icon = Xbox360Icon.query.filter_by(
-                achievement_id=ach.achievement_id,
-                title_id=title_id_int,
-            ).first()
-            if icon:
-                image_url = url_for("static", filename=icon.url)
-
-    if db_ach is None:
-        db_ach = Achievement(
-            achievement_id=str(ach.achievement_id),
-            title_id=db_title.id,
-            achievement_name=ach.achievement_name,
-            description=ach.description or None,
-            locked_description=ach.locked_description or None,
-            gamerscore=ach.gamerscore,
-            rarity=ach.rarity,
-            image_url=image_url or None,
-        )
-        db.session.add(db_ach)
-    else:
-        db_ach.title_id = db_title.id
-        db_ach.achievement_name = ach.achievement_name
-        if ach.description:
-            db_ach.description = ach.description
-        if ach.locked_description:
-            db_ach.locked_description = ach.locked_description
-        if ach.gamerscore is not None:
-            db_ach.gamerscore = ach.gamerscore
-        if ach.rarity is not None:
-            db_ach.rarity = ach.rarity
-        if image_url:
-            db_ach.image_url = image_url
-
-    db.session.flush()
-
-    # Upsert or remove UserAchievement
-    unlocked: bool = getattr(ach, "unlocked", False)
-    time_unlocked: str | None = getattr(ach, "time_unlocked", None)
-
-    user_ach: UserAchievement | None = UserAchievement.query.filter_by(
-        user_id=user_id,
-        achievement_id=db_ach.id,
-    ).first()
-
-    if unlocked:
-        if user_ach is None:
-            user_ach = UserAchievement(
-                user_id=user_id,
-                achievement_id=db_ach.id,
-                time_unlocked=time_unlocked,
+        db_ach = existing.get(achievement_id)
+        if db_ach is None:
+            db_ach = Achievement(
+                achievement_id=achievement_id,
+                title_id=db_title.id,
+                achievement_name=ach.achievement_name,
+                description=ach.description or None,
+                locked_description=ach.locked_description or None,
+                gamerscore=ach.gamerscore,
+                rarity=ach.rarity,
+                image_url=image_url,
             )
-            db.session.add(user_ach)
+            db.session.add(db_ach)
+            existing[achievement_id] = db_ach
         else:
-            if time_unlocked:
-                user_ach.time_unlocked = time_unlocked
-    else:
-        if user_ach is not None:
-            db.session.delete(user_ach)
+            update_row(
+                db_ach,
+                achievement_name=ach.achievement_name or None,
+                description=ach.description or None,
+                locked_description=ach.locked_description or None,
+                gamerscore=ach.gamerscore,
+                rarity=ach.rarity,
+                image_url=image_url,
+            )
+
+        user_ach = unlocks.get(db_ach.id)
+        if not getattr(ach, "unlocked", False):
+            if user_ach is not None:
+                db.session.delete(user_ach)
+        elif user_ach is None:
+            db.session.add(
+                UserAchievement(
+                    user_id=user_id,
+                    achievement=db_ach,
+                    time_unlocked=getattr(ach, "time_unlocked", None),
+                )
+            )
+        else:
+            update_row(
+                user_ach,
+                time_unlocked=getattr(ach, "time_unlocked", None) or None,
+            )
+
+
+def _load_unlocks(user_id: int, db_title: Title) -> dict[int, UserAchievement]:
+    """Return what a user unlocked in a title, by ``Achievement.id``."""
+    rows = UserAchievement.query.join(UserAchievement.achievement).filter(
+        UserAchievement.user_id == user_id,
+        Achievement.title_id == db_title.id,
+    )
+    return {row.achievement_id: row for row in rows}
+
+
+def _load_x360_icons(db_title: Title) -> dict[str, str]:
+    """Return the addresses of manually added icons by achievement ID."""
+    if not db_title.platform_title_id.isdecimal():
+        return {}
+    icons = Xbox360Icon.query.filter_by(
+        title_id=int(db_title.platform_title_id)
+    )
+    return {
+        str(icon.achievement_id): url_for("static", filename=icon.url)
+        for icon in icons
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -260,6 +234,7 @@ def _sync_xbox_games(user: User) -> None:
     content = xbl_get(f"/v2/titles/{user.xuid}")
     titles = content.get("titles", []) if isinstance(content, dict) else []
 
+    entries: list[LibraryEntry] = []
     for title in titles:
         ach_info = title.get("achievement") or {}
         hist = title.get("titleHistory") or {}
@@ -268,24 +243,21 @@ def _sync_xbox_games(user: User) -> None:
         if not platform_title_id:
             continue
 
-        db_title = _upsert_title(
-            platform=PLATFORM_XBOX,
-            platform_title_id=platform_title_id,
-            name=title.get("name", "Unknown"),
-            image_url=title.get("displayImage", ""),
-            media_type=title.get("mediaItemType", ""),
-            total_achievements=ach_info.get("totalAchievements", 0),
+        image_url = title.get("displayImage", "")
+        entries.append(
+            LibraryEntry(
+                platform_title_id=platform_title_id,
+                name=title.get("name"),
+                image_path=try_get_image_path(image_url),
+                media_type=title.get("mediaItemType", ""),
+                total_achievements=ach_info.get("totalAchievements"),
+                current_achievements=ach_info.get("currentAchievements", 0),
+                progress_percentage=ach_info.get("progressPercentage", 0),
+                last_played=hist.get("lastTimePlayed", ""),
+            )
         )
 
-        _upsert_user_title(
-            user_id=user.id,
-            title=db_title,
-            current_achievements=ach_info.get("currentAchievements", 0),
-            progress_percentage=ach_info.get("progressPercentage", 0),
-            last_played=hist.get("lastTimePlayed", ""),
-        )
-
-    db.session.commit()
+    save_library(user.id, PLATFORM_XBOX, entries)
 
 
 def _sync_steam_games(user: User) -> None:
@@ -306,6 +278,7 @@ def _sync_steam_games(user: User) -> None:
     appids = [str(g["appid"]) for g in steam_games if g.get("appid")]
     ach_counts = _fetch_steam_achievement_counts(user.steam_id, appids)
 
+    entries: list[LibraryEntry] = []
     for game in steam_games:
         appid = str(game.get("appid", ""))
         if not appid:
@@ -325,29 +298,22 @@ def _sync_steam_games(user: User) -> None:
             current, total = ach_counts[appid]
             progress = round(current / total * 100) if total > 0 else 0
 
-        img = (
-            f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
-            if appid
-            else ""
+        entries.append(
+            LibraryEntry(
+                platform_title_id=appid,
+                name=game.get("name"),
+                image_path=try_get_image_path(
+                    "https://cdn.cloudflare.steamstatic.com/steam/apps/"
+                    f"{appid}/header.jpg"
+                ),
+                total_achievements=total,
+                current_achievements=current,
+                progress_percentage=progress,
+                last_played=last_played,
+            )
         )
 
-        db_title = _upsert_title(
-            platform=PLATFORM_STEAM,
-            platform_title_id=appid,
-            name=game.get("name", "Unknown Title"),
-            image_url=img,
-            total_achievements=total or 0,
-        )
-
-        _upsert_user_title(
-            user_id=user.id,
-            title=db_title,
-            current_achievements=current,
-            progress_percentage=progress,
-            last_played=last_played,
-        )
-
-    db.session.commit()
+    save_library(user.id, PLATFORM_STEAM, entries)
 
 
 def _sync_psn_games(user: User) -> None:
@@ -360,6 +326,7 @@ def _sync_psn_games(user: User) -> None:
     if not user.psn_id:
         return
 
+    entries: list[LibraryEntry] = []
     for title in fetch_trophy_titles(user.psn_id):
         if not title.np_communication_id:
             continue
@@ -367,35 +334,34 @@ def _sync_psn_games(user: User) -> None:
         defined = title.defined_trophies
         earned = title.earned_trophies
 
-        db_title = _upsert_title(
-            platform=PLATFORM_PSN,
-            platform_title_id=title.np_communication_id,
-            name=title.title_name or "Unknown Title",
-            image_url=title.title_icon_url,
+        entries.append(
+            LibraryEntry(
+                platform_title_id=title.np_communication_id,
+                name=title.title_name,
+                image_path=try_get_image_path(title.title_icon_url),
+                media_type=title.np_service_name,
+                total_achievements=(
+                    defined.bronze
+                    + defined.silver
+                    + defined.gold
+                    + defined.platinum
+                ),
+                current_achievements=(
+                    earned.bronze
+                    + earned.silver
+                    + earned.gold
+                    + earned.platinum
+                ),
+                progress_percentage=title.progress,
+                last_played=(
+                    title.last_updated_datetime.isoformat()
+                    if title.last_updated_datetime
+                    else ""
+                ),
+            )
         )
-        # Expansions add trophies, and titles created by submitting a guide
-        # have no service name, so refresh both on existing rows too.
-        db_title.total_achievements = (
-            defined.bronze + defined.silver + defined.gold + defined.platinum
-        )
-        if title.np_service_name:
-            db_title.media_type = title.np_service_name
 
-        _upsert_user_title(
-            user_id=user.id,
-            title=db_title,
-            current_achievements=(
-                earned.bronze + earned.silver + earned.gold + earned.platinum
-            ),
-            progress_percentage=title.progress,
-            last_played=(
-                title.last_updated_datetime.isoformat()
-                if title.last_updated_datetime
-                else ""
-            ),
-        )
-
-    db.session.commit()
+    save_library(user.id, PLATFORM_PSN, entries)
 
 
 # ---------------------------------------------------------------------------
@@ -448,7 +414,6 @@ def sync_title_achievements(
     user: User,
     platform_id: int,
     platform_title_id: str,
-    media_type: str = "",
 ) -> None:
     """Fetch achievements for a single title and sync them to the database.
 
@@ -458,11 +423,10 @@ def sync_title_achievements(
     Raises :class:`AchievementAPIError` if the API call fails so that the
     caller can flash an appropriate message and fall back to cached data.
     """
-    # If media_type wasn't supplied, try to read it from an existing Title.
-    if not media_type:
-        existing = Title.find_by_platform(platform_id, platform_title_id)
-        if existing and existing.media_type:
-            media_type = existing.media_type
+    # The media type decides how the response is interpreted.  With the wrong
+    # one, unlocked achievements would look locked and be removed below.
+    existing = Title.find_by_platform(platform_id, platform_title_id)
+    media_type: str = (existing.media_type or "") if existing else ""
 
     # Fetch achievements from the platform API.
     achievements: list[AchievementData]
@@ -506,26 +470,27 @@ def sync_title_achievements(
             game_name = ach.game_name
             break
 
-    db_title = _upsert_title(
-        platform=platform_id,
-        platform_title_id=platform_title_id,
-        name=game_name or "Unknown",
-        media_type=media_type or None,
-        total_achievements=len(achievements),
-    )
+    user_id = user.id
+    total = len({ach.achievement_id for ach in achievements})
 
-    is_x360 = platform_id == PLATFORM_XBOX and media_type in X360_MEDIA_TYPES
-
-    for ach in achievements:
-        _sync_single_achievement(
-            db_title=db_title,
-            platform_id=platform_id,
-            ach=ach,
-            user_id=user.id,
-            is_x360=is_x360,
+    def write() -> None:
+        """Create or update the title and its achievements."""
+        db_title = _upsert_title(
+            platform=platform_id,
+            platform_title_id=platform_title_id,
+            name=game_name or "Unknown",
+            media_type=media_type or None,
+            total_achievements=total,
         )
 
-    db.session.commit()
+        is_x360 = (
+            platform_id == PLATFORM_XBOX and media_type in X360_MEDIA_TYPES
+        )
+
+        _sync_achievements(db_title, achievements, user_id, is_x360)
+        db_title.raise_total(total)
+
+    save(write)
 
 
 # ---------------------------------------------------------------------------
@@ -552,17 +517,13 @@ def load_title_achievements(
     db_title = Title.find_by_platform(platform_id, platform_title_id)
     if db_title is None:
         return [], []
-    db_achievements = db_title.achievements
+    unlocks = _load_unlocks(user_id, db_title)
 
     unlocked: list[Achievement] = []
     locked: list[Achievement] = []
 
-    for db_ach in db_achievements:
-        user_ach: UserAchievement | None = UserAchievement.query.filter_by(
-            user_id=user_id,
-            achievement_id=db_ach.id,
-        ).first()
-
+    for db_ach in db_title.achievements:
+        user_ach = unlocks.get(db_ach.id)
         is_unlocked = user_ach is not None
         db_ach.unlocked = is_unlocked  # type: ignore[attr-defined]
         db_ach.time_unlocked = (  # type: ignore[attr-defined]
@@ -603,7 +564,10 @@ def _build_steam_icon_lookup() -> dict[str, str]:
     since the query is ordered by id).
     """
     steam_achievements = (
-        Achievement.query.join(Title)
+        Achievement.query.with_entities(
+            Achievement.achievement_name, Achievement.image_url
+        )
+        .join(Title)
         .filter(Title.platform == PLATFORM_STEAM)
         .filter(Achievement.image_url.isnot(None))
         .filter(Achievement.image_url != "")
@@ -612,11 +576,25 @@ def _build_steam_icon_lookup() -> dict[str, str]:
     )
 
     lookup: dict[str, str] = {}
-    for sa in steam_achievements:
-        key = _normalize_name(sa.achievement_name)
+    for name, image_url in steam_achievements:
+        key = _normalize_name(name)
         if key and key not in lookup:
-            lookup[key] = sa.image_url
+            lookup[key] = image_url
     return lookup
+
+
+def _get_steam_icon_lookup() -> dict[str, str]:
+    """Return the result of :func:`_build_steam_icon_lookup`, cached.
+
+    Building it reads every Steam achievement in the database.  That is too
+    much work for each view of a page, most of which are public.
+    """
+    with _icon_lookup_lock:
+        built = _icon_lookup.get("built")
+        if built is None or time.monotonic() - built > ICON_LOOKUP_EXPIRY:
+            _icon_lookup["icons"] = _build_steam_icon_lookup()
+            _icon_lookup["built"] = time.monotonic()
+        return _icon_lookup["icons"]
 
 
 def resolve_xbox_icon_fallbacks(achievements: list) -> None:
@@ -628,6 +606,9 @@ def resolve_xbox_icon_fallbacks(achievements: list) -> None:
 
     Achievements that already have an ``image_url`` or that are not Xbox
     achievements are left untouched.
+
+    The icons are only meant for display.  They are not saved to the database,
+    so that viewing a page does not have to wait for others to finish writing.
     """
     needs_icon = [
         a
@@ -638,12 +619,16 @@ def resolve_xbox_icon_fallbacks(achievements: list) -> None:
     if not needs_icon:
         return
 
-    lookup = _build_steam_icon_lookup()
+    lookup = _get_steam_icon_lookup()
 
     for a in needs_icon:
         raw_name = getattr(a, "achievement_name", None) or getattr(
             a, "name", ""
         )
         key = _normalize_name(raw_name)
-        if key and key in lookup:
+        if not key or key not in lookup:
+            continue
+        if isinstance(a, db.Model):
+            set_committed_value(a, "image_url", lookup[key])
+        else:
             a.image_url = lookup[key]
