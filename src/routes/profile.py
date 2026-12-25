@@ -107,6 +107,25 @@ def profile(username: str):
         .all()
     )
 
+    # Achievements can be pinned without having been unlocked.
+    unlocked_ids = {
+        achievement_id
+        for (achievement_id,) in UserAchievement.query.with_entities(
+            UserAchievement.achievement_id
+        ).filter(
+            UserAchievement.user_id == target_user.id,
+            UserAchievement.achievement_id.in_(
+                [pin.achievement_id for pin in pinned_achievements]
+            ),
+        )
+    }
+    for pin in pinned_achievements:
+        pin.description = (
+            pin.achievement.description
+            if pin.achievement_id in unlocked_ids
+            else pin.achievement.description_when_locked
+        )
+
     achievement_count = target_user.achievement_count or 0
 
     return render_template(

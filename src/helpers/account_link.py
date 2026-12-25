@@ -9,7 +9,7 @@ from ..models.user import User
 
 
 def claim_account(
-    user: User, column: Literal["xuid", "steam_id"], account_id: str
+    user: User, column: Literal["xuid", "steam_id", "psn_id"], account_id: str
 ) -> None:
     """
     Link a platform account to ``user`` and unlink it from anyone else.
