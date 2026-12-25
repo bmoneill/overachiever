@@ -9,6 +9,7 @@ from ..api.psn import PSNProfileAPI
 from ..api.steam import SteamProfileAPI
 from ..api.xbox import XboxProfileAPI
 from ..models import db
+from .link_psn import get_pending_psn_link
 from .link_xbox import get_pending_xbox_link
 
 
@@ -45,6 +46,7 @@ def settings():
         xbox_profile=xbox_profile,
         steam_profile=steam_profile,
         psn_profile=psn_profile,
+        psn_pending=get_pending_psn_link(),
         xbox_pending=get_pending_xbox_link(),
     )
 

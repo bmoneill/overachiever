@@ -4,6 +4,7 @@ PSNAWP wraps an unofficial API, and every request is made by one dedicated
 PSN account.  To protect that account, and the web workers, this module:
 
 * caps the number of requests each process may send,
+* lets each visitor use only a part of them,
 * fails fast instead of sleeping when that cap is reached,
 * applies a timeout to every request,
 * caches results, including per-user failures such as private profiles, and
@@ -35,6 +36,7 @@ from pyrate_limiter import Duration, Rate
 from requests.adapters import HTTPAdapter
 
 from .achievement_api import AchievementAPIError
+from .quota import QuotaExceededError, spend_quota
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,10 @@ PSN_NPSSO: str | None = os.environ.get("PSN_NPSSO")
 # applies to each process, so two gunicorn workers send at most 200.
 MAX_REQUESTS_PER_WINDOW = 100
 WINDOW_MINUTES = 15
+# These two are counted across all processes.  All requests of a visitor can
+# end up at the same process, so the share is a third of what one may send.
+MAX_SHARED_REQUESTS_PER_WINDOW = 200
+MAX_VISITOR_REQUESTS_PER_WINDOW = MAX_REQUESTS_PER_WINDOW // 3
 
 REQUEST_TIMEOUT = 15
 LOCK_TIMEOUT = 20
@@ -60,7 +66,10 @@ class PSNError(AchievementAPIError):
 
 
 class PSNBudgetError(PSNError):
-    """Raised when this process has used up its own request allowance."""
+    """Raised when the visitor or this process may not send more requests.
+
+    This is never cached, because it says nothing about the requested data.
+    """
 
 
 class _TimeoutAdapter(HTTPAdapter):
@@ -74,13 +83,27 @@ class _TimeoutAdapter(HTTPAdapter):
 
 
 class _FailFastLimiter:
-    """Wrap a limiter so it raises instead of sleeping when exhausted."""
+    """Wrap a limiter so it raises instead of sleeping when exhausted.
+
+    PSNAWP asks for a permit before every request, including logins.
+    """
 
     def __init__(self, limiter: Any) -> None:
         self._limiter = limiter
 
     def try_acquire(self, name: str) -> bool:
         """Take one permit, or raise :class:`PSNBudgetError`."""
+        # The visitor's share comes first, so that refused requests do not use
+        # up the permits of this process, which everyone needs.
+        try:
+            spend_quota(
+                "psn",
+                MAX_SHARED_REQUESTS_PER_WINDOW,
+                window=WINDOW_MINUTES * 60,
+                share=MAX_VISITOR_REQUESTS_PER_WINDOW,
+            )
+        except QuotaExceededError as exc:
+            raise PSNBudgetError(str(exc)) from exc
         if not self._limiter.try_acquire(name, blocking=False):
             raise PSNBudgetError(
                 "Too many PSN requests right now. Please try again later."
@@ -111,11 +134,18 @@ class PSNClient:
         self._cache: dict[CacheKey, tuple[float, Any]] = {}
         self._paused_until: float = 0.0
 
-    def call(self, key: CacheKey, func: Callable[[PSNAWP], T]) -> T:
+    def call(
+        self,
+        key: CacheKey,
+        func: Callable[[PSNAWP], T],
+        *,
+        fresh: bool = False,
+    ) -> T:
         """Return the result of ``func(psnawp)``, cached under *key*.
 
         *func* must consume any PSNAWP iterator before returning, so that
-        all requests happen while the lock is held.
+        all requests happen while the lock is held.  With *fresh*, the request
+        is sent even if the result is cached.
 
         Raises :class:`PSNError` with a message that is safe to display.
         """
@@ -127,7 +157,7 @@ class PSNClient:
         if not self._lock.acquire(timeout=LOCK_TIMEOUT):
             raise PSNError("PSN is busy. Please try again shortly.")
         try:
-            cached = self._cache.get(key)
+            cached = None if fresh else self._cache.get(key)
             if cached is not None and cached[0] > time.time():
                 if isinstance(cached[1], PSNError):
                     raise PSNError(str(cached[1]))
@@ -168,8 +198,8 @@ class PSNClient:
             ) from exc
         except PSNAWPForbiddenError as exc:
             error = PSNError(
-                "This PSN profile's trophies are private. Allow anyone to "
-                "see them in your PlayStation privacy settings."
+                "This is private on PSN. Allow anyone to see your profile and "
+                "trophies in your PlayStation privacy settings."
             )
             self._store(key, error, ERROR_CACHE_EXPIRY)
             raise error from exc
