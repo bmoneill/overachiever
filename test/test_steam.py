@@ -113,6 +113,18 @@ class TestSteamGet:
         with pytest.raises(AchievementAPIError, match="Failed to reach"):
             steam_get("/some/path")
 
+    @patch("src.api.steam.make_request")
+    def test_connection_error_hides_details(
+        self, mock_req: MagicMock, mock_steam_api_key: None
+    ) -> None:
+        """The message is shown to users, so it must not quote the error."""
+        mock_req.side_effect = requests.exceptions.ConnectionError(
+            "Max retries exceeded with url: /x?key=secret-key"
+        )
+        with pytest.raises(AchievementAPIError) as exc_info:
+            steam_get("/x")
+        assert "secret-key" not in str(exc_info.value)
+
 
 # ===================================================================
 # SteamAchievementAPI — schema / title achievements

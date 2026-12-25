@@ -90,6 +90,27 @@ class TestXboxLink:
         db_session.refresh(auth_user)
         assert auth_user.xuid is None
 
+    @patch("src.api.xbox.make_request")
+    def test_xbox_link_rejects_path_traversal(
+        self,
+        mock_request: MagicMock,
+        auth_client: FlaskClient,
+        auth_user: User,
+        db_session,
+        mock_openxbl_api_key: None,
+    ) -> None:
+        """A gamertag cannot be used to reach another OpenXBL endpoint."""
+        response = auth_client.post(
+            "/settings/xbox/link",
+            data={"gamertag": "../clubs/delete/1?x="},
+        )
+
+        assert response.status_code == 302
+        assert "/settings" in response.headers["Location"]
+        mock_request.assert_not_called()
+        db_session.refresh(auth_user)
+        assert auth_user.xuid is None
+
     @patch("src.routes.settings.XboxProfileAPI.get_xuid_from_gamertag")
     def test_xbox_link_taken_by_other_user(
         self,

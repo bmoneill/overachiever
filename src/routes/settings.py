@@ -52,7 +52,11 @@ def xbox_link():
         flash("Your Xbox account is already linked.", "error")
         return redirect(url_for("settings"))
 
-    xuid = XboxProfileAPI.get_xuid_from_gamertag(gamertag)
+    try:
+        xuid = XboxProfileAPI.get_xuid_from_gamertag(gamertag)
+    except ProfileAPIError as exc:
+        flash(f"Could not link Xbox account: {exc}", "error")
+        return redirect(url_for("settings"))
 
     if not xuid:
         flash("Invalid gamertag.", "error")

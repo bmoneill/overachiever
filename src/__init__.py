@@ -8,10 +8,13 @@ from dotenv import load_dotenv
 from flask import Flask
 from flask_login import LoginManager
 
+from .helpers.trusted_hosts import get_trusted_hosts
+
 load_dotenv()
 
 app = Flask(__name__, static_folder=None)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
+app.config["TRUSTED_HOSTS"] = get_trusted_hosts()
 
 login_manager = LoginManager()
 login_manager.init_app(app)

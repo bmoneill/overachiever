@@ -7,7 +7,7 @@ import os
 import socket
 
 import requests
-from flask import request
+from flask import url_for
 
 IMAGE_CACHE_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "img")
 
@@ -18,9 +18,10 @@ def get_image_path(image_url: str) -> str:
 
     The filename is derived from the SHA-256 hash of the URL, which is stable
     across process restarts (unlike Python's built-in ``hash()``).
-    """
 
-    base = f"{request.host_url}/static/img"
+    The returned path is relative to the site root.  It gets stored in the
+    database, so it must not contain the client-controlled ``Host`` header.
+    """
 
     if not os.path.exists(IMAGE_CACHE_DIR):
         os.makedirs(IMAGE_CACHE_DIR)
@@ -41,4 +42,4 @@ def get_image_path(image_url: str) -> str:
         s.sendall(bytes(target_path, "utf-8") + b"\n")
         s.close()
 
-    return f"{base}/{url_hash}"
+    return url_for("static", filename=f"img/{url_hash}")

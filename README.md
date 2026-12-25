@@ -64,6 +64,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
+### Hosting Under Your Own Domain
+
+Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
+`localhost`. To use another domain, set `TRUSTED_HOSTS` in your `.env` file to a
+comma-separated list of host names. All other requests get a `400 Bad Request`.
+
 ### Disabling User Registration
 
 User registration is disabled by default to protect API rate limits.

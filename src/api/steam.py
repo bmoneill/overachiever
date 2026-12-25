@@ -48,7 +48,9 @@ def steam_get(path: str, params: dict | None = None) -> dict:
             raise AchievementAPIError(
                 f"Steam API returned status {exc.response.status_code}."
             ) from exc
-        raise AchievementAPIError(f"Failed to reach Steam API: {exc}") from exc
+        # The exception text contains the request URL, and with it the API
+        # key, so it must not end up in a message that is shown to users.
+        raise AchievementAPIError("Failed to reach Steam API.") from exc
 
     if isinstance(data, dict) and "response" in data:
         return data["response"]

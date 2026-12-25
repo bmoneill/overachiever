@@ -12,7 +12,6 @@ No raw API response dicts are touched inside this module.
 from html import unescape
 from typing import Any
 
-import requests
 from bs4 import BeautifulSoup
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user
@@ -25,6 +24,7 @@ from ..api.sync import (
     sync_user_games,
 )
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.safe_fetch import fetch_public_text
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -153,6 +153,9 @@ def fetch_url_metadata(url: str) -> tuple[str | None, str | None]:
     Extracts metadata from Open Graph tags with fallbacks to standard HTML
     meta tags. HTML entities are decoded and whitespace is normalized.
 
+    The URL comes from users, so it is only fetched if it is on the public
+    internet (see :mod:`src.helpers.safe_fetch`).
+
     Args:
         url: The URL to fetch metadata from.
 
@@ -162,11 +165,7 @@ def fetch_url_metadata(url: str) -> tuple[str | None, str | None]:
     title = None
     description = None
     try:
-        resp = requests.get(
-            url, timeout=10, headers={"User-Agent": "Overachiever/1.0"}
-        )
-        resp.raise_for_status()
-        soup = BeautifulSoup(resp.text, "html.parser")
+        soup = BeautifulSoup(fetch_public_text(url), "html.parser")
 
         # Title: prefer Open Graph, fall back to <title>
         og_title = soup.find("meta", property="og:title")
@@ -450,6 +449,9 @@ def achievement_guides(
         )
 
     if request.method == "POST":
+        if not current_user.is_authenticated:
+            flash("You must be logged in to submit a guide.", "error")
+            return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
         if not url:

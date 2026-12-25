@@ -81,6 +81,19 @@ class TestGetImagePathHashStability:
         assert path_a != path_b
 
 
+class TestGetImagePathIsRelative:
+    """The path must not depend on the client-controlled ``Host`` header."""
+
+    @pytest.mark.parametrize("host", ["localhost", "evil.example"])
+    def test_host_header_is_not_used(self, app: Flask, host: str) -> None:
+        """The same relative path is returned whatever host was requested."""
+        with app.test_request_context("/", base_url=f"http://{host}"):
+            with patch("os.path.exists", return_value=True):
+                path = get_image_path(_TEST_URL)
+
+        assert path == f"/static/img/{_EXPECTED_HASH}"
+
+
 class TestGetImagePathCacheHit:
     """When the cached file already exists no network call is made."""
 
