@@ -4,7 +4,7 @@
 {% block page_class %}page-narrow{% endblock %}
 
 {# A linked platform account with its unlink button. #}
-{% macro linked_account(profile, name, id_label, account_id, unlink_url) %}
+{% macro linked_account(profile, name, id_label, account_id, unlink_url, token=none) %}
 <div class="row">
     {{ ui.thumb(profile.image_url if profile else none, profile.name if profile else name, class="avatar") }}
     <div class="row-main">
@@ -12,6 +12,9 @@
         <div class="row-meta">{{ id_label }}: {{ account_id }}</div>
     </div>
     <form method="POST" action="{{ unlink_url }}">
+        {% if token %}
+        <input type="hidden" name="csrf_token" value="{{ token }}" />
+        {% endif %}
         <button
             type="submit"
             class="btn btn-danger btn-small"
@@ -82,6 +85,32 @@
             <button type="submit" class="btn btn-primary">Link Steam</button>
         </div>
     </form>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2 class="card-header">PlayStation</h2>
+    {% if current_user.psn_id %}
+    {{ linked_account(psn_profile, "PSN", "Account ID", current_user.psn_id, url_for('psn_unlink'), csrf_token()) }}
+    {% else %}
+    <form class="inline-form" method="POST" action="{{ url_for('psn_link') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="field">
+            <label for="online-id">PSN online ID</label>
+            <input
+                type="text"
+                id="online-id"
+                name="online_id"
+                maxlength="16"
+                aria-describedby="psn-note"
+                required
+            />
+        </div>
+        <button type="submit" class="btn btn-primary">Link PlayStation</button>
+    </form>
+    <p class="field-note" id="psn-note">
+        Your PlayStation privacy settings must let anyone see your trophies.
+    </p>
     {% endif %}
 </section>
 {% endblock %}

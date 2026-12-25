@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 from src.models.achievement import Achievement
 from src.models.title import Title
 
@@ -367,3 +368,24 @@ class TestAchievementFindByPlatform:
 
         result = Achievement.find_by_platform(2, "T300", "A3")
         assert result is None
+
+
+@pytest.mark.parametrize(
+    ("platform", "locked_description", "expected"),
+    [
+        (PLATFORM_PSN, "Hidden trophy.", "Hidden trophy."),
+        (PLATFORM_STEAM, "Hidden achievement.", "Hidden achievement."),
+        (PLATFORM_PSN, None, "Real text."),
+        (PLATFORM_XBOX, "Locked text.", "Real text."),
+    ],
+)
+def test_description_when_locked(
+    make_title, make_achievement, platform, locked_description, expected
+) -> None:
+    """Secret text should be hidden, and Xbox should keep its behaviour."""
+    achievement = make_achievement(
+        title=make_title(platform=platform),
+        description="Real text.",
+        locked_description=locked_description,
+    )
+    assert achievement.description_when_locked == expected

@@ -8,7 +8,7 @@ By accessing or using this website (“Service”), you agree to be bound by the
 
 ## 2. Description of Service
 
-The Service aggregates and displays user achievement data and game-related information from third-party platforms, including Steam and Xbox, and provides achievement guides and related content.
+The Service aggregates and displays user achievement data and game-related information from third-party platforms, including Steam, Xbox and PlayStation Network, and provides achievement guides and related content.
 
 ## 3. Eligibility
 
@@ -16,7 +16,7 @@ You must be at least 18 years old to use the Service. By using the Service, you 
 
 ## 4. User Accounts
 
-You may be required to link third-party accounts (e.g., Steam, Xbox) to access certain features. You are responsible for maintaining the confidentiality of your account and all activity under your account.
+You may be required to link third-party accounts (e.g., Steam, Xbox, PlayStation Network) to access certain features. You are responsible for maintaining the confidentiality of your account and all activity under your account.
 
 ## 5. Third-Party Data and Services
 

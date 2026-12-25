@@ -5,7 +5,8 @@
 
 {# One achievement. `unlocked` switches between the two looks. #}
 {% macro achievement(a, unlocked) %}
-{% set description = a.description or (none if unlocked else a.locked_description) %}
+{# `description` may hold a secret, so locked ones use the safe text. #}
+{% set description = a.description if unlocked else a.description_when_locked %}
 <article
     class="achievement{% if not unlocked %} locked{% endif %}"
     data-name="{{ a.name | lower }}"
@@ -27,7 +28,7 @@
         <div class="achievement-actions">
             <a
                 class="btn btn-small"
-                href="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=a.achievement_id, game_name=game_name, achievement_name=a.name, achievement_description=a.description, media_type=media_type) }}"
+                href="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=a.achievement_id, game_name=game_name, achievement_name=a.name, achievement_description=description, media_type=media_type) }}"
                 >{{ ui.icon("book") }} Guides</a
             >
             {% if unlocked and is_own_page %}

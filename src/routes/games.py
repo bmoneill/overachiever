@@ -25,6 +25,7 @@ from ..api.sync import (
     sync_user_games,
 )
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -360,6 +361,8 @@ def game_guides(username: str, platform: str, title_id: str):
         note = request.form.get("note", "").strip()
         if not url:
             flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
             guide = Guide(
@@ -445,15 +448,20 @@ def achievement_guides(
     )
     if db_ach_existing:
         achievement_name = db_ach_existing.achievement_name or achievement_name
-        achievement_description = (
-            db_ach_existing.description or achievement_description
-        )
+        # Only needed to create a missing achievement.  The saved text may be
+        # secret, so it must not end up in the redirect URL below.
+        achievement_description = ""
 
     if request.method == "POST":
+        if not current_user.is_authenticated:
+            flash("You must be logged in to submit a guide.", "error")
+            return redirect(url_for("login"))
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
         if not url:
             flash("Please provide a URL.", "error")
+        elif not is_http_url(url):
+            flash("Please provide a valid http or https URL.", "error")
         else:
             title, description = fetch_url_metadata(url)
 
@@ -524,7 +532,7 @@ def achievement_guides(
                 achievement_id=achievement_id,
                 game_name=game_name,
                 achievement_name=achievement_name,
-                achievement_description=achievement_description,
+                achievement_description=achievement_description or None,
                 media_type=media_type,
             )
         )

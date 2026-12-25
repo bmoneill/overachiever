@@ -172,7 +172,7 @@
 {% if target_user.display_gamertags %}
 <section class="section">
     <h2 class="section-header">Linked accounts</h2>
-    {% set accounts = [("xbox", xbox_profile), ("steam", steam_profile)] | selectattr(1) | list %}
+    {% set accounts = [("xbox", xbox_profile), ("steam", steam_profile), ("psn", psn_profile)] | selectattr(1) | list %}
     {% if accounts %}
     <ul class="rows">
         {% for slug, account in accounts %}

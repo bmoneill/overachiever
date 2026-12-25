@@ -14,6 +14,9 @@ PLATFORM_NAME_MAP: dict[str, int] = {
     "steam": PLATFORM_STEAM,
 }
 
+# Platforms where a locked description marks an achievement as secret.
+SECRET_WHEN_LOCKED: set[int] = {PLATFORM_PSN, PLATFORM_STEAM}
+
 X360_MEDIA_TYPES = {
     "Xbox360Game",
     "XboxArcadeGame"

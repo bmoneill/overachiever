@@ -23,9 +23,14 @@ import socket
 from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
+import requests
 from flask import Flask
 
-from src.helpers.image_cache import IMAGE_CACHE_DIR, get_image_path
+from src.helpers.image_cache import (
+    IMAGE_CACHE_DIR,
+    get_image_path,
+    try_get_image_path,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -129,6 +134,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response) as mock_get,
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -146,6 +152,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", m),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -164,6 +171,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -185,9 +193,77 @@ class TestGetImagePathCacheMiss:
                 patch("os.path.exists", return_value=False),
                 patch("os.makedirs") as mock_makedirs,
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
                 get_image_path(_TEST_URL)
 
         mock_makedirs.assert_called_once_with(IMAGE_CACHE_DIR)
+
+
+class TestImageFailures:
+    """Failed downloads must not be cached or break the page."""
+
+    def test_failed_download_leaves_no_file(self, app: Flask, tmp_path) -> None:
+        """An empty file would count as cached and never be replaced."""
+        with (
+            app.test_request_context("/"),
+            patch("src.helpers.image_cache.IMAGE_CACHE_DIR", str(tmp_path)),
+            patch("requests.get", side_effect=requests.exceptions.Timeout),
+            pytest.raises(OSError),
+        ):
+            get_image_path(_TEST_URL)
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_failure_keeps_another_requests_image(
+        self, app: Flask, tmp_path
+    ) -> None:
+        """A failed download must not delete one that finished meanwhile."""
+        target = tmp_path / _EXPECTED_HASH
+
+        def finish_elsewhere(*_args, **_kwargs) -> None:
+            """Let another request save the image, then fail."""
+            target.write_bytes(b"img")
+            raise requests.exceptions.Timeout
+
+        with (
+            app.test_request_context("/"),
+            patch("src.helpers.image_cache.IMAGE_CACHE_DIR", str(tmp_path)),
+            patch("requests.get", side_effect=finish_elsewhere),
+            pytest.raises(OSError),
+        ):
+            get_image_path(_TEST_URL)
+
+        assert list(tmp_path.iterdir()) == [target]
+        assert target.read_bytes() == b"img"
+
+    def test_compressor_failure_keeps_image(self, app: Flask, tmp_path) -> None:
+        """The image is still usable if the compressor is not running."""
+        response = MagicMock()
+        response.iter_content.return_value = iter([b"img"])
+        mock_sock = MagicMock(spec=socket.socket)
+        mock_sock.connect.side_effect = ConnectionRefusedError
+        with (
+            app.test_request_context("/"),
+            patch("src.helpers.image_cache.IMAGE_CACHE_DIR", str(tmp_path)),
+            patch("requests.get", return_value=response),
+            patch("socket.socket", return_value=mock_sock),
+        ):
+            path = get_image_path(_TEST_URL)
+
+        assert path.endswith(_EXPECTED_HASH)
+        assert (tmp_path / _EXPECTED_HASH).read_bytes() == b"img"
+        assert len(list(tmp_path.iterdir())) == 1
+        mock_sock.close.assert_called_once()
+
+    def test_try_get_image_path(self) -> None:
+        """Missing URLs and failures should both give ``None``."""
+        target = "src.helpers.image_cache.get_image_path"
+        with patch(target, return_value="/img") as get_path:
+            assert try_get_image_path(_TEST_URL) == "/img"
+            assert try_get_image_path("") is None
+            assert try_get_image_path(None) is None
+            get_path.side_effect = PermissionError
+            assert try_get_image_path(_TEST_URL) is None

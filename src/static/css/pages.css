@@ -235,3 +235,8 @@
 .guides-grid .guide-card {
     margin: 0;
 }
+.field-note {
+    margin-top: 0.75rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.9rem;
+}
