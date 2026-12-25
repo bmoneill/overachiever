@@ -14,6 +14,9 @@ COPY start.sh .
 
 RUN mkdir -p /app/data && chown app:app /app/data
 
+# The app downloads game icons and avatars into this folder at runtime.
+RUN mkdir -p /app/src/static/img && chown -R app:app /app/src/static/img
+
 USER app
 
 EXPOSE 5000
