@@ -3,12 +3,10 @@
 Verifies that:
 - The cache filename is derived from a stable, process-restart-proof hash.
 - Already-cached files are not re-fetched over the network.
-- Missing files are downloaded, written to disk, and the socket notification
-  is sent exactly once.
-- The cache directory is created automatically when absent.
+- Missing files are downloaded in the background and appear only once complete.
+- Failed downloads are neither cached nor repeated on every page view.
 
-All filesystem I/O, network calls, and socket operations are mocked so that
-no real side-effects occur during the test run.
+All network calls are mocked, and files are written to a temporary directory.
 
 Note: The module-level ``autouse`` ``mock_image_cache`` fixture in
 ``conftest.py`` patches *references* to ``get_image_path`` in other modules.
@@ -19,13 +17,17 @@ implementation despite that fixture being active.
 from __future__ import annotations
 
 import hashlib
-import socket
-from unittest.mock import MagicMock, mock_open, patch
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Generator
+from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from flask import Flask
 
-from src.helpers.image_cache import IMAGE_CACHE_DIR, get_image_path
+from src.helpers import image_cache
+from src.helpers.image_cache import get_image_path
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -33,6 +35,14 @@ from src.helpers.image_cache import IMAGE_CACHE_DIR, get_image_path
 
 _TEST_URL = "https://cdn.example.com/games/440/header.jpg"
 _EXPECTED_HASH = hashlib.sha256(_TEST_URL.encode()).hexdigest()
+
+
+def _response(*chunks: bytes) -> MagicMock:
+    """Return a fake response whose body consists of ``chunks``."""
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.iter_content.return_value = iter(chunks)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -108,99 +118,86 @@ class TestGetImagePathCacheHit:
 
         mock_get.assert_not_called()
 
-    def test_no_socket_notification_when_file_cached(self, app: Flask) -> None:
-        """The socket notification must not be sent for a cache hit."""
-        mock_socket = MagicMock(spec=socket.socket)
-
-        with app.test_request_context("/"):
-            with (
-                patch("os.path.exists", return_value=True),
-                patch("socket.socket", return_value=mock_socket),
-            ):
-                get_image_path(_TEST_URL)
-
-        mock_socket.connect.assert_not_called()
-
 
 class TestGetImagePathCacheMiss:
-    """When the cached file is absent the image is downloaded and saved."""
+    """When the cached file is absent a background download is requested."""
 
-    def _make_mock_response(self, chunks: list[bytes]) -> MagicMock:
-        """Return a mock requests.Response whose iter_content yields *chunks*."""
-        resp = MagicMock()
-        resp.iter_content.return_value = iter(chunks)
-        return resp
-
-    def test_image_is_downloaded_on_miss(self, app: Flask) -> None:
-        """``requests.get`` is called once with the original URL when the file is missing."""
-        mock_response = self._make_mock_response([b"img_data"])
-        mock_sock = MagicMock(spec=socket.socket)
-
-        # os.path.exists: first call is for IMAGE_CACHE_DIR (True),
-        # second is for the target file (False → cache miss).
+    @pytest.fixture(autouse=True)
+    def _isolated(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, app: Flask
+    ) -> Generator[None, None, None]:
+        """Use an empty cache directory and no memory of past requests."""
+        monkeypatch.setattr(image_cache, "IMAGE_CACHE_DIR", str(tmp_path / "i"))
+        monkeypatch.setattr(image_cache, "_requested", {})
+        monkeypatch.setattr(image_cache, "_notify_compressor", MagicMock())
         with app.test_request_context("/"):
-            with (
-                patch("os.path.exists", side_effect=[True, False]),
-                patch("requests.get", return_value=mock_response) as mock_get,
-                patch("builtins.open", mock_open()),
-                patch("socket.socket", return_value=mock_sock),
-            ):
+            yield
+
+    def _cached_files(self) -> dict[str, bytes]:
+        """Return the names and contents of all files in the cache."""
+        directory = Path(image_cache.IMAGE_CACHE_DIR)
+        if not directory.exists():
+            return {}
+        return {p.name: p.read_bytes() for p in directory.iterdir()}
+
+    def test_image_is_downloaded(self) -> None:
+        """The image is saved under its name and sent to the compressor."""
+        with patch("requests.get", return_value=_response(b"ab", b"cd")) as get:
+            path = get_image_path(_TEST_URL)
+            image_cache._downloads.join()
+
+        assert path == f"/static/img/{_EXPECTED_HASH}"
+        assert get.call_args.args == (_TEST_URL,)
+        assert self._cached_files() == {_EXPECTED_HASH: b"abcd"}
+        image_cache._notify_compressor.assert_called_once()
+
+    def test_failed_download_is_not_cached(self) -> None:
+        """Regression test: a failure left an empty file behind for good."""
+        broken = _response()
+        broken.iter_content.side_effect = requests.ConnectionError
+        missing = _response(b"<h1>Not Found</h1>")
+        missing.raise_for_status.side_effect = requests.HTTPError
+
+        for response in (broken, missing, requests.ConnectTimeout()):
+            image_cache._requested.clear()
+            with patch("requests.get", side_effect=[response]):
                 get_image_path(_TEST_URL)
+                image_cache._downloads.join()
+            assert self._cached_files() == {}
 
-        mock_get.assert_called_once_with(_TEST_URL, stream=True, timeout=10)
-
-    def test_image_bytes_written_to_file(self, app: Flask) -> None:
-        """Downloaded bytes are written to the target file."""
-        mock_response = self._make_mock_response([b"chunk1", b"chunk2"])
-        mock_sock = MagicMock(spec=socket.socket)
-        m = mock_open()
-
-        with app.test_request_context("/"):
-            with (
-                patch("os.path.exists", side_effect=[True, False]),
-                patch("requests.get", return_value=mock_response),
-                patch("builtins.open", m),
-                patch("socket.socket", return_value=mock_sock),
-            ):
+    def test_failed_download_is_retried_later(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Page views do not repeat a failed download until some time later."""
+        now = 1000.0
+        monkeypatch.setattr(
+            image_cache, "time", SimpleNamespace(monotonic=lambda: now)
+        )
+        with patch("requests.get", side_effect=requests.ConnectionError) as get:
+            for _ in range(5):
                 get_image_path(_TEST_URL)
+                image_cache._downloads.join()
+            assert get.call_count == 1
 
-        handle = m()
-        written = b"".join(call.args[0] for call in handle.write.call_args_list)
-        assert written == b"chunk1chunk2"
+            now += image_cache.RETRY_AFTER
+            get_image_path(_TEST_URL)
+            image_cache._downloads.join()
+            assert get.call_count == 2
 
-    def test_socket_notification_sent_on_miss(self, app: Flask) -> None:
-        """A socket notification is sent to localhost:9800 after a new download."""
-        mock_response = self._make_mock_response([b"img_data"])
-        mock_sock = MagicMock(spec=socket.socket)
 
-        with app.test_request_context("/"):
-            with (
-                patch("os.path.exists", side_effect=[True, False]),
-                patch("requests.get", return_value=mock_response),
-                patch("builtins.open", mock_open()),
-                patch("socket.socket", return_value=mock_sock),
-            ):
-                get_image_path(_TEST_URL)
+class TestNotifyCompressor:
+    """The compressor is told about new images, but not required."""
 
-        mock_sock.connect.assert_called_once_with(("localhost", 9800))
-        mock_sock.sendall.assert_called_once()
-        notification = mock_sock.sendall.call_args[0][0]
-        assert _EXPECTED_HASH.encode() in notification
+    def test_sends_path(self) -> None:
+        """The path is sent as a line of text to port 9800."""
+        with patch("socket.create_connection") as connect:
+            image_cache._notify_compressor("/some/path")
 
-    def test_cache_dir_created_when_absent(self, app: Flask) -> None:
-        """``os.makedirs`` is called when the cache directory does not exist."""
-        mock_response = self._make_mock_response([b"img_data"])
-        mock_sock = MagicMock(spec=socket.socket)
+        assert connect.call_args.args[0] == ("localhost", 9800)
+        sock = connect.return_value.__enter__.return_value
+        sock.sendall.assert_called_once_with(b"/some/path\n")
 
-        # Both exists checks return False: directory missing, then file missing.
-        with app.test_request_context("/"):
-            with (
-                patch("os.path.exists", return_value=False),
-                patch("os.makedirs") as mock_makedirs,
-                patch("requests.get", return_value=mock_response),
-                patch("builtins.open", mock_open()),
-                patch("socket.socket", return_value=mock_sock),
-            ):
-                get_image_path(_TEST_URL)
-
-        mock_makedirs.assert_called_once_with(IMAGE_CACHE_DIR)
+    def test_unreachable_compressor_is_ignored(self) -> None:
+        """Regression test: images failed while the compressor was down."""
+        with patch("socket.create_connection", side_effect=OSError):
+            image_cache._notify_compressor("/some/path")

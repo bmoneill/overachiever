@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import hashlib
 import os
-from typing import Generator
+from typing import Callable, Generator
 from unittest.mock import patch
 
 import pytest
-from flask import Flask
+from flask import Flask, g
+from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
+from src.api.api_request import API_CACHE
 from src.models import db as _db
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -99,9 +101,42 @@ def mock_image_cache() -> Generator:
         p.stop()
 
 
+@pytest.fixture(autouse=True)
+def _mock_mail_client() -> Generator:
+    """Make sure that no test sends an actual email."""
+    with patch("src.helpers.email._get_client"):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _clear_api_cache() -> Generator:
+    """Keep cached API responses from leaking into other tests."""
+    API_CACHE.clear()
+    yield
+    API_CACHE.clear()
+
+
 # ------------------------------------------------------------------
 # Convenience helpers available to all test modules
 # ------------------------------------------------------------------
+
+
+@pytest.fixture()
+def switch_user() -> Callable[[FlaskClient, User], None]:
+    """Return a function that logs a client in as another user.
+
+    Flask-Login remembers the user in ``flask.g``, which all requests of a
+    test share because of the application context opened by ``db_session``.
+    Changing only the session would therefore have no effect.
+    """
+
+    def _switch(client: FlaskClient, user: User) -> None:
+        with client.session_transaction() as session:
+            session["_user_id"] = str(user.id)
+            session["_fresh"] = True
+        g.pop("_login_user", None)
+
+    return _switch
 
 
 @pytest.fixture()

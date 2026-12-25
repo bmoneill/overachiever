@@ -317,35 +317,6 @@ a:visited {
     border-color: var(--oa-primary);
 }
 
-/* ---------- Toggle Button Pair ---------- */
-.toggle-btn {
-    flex: 1;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border: 1px solid var(--oa-primary);
-    cursor: pointer;
-    background: transparent;
-    color: var(--oa-primary);
-    transition:
-        background 0.2s,
-        color 0.2s;
-}
-
-.toggle-btn:first-child {
-    border-radius: 6px 0 0 6px;
-}
-
-.toggle-btn:last-child {
-    border-radius: 0 6px 6px 0;
-    border-left: none;
-}
-
-.toggle-btn.active {
-    background: var(--oa-primary);
-    color: var(--oa-fg-on-primary);
-}
-
 /* ---------- Guide Cards ---------- */
 .guide-card {
     background: var(--oa-surface);

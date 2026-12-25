@@ -3,7 +3,7 @@
 Covers all twelve public and private functions in the synchronisation
 layer:
 
-* ``_upsert_title`` / ``_upsert_user_title`` — DB upsert helpers
+* ``_upsert_title`` — DB upsert helper
 * ``_sync_single_achievement`` — per-achievement upsert logic
 * ``_fetch_steam_achievement_counts`` — batch Steam achievement counts
 * ``_sync_xbox_games`` / ``_sync_steam_games`` — per-platform game-list sync
@@ -33,7 +33,6 @@ from src.api.sync import (
     _sync_steam_games,
     _sync_xbox_games,
     _upsert_title,
-    _upsert_user_title,
     load_title_achievements,
     resolve_xbox_icon_fallbacks,
     sync_title_achievements,
@@ -204,132 +203,6 @@ class TestUpsertTitle:
         assert returned.id == existing.id
         # The upsert does NOT update the name on an existing title
         assert returned.name == "Original Name"
-
-    def test_stores_media_type(self, db_session) -> None:
-        """Should store the ``media_type`` on a new title."""
-        title = _upsert_title(
-            platform=PLATFORM_XBOX,
-            platform_title_id="999",
-            name="360 Game",
-            media_type="Xbox360Game",
-        )
-        db_session.commit()
-
-        assert title.media_type == "Xbox360Game"
-
-    def test_none_media_type_stored_as_none(self, db_session) -> None:
-        """Passing ``None`` for ``media_type`` should store ``None``."""
-        title = _upsert_title(
-            platform=PLATFORM_XBOX,
-            platform_title_id="888",
-            name="Unknown Type",
-            media_type=None,
-        )
-        db_session.commit()
-
-        assert title.media_type is None
-
-    def test_different_platforms_different_titles(self, db_session) -> None:
-        """The same ``platform_title_id`` on different platforms should
-        create separate ``Title`` rows."""
-        t1 = _upsert_title(
-            platform=PLATFORM_XBOX,
-            platform_title_id="100",
-            name="Xbox Version",
-        )
-        t2 = _upsert_title(
-            platform=PLATFORM_STEAM,
-            platform_title_id="100",
-            name="Steam Version",
-        )
-        db_session.commit()
-
-        assert t1.id != t2.id
-        assert t1.platform != t2.platform
-
-
-# ===================================================================
-# _upsert_user_title
-# ===================================================================
-
-
-class TestUpsertUserTitle:
-    """Tests for :func:`_upsert_user_title`."""
-
-    def test_creates_new_user_title(self, db_session) -> None:
-        """Should create a new ``UserTitle`` row when none exists."""
-        user = _create_user(db_session)
-        title = _create_title(db_session)
-        db_session.commit()
-
-        ut = _upsert_user_title(
-            user_id=user.id,
-            title=title,
-            current_achievements=5,
-            progress_percentage=50,
-            last_played="2024-06-01T00:00:00Z",
-        )
-        db_session.commit()
-
-        assert ut.id is not None
-        assert ut.user_id == user.id
-        assert ut.title_id == title.id
-        assert ut.current_achievements == 5
-        assert ut.progress_percentage == 50
-        assert ut.last_played == "2024-06-01T00:00:00Z"
-
-    def test_updates_existing_user_title(self, db_session) -> None:
-        """Should update an existing ``UserTitle`` rather than creating a
-        duplicate."""
-        user = _create_user(db_session)
-        title = _create_title(db_session)
-        db_session.commit()
-
-        ut1 = _upsert_user_title(
-            user_id=user.id,
-            title=title,
-            current_achievements=3,
-            progress_percentage=30,
-        )
-        db_session.commit()
-
-        ut2 = _upsert_user_title(
-            user_id=user.id,
-            title=title,
-            current_achievements=8,
-            progress_percentage=80,
-            last_played="2024-07-01T00:00:00Z",
-        )
-        db_session.commit()
-
-        assert ut1.id == ut2.id
-        assert ut2.current_achievements == 8
-        assert ut2.progress_percentage == 80
-        assert ut2.last_played == "2024-07-01T00:00:00Z"
-
-    def test_none_last_played_does_not_overwrite(self, db_session) -> None:
-        """Passing ``None`` for ``last_played`` on update should not
-        overwrite a previously stored value."""
-        user = _create_user(db_session)
-        title = _create_title(db_session)
-        db_session.commit()
-
-        _upsert_user_title(
-            user_id=user.id,
-            title=title,
-            last_played="2024-01-01T00:00:00Z",
-        )
-        db_session.commit()
-
-        ut = _upsert_user_title(
-            user_id=user.id,
-            title=title,
-            last_played=None,
-        )
-        db_session.commit()
-
-        # Because last_played was falsy, the original should be kept
-        assert ut.last_played == "2024-01-01T00:00:00Z"
 
 
 # ===================================================================

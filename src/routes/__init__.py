@@ -9,6 +9,8 @@ from . import (  # noqa: F401
     guide_rating_routes,
     guides,
     index,
+    link_steam,
+    link_xbox,
     login,
     logout,
     my_games,

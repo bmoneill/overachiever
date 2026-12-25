@@ -235,16 +235,23 @@ def game_achievements(username: str, platform: str, title_id: str):
     """Show unlocked and locked achievements for a specific game."""
     target_user = get_user_or_abort(username)
     platform_id = get_platform_or_abort(platform)
-    media_type = request.args.get("media_type", "")
+
+    # Only look up games the player is known to have.  Otherwise made-up title
+    # IDs could be used to send any number of requests to the platform API.
+    db_title = Title.find_by_platform(platform_id, title_id)
+    if (
+        db_title is None
+        or UserTitle.query.filter_by(
+            user_id=target_user.id, title_id=db_title.id
+        ).first()
+        is None
+    ):
+        flash("This game was not found in the player's library.", "error")
+        return redirect(url_for("games", username=target_user.username))
 
     # 1. Sync from API → DB (errors are non-fatal; we fall back to cache)
     try:
-        sync_title_achievements(
-            target_user,
-            platform_id,
-            title_id,
-            media_type=media_type,
-        )
+        sync_title_achievements(target_user, platform_id, title_id)
     except AchievementAPIError as exc:
         flash(f"API unavailable ({exc}). Showing cached data.", "error")
 
@@ -254,16 +261,6 @@ def game_achievements(username: str, platform: str, title_id: str):
         platform_id,
         title_id,
     )
-
-    db_title = Title.find_by_platform(platform_id, title_id)
-    game_name = (
-        db_title.name
-        if db_title
-        else request.args.get("game_name", f"Title: {title_id}")
-    )
-    game_image_url = (
-        db_title.image_url if db_title else None
-    ) or request.args.get("game_image_url", "")
 
     # Showcase helpers (all DB queries)
     is_own_page = (
@@ -280,14 +277,13 @@ def game_achievements(username: str, platform: str, title_id: str):
             user_id=current_user.id,
         ).count()
 
-        if db_title:
-            game_is_pinned = (
-                PinnedGame.query.filter_by(
-                    user_id=current_user.id,
-                    title_id=db_title.id,
-                ).first()
-                is not None
-            )
+        game_is_pinned = (
+            PinnedGame.query.filter_by(
+                user_id=current_user.id,
+                title_id=db_title.id,
+            ).first()
+            is not None
+        )
 
         pinned_achievement_count = PinnedAchievement.query.filter_by(
             user_id=current_user.id,
@@ -314,13 +310,13 @@ def game_achievements(username: str, platform: str, title_id: str):
         "game_achievements.html",
         unlocked=unlocked,
         locked=locked,
-        game_name=game_name,
+        game_name=db_title.name,
         username=target_user.username,
         title_id=title_id,
         platform=platform,
         platform_id=platform_id,
-        media_type=media_type,
-        game_image_url=game_image_url,
+        media_type=db_title.media_type or "",
+        game_image_url=db_title.image_url or "",
         is_own_page=is_own_page,
         game_is_pinned=game_is_pinned,
         pinned_game_count=pinned_game_count,

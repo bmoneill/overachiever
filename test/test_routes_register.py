@@ -7,7 +7,7 @@ successful account creation, and the ``ALLOW_REGISTRATION`` toggle.
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from flask.testing import FlaskClient
@@ -135,6 +135,71 @@ class TestRegisterPostSuccess:
         # Mark email as verified to allow subsequent operations.
         created.email_verified = True
         db_session.commit()
+
+
+class TestRegisterUsernames:
+    """Usernames end up in an email to an address that is not verified."""
+
+    @pytest.mark.parametrize(
+        "username",
+        [
+            "<b>x</b>",
+            "phish.example",
+            "https://phish.example",
+            "two words",
+            "a/b",
+            "x" * 31,
+        ],
+    )
+    @patch("src.routes.register.send_verification_email")
+    def test_unsuitable_usernames_are_rejected(
+        self,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        db_session,
+        username: str,
+    ) -> None:
+        """Regression test: usernames could contain markup and links."""
+        response = client.post(
+            "/register",
+            data={
+                "username": username,
+                "email": "someone@example.com",
+                "password": "secret123",
+            },
+        )
+
+        assert response.headers["Location"].endswith("/register")
+        assert User.query.count() == 0
+        mock_send.assert_not_called()
+
+
+class TestRegisterEmailLimit:
+    """Registration works even if no email may be sent at the moment."""
+
+    @patch("src.routes.register.send_verification_email")
+    @patch("src.routes.register.reserve_verification_email", return_value=False)
+    def test_account_is_created_without_email(
+        self,
+        _mock_reserve: MagicMock,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        db_session,
+    ) -> None:
+        """The user is told to request the email again later."""
+        response = client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": "someone@example.com",
+                "password": "secret123",
+            },
+            follow_redirects=True,
+        )
+
+        mock_send.assert_not_called()
+        assert User.query.filter_by(username="newcomer").count() == 1
+        assert "couldn&#39;t send the verification" in response.text
 
 
 class TestRegisterDisabled:

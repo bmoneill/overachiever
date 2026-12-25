@@ -16,6 +16,7 @@ from .achievement_api import (
 )
 from .api_request import make_request
 from .profile import Profile, ProfileAPI, ProfileAPIError
+from .quota import STEAM_HOURLY_LIMIT, spend_quota
 
 STEAM_API_KEY = os.environ.get("STEAM_API_KEY")
 STEAM_API_BASE_URL = "https://api.steampowered.com"
@@ -40,7 +41,11 @@ def steam_get(path: str, params: dict | None = None) -> dict:
         all_params.update(params)
 
     try:
-        resp = make_request(f"{STEAM_API_BASE_URL}{path}", params=all_params)
+        resp = make_request(
+            f"{STEAM_API_BASE_URL}{path}",
+            params=all_params,
+            before_send=lambda: spend_quota("steam", STEAM_HOURLY_LIMIT),
+        )
         resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as exc:
@@ -298,35 +303,6 @@ class SteamAchievementAPI(AchievementAPI):
 
 class SteamProfileAPI(ProfileAPI):
     """Fetch Steam user profiles from the Steam Web API."""
-
-    def resolve_vanity_url(self, vanity_name: str) -> str:
-        """Resolve a Steam vanity URL name to a 64-bit Steam ID.
-
-        Raises :class:`ProfileAPIError` if the name cannot be resolved.
-        """
-        try:
-            data = steam_get(
-                "/ISteamUser/ResolveVanityURL/v0001",
-                params={"vanityurl": vanity_name},
-            )
-        except AchievementAPIError as exc:
-            raise ProfileAPIError(
-                f"Failed to resolve Steam vanity URL '{vanity_name}': {exc}"
-            ) from exc
-
-        if data.get("success") != 1:
-            raise ProfileAPIError(
-                f"Could not resolve Steam vanity URL '{vanity_name}'. "
-                "Check that the username is correct."
-            )
-
-        steam_id = data.get("steamid", "").strip()
-        if not steam_id:
-            raise ProfileAPIError(
-                f"No Steam ID returned for vanity URL '{vanity_name}'."
-            )
-
-        return steam_id
 
     def get_user_profile(self, user_id: str) -> Profile:
         """Return the Steam profile for the given 64-bit Steam ID.

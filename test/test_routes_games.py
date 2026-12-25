@@ -9,6 +9,8 @@ import requests
 from flask.testing import FlaskClient
 
 from src.models.guide import Guide
+from src.models.user_achievement import UserAchievement
+from src.models.user_title import UserTitle
 
 GUIDE_PATHS = [
     "/games/anyone/steam/440/guides",
@@ -54,6 +56,42 @@ class TestGuideSubmission:
 
         connect.assert_not_called()
         assert Guide.query.one().title is None
+
+
+class TestMediaTypeIsNotTakenFromTheUrl:
+    """Regression test: a link could remove a player's achievements."""
+
+    def test_unlocked_achievements_are_kept(
+        self,
+        client: FlaskClient,
+        db_session,
+        make_user,
+        make_title,
+        mock_openxbl_api_key: None,
+    ) -> None:
+        """The wrong format would make unlocked achievements look locked."""
+        user = make_user(username="gamer", email="g@example.com", xuid="1")
+        title = make_title(platform=1, platform_title_id="5", media_type="Game")
+        db_session.add(UserTitle(user_id=user.id, title_id=title.id))
+        db_session.commit()
+
+        def fake_request(_method: str, url: str, **_kwargs) -> MagicMock:
+            achievements = [
+                {"id": "1", "name": "A", "progressState": "Achieved"}
+            ]
+            if "/x360/" in url:
+                achievements = []
+            response = MagicMock(status_code=200)
+            response.json.return_value = {
+                "content": {"achievements": achievements}
+            }
+            return response
+
+        with patch("requests.request", side_effect=fake_request):
+            for query in ("", "?media_type=Xbox360Game"):
+                response = client.get(f"/games/gamer/xbox/5{query}")
+                assert response.status_code == 200
+                assert UserAchievement.query.count() == 1
 
 
 class TestApiKeyIsNotDisclosed:

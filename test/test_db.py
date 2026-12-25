@@ -1,0 +1,45 @@
+"""Tests for :mod:`src.db`."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from flask import Flask
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+
+from src import db
+
+
+def test_workers_do_not_create_tables_at_the_same_time(tmp_path: Path) -> None:
+    """Regression test: a worker crashed if another one was faster.
+
+    Another worker tries to create a table right after this one has found it
+    missing.  It has to wait, which here means that it gives up immediately.
+    """
+    path = tmp_path / "test.db"
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+    errors: list[str] = []
+
+    def other_worker(_conn, _cursor, sql, *_args) -> None:
+        if not errors and "CREATE TABLE users" in sql:
+            errors.append("")
+            try:
+                with sqlite3.connect(path, timeout=0) as other:
+                    other.execute("CREATE TABLE users (id INTEGER)")
+            except sqlite3.OperationalError as exc:
+                errors.append(str(exc))
+
+    event.listen(Engine, "before_cursor_execute", other_worker)
+    try:
+        db.init_app(app)
+    finally:
+        event.remove(Engine, "before_cursor_execute", other_worker)
+
+    assert errors == ["", "database is locked"]
+    with sqlite3.connect(path) as connection:
+        tables = connection.execute("SELECT name FROM sqlite_master").fetchall()
+    assert ("users",) in tables
+    assert ("rate_limit_counters",) in tables

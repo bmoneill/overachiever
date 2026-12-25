@@ -1,0 +1,137 @@
+"""Saving of game libraries, which can contain many thousands of games."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import batched
+from typing import Any
+
+from ..helpers.transactions import save
+from ..models import db
+from ..models.title import Title
+from ..models.user_title import UserTitle
+
+_BATCH_SIZE = 500
+
+
+@dataclass
+class LibraryEntry:
+    """
+    A game in a user's library, as reported by the platform.
+
+    Values that are ``None`` are unknown.  They leave existing rows unchanged.
+    """
+
+    platform_title_id: str
+    name: str
+    image_path: str | None = None
+    media_type: str | None = None
+    total_achievements: int = 0
+    current_achievements: int | None = None
+    progress_percentage: int | None = None
+    last_played: str = ""
+
+
+def save_library(
+    user_id: int, platform: int, entries: list[LibraryEntry]
+) -> None:
+    """
+    Create or update the :class:`Title` and :class:`UserTitle` of every entry.
+
+    All existing rows are loaded before the first change.  The database is
+    therefore only locked for as long as it takes to write the changes.
+
+    :param user_id: The owner of the library.
+    :param platform: The platform all entries belong to.
+    :param entries: The games in the library.
+    """
+
+    def write() -> None:
+        """Look up the existing rows, then create or update them."""
+        titles = _load_titles(platform, entries)
+        user_titles = _load_user_titles(user_id, platform)
+        for entry in entries:
+            title_id = entry.platform_title_id
+            if title_id not in titles:
+                titles[title_id] = _new_title(platform, entry)
+            else:
+                # Both may have been missing or wrong so far.
+                _update(
+                    titles[title_id],
+                    image_url=entry.image_path,
+                    media_type=entry.media_type or None,
+                )
+
+            if title_id not in user_titles:
+                user_titles[title_id] = _new_user_title(
+                    user_id, titles[title_id], entry
+                )
+            else:
+                _update(
+                    user_titles[title_id],
+                    current_achievements=entry.current_achievements,
+                    progress_percentage=entry.progress_percentage,
+                    last_played=entry.last_played or None,
+                )
+
+    save(write)
+
+
+def _load_titles(
+    platform: int, entries: list[LibraryEntry]
+) -> dict[str, Title]:
+    """Return the existing titles of ``entries`` by platform title ID."""
+    titles: dict[str, Title] = {}
+    for batch in batched(entries, _BATCH_SIZE):
+        query = Title.query.filter(
+            Title.platform == platform,
+            Title.platform_title_id.in_([e.platform_title_id for e in batch]),
+        )
+        titles.update({title.platform_title_id: title for title in query})
+    return titles
+
+
+def _load_user_titles(user_id: int, platform: int) -> dict[str, UserTitle]:
+    """Return the user's rows for a platform by platform title ID."""
+    rows = (
+        db.session.query(Title.platform_title_id, UserTitle)
+        .join(UserTitle.title)
+        .filter(UserTitle.user_id == user_id, Title.platform == platform)
+    )
+    return {title_id: user_title for title_id, user_title in rows}
+
+
+def _new_title(platform: int, entry: LibraryEntry) -> Title:
+    """Add a :class:`Title` for ``entry`` to the session."""
+    title = Title(
+        name=entry.name,
+        platform=platform,
+        platform_title_id=entry.platform_title_id,
+        image_url=entry.image_path,
+        media_type=entry.media_type or None,
+        total_achievements=entry.total_achievements,
+    )
+    db.session.add(title)
+    return title
+
+
+def _new_user_title(
+    user_id: int, title: Title, entry: LibraryEntry
+) -> UserTitle:
+    """Add a :class:`UserTitle` for ``entry`` to the session."""
+    user_title = UserTitle(
+        user_id=user_id,
+        title=title,
+        current_achievements=entry.current_achievements,
+        progress_percentage=entry.progress_percentage,
+        last_played=entry.last_played,
+    )
+    db.session.add(user_title)
+    return user_title
+
+
+def _update(row: db.Model, **values: Any) -> None:
+    """Set the columns of ``row`` whose new value is known and different."""
+    for column, value in values.items():
+        if value is not None and getattr(row, column) != value:
+            setattr(row, column, value)

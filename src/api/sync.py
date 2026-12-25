@@ -23,6 +23,7 @@ from flask import url_for
 
 from ..helpers.image_cache import get_image_path
 from ..helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX, X360_MEDIA_TYPES
+from ..helpers.transactions import save
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
@@ -30,6 +31,7 @@ from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
 from .achievement_api import AchievementAPIError, AchievementData
+from .library import LibraryEntry, save_library
 from .steam import SteamAchievementAPI, steam_get
 from .xbox import XboxAchievementAPI, xbl_get
 
@@ -73,44 +75,6 @@ def _upsert_title(
         db.session.flush()
 
     return db_title
-
-
-def _upsert_user_title(
-    user_id: int,
-    title: Title,
-    current_achievements: int | None = None,
-    progress_percentage: int | None = None,
-    last_played: str | None = None,
-) -> UserTitle:
-    """Find or create a :class:`UserTitle` row.
-
-    The total achievement count for a title is stored on the
-    :class:`Title` model rather than here.
-
-    Returns the (possibly new) ``UserTitle`` instance.  The caller is
-    responsible for committing the session.
-    """
-    ut: UserTitle | None = UserTitle.query.filter_by(
-        user_id=user_id,
-        title_id=title.id,
-    ).first()
-
-    if ut is None:
-        ut = UserTitle(
-            user_id=user_id,
-            title_id=title.id,
-            current_achievements=current_achievements,
-            progress_percentage=progress_percentage,
-            last_played=last_played,
-        )
-        db.session.add(ut)
-    else:
-        ut.current_achievements = current_achievements
-        ut.progress_percentage = progress_percentage
-        if last_played:
-            ut.last_played = last_played
-
-    return ut
 
 
 def _sync_single_achievement(
@@ -251,6 +215,7 @@ def _sync_xbox_games(user: User) -> None:
     content = xbl_get(f"/v2/titles/{user.xuid}")
     titles = content.get("titles", []) if isinstance(content, dict) else []
 
+    entries: list[LibraryEntry] = []
     for title in titles:
         ach_info = title.get("achievement") or {}
         hist = title.get("titleHistory") or {}
@@ -259,24 +224,21 @@ def _sync_xbox_games(user: User) -> None:
         if not platform_title_id:
             continue
 
-        db_title = _upsert_title(
-            platform=PLATFORM_XBOX,
-            platform_title_id=platform_title_id,
-            name=title.get("name", "Unknown"),
-            image_url=title.get("displayImage", ""),
-            media_type=title.get("mediaItemType", ""),
-            total_achievements=ach_info.get("totalAchievements", 0),
+        image_url = title.get("displayImage", "")
+        entries.append(
+            LibraryEntry(
+                platform_title_id=platform_title_id,
+                name=title.get("name", "Unknown"),
+                image_path=get_image_path(image_url) if image_url else None,
+                media_type=title.get("mediaItemType", ""),
+                total_achievements=ach_info.get("totalAchievements", 0),
+                current_achievements=ach_info.get("currentAchievements", 0),
+                progress_percentage=ach_info.get("progressPercentage", 0),
+                last_played=hist.get("lastTimePlayed", ""),
+            )
         )
 
-        _upsert_user_title(
-            user_id=user.id,
-            title=db_title,
-            current_achievements=ach_info.get("currentAchievements", 0),
-            progress_percentage=ach_info.get("progressPercentage", 0),
-            last_played=hist.get("lastTimePlayed", ""),
-        )
-
-    db.session.commit()
+    save_library(user.id, PLATFORM_XBOX, entries)
 
 
 def _sync_steam_games(user: User) -> None:
@@ -297,6 +259,7 @@ def _sync_steam_games(user: User) -> None:
     appids = [str(g["appid"]) for g in steam_games if g.get("appid")]
     ach_counts = _fetch_steam_achievement_counts(user.steam_id, appids)
 
+    entries: list[LibraryEntry] = []
     for game in steam_games:
         appid = str(game.get("appid", ""))
         if not appid:
@@ -316,29 +279,22 @@ def _sync_steam_games(user: User) -> None:
             current, total = ach_counts[appid]
             progress = round(current / total * 100) if total > 0 else 0
 
-        img = (
-            f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
-            if appid
-            else ""
+        entries.append(
+            LibraryEntry(
+                platform_title_id=appid,
+                name=game.get("name", "Unknown Title"),
+                image_path=get_image_path(
+                    "https://cdn.cloudflare.steamstatic.com/steam/apps/"
+                    f"{appid}/header.jpg"
+                ),
+                total_achievements=total or 0,
+                current_achievements=current,
+                progress_percentage=progress,
+                last_played=last_played,
+            )
         )
 
-        db_title = _upsert_title(
-            platform=PLATFORM_STEAM,
-            platform_title_id=appid,
-            name=game.get("name", "Unknown Title"),
-            image_url=img,
-            total_achievements=total or 0,
-        )
-
-        _upsert_user_title(
-            user_id=user.id,
-            title=db_title,
-            current_achievements=current,
-            progress_percentage=progress,
-            last_played=last_played,
-        )
-
-    db.session.commit()
+    save_library(user.id, PLATFORM_STEAM, entries)
 
 
 # ---------------------------------------------------------------------------
@@ -385,7 +341,6 @@ def sync_title_achievements(
     user: User,
     platform_id: int,
     platform_title_id: str,
-    media_type: str = "",
 ) -> None:
     """Fetch achievements for a single title and sync them to the database.
 
@@ -395,11 +350,10 @@ def sync_title_achievements(
     Raises :class:`AchievementAPIError` if the API call fails so that the
     caller can flash an appropriate message and fall back to cached data.
     """
-    # If media_type wasn't supplied, try to read it from an existing Title.
-    if not media_type:
-        existing = Title.find_by_platform(platform_id, platform_title_id)
-        if existing and existing.media_type:
-            media_type = existing.media_type
+    # The media type decides how the response is interpreted.  With the wrong
+    # one, unlocked achievements would look locked and be removed below.
+    existing = Title.find_by_platform(platform_id, platform_title_id)
+    media_type: str = (existing.media_type or "") if existing else ""
 
     # Fetch achievements from the platform API.
     achievements: list[AchievementData]
@@ -430,26 +384,30 @@ def sync_title_achievements(
             game_name = ach.game_name
             break
 
-    db_title = _upsert_title(
-        platform=platform_id,
-        platform_title_id=platform_title_id,
-        name=game_name or "Unknown",
-        media_type=media_type or None,
-        total_achievements=len(achievements),
-    )
-
-    is_x360 = platform_id == PLATFORM_XBOX and media_type in X360_MEDIA_TYPES
-
-    for ach in achievements:
-        _sync_single_achievement(
-            db_title=db_title,
-            platform_id=platform_id,
-            ach=ach,
-            user_id=user.id,
-            is_x360=is_x360,
+    def write() -> None:
+        """Create or update the title and its achievements."""
+        db_title = _upsert_title(
+            platform=platform_id,
+            platform_title_id=platform_title_id,
+            name=game_name or "Unknown",
+            media_type=media_type or None,
+            total_achievements=len(achievements),
         )
 
-    db.session.commit()
+        is_x360 = (
+            platform_id == PLATFORM_XBOX and media_type in X360_MEDIA_TYPES
+        )
+
+        for ach in achievements:
+            _sync_single_achievement(
+                db_title=db_title,
+                platform_id=platform_id,
+                ach=ach,
+                user_id=user.id,
+                is_x360=is_x360,
+            )
+
+    save(write)
 
 
 # ---------------------------------------------------------------------------
