@@ -1,0 +1,51 @@
+/* Design tokens: every colour, size and font used by Overachiever.
+ *
+ * The palette is platform-neutral on purpose. Surfaces are warm graphite,
+ * actions are off-white, and gold (from the trophy logo) is reserved for
+ * things a player has earned: progress, scores, ranks and rare unlocks. */
+:root {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --oa-bg: #131312;
+    --oa-surface: #1c1c1a;
+    --oa-surface-hover: #252522;
+    --oa-surface-inset: #0e0e0d;
+
+    /* Lines */
+    --oa-border: #2d2d29;
+    --oa-border-strong: #4a4943;
+    --oa-control-border: #75736a;
+
+    /* Text */
+    --oa-fg: #f2f0ea;
+    --oa-fg-muted: #b9b6ac;
+    --oa-fg-dim: #969389;
+
+    /* Actions */
+    --oa-primary: #f2f0ea;
+    --oa-primary-hover: #ffffff;
+    --oa-on-primary: #131312;
+
+    /* Earned */
+    --oa-earned: #e2b852;
+    --oa-silver: #c9c9c9;
+    --oa-bronze: #cf9163;
+
+    /* Problems and destructive actions */
+    --oa-danger: #f0a196;
+    --oa-danger-bg: #331a16;
+    --oa-danger-border: #6d362d;
+
+    /* Shape */
+    --oa-radius: 14px;
+    --oa-radius-sm: 9px;
+    --oa-page: 1160px;
+    --oa-page-narrow: 820px;
+    --oa-gutter: clamp(1rem, 4vw, 2rem);
+    --oa-header: 64px;
+
+    --oa-font:
+        "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+}

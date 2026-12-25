@@ -1,0 +1,166 @@
+{# Shared building blocks. Import with {% import "_macros.html" as ui %}. #}
+
+{# Bump when a file under static/ changes: static files are cached for 14
+   days, and a new query string makes browsers fetch the new version. #}
+{% set ASSET_VERSION = "1" %}
+
+{% set PLATFORM_NAMES = {"xbox": "Xbox", "steam": "Steam", "psn": "PlayStation"} %}
+
+{% macro asset(filename) -%}
+{{ url_for('static', filename=filename, v=ASSET_VERSION) }}
+{%- endmacro %}
+
+{% macro platform_name(slug) -%}
+{{ PLATFORM_NAMES.get(slug, slug | capitalize) }}
+{%- endmacro %}
+
+{% macro icon(name) %}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    {% if name == "search" %}
+    <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
+    {% elif name == "menu" %}
+    <path d="M4 7h16M4 12h16M4 17h16" />
+    {% elif name == "back" %}
+    <path d="M19 12H5m6-6-6 6 6 6" />
+    {% elif name == "book" %}
+    <path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5 .5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5Zm0 0v14" />
+    {% elif name == "star" %}
+    <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" />
+    {% elif name == "check" %}
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+    {% elif name == "close" %}
+    <path d="m6 6 12 12M18 6 6 18" />
+    {% elif name == "up" %}
+    <path d="M7.5 11v9H4v-9h3.5Zm0 0 4-7.5c1.7 0 2.5 1.2 2.2 2.8L13 10h5.5a1.8 1.8 0 0 1 1.8 2.2l-1.5 6.3A2 2 0 0 1 16.9 20H7.5" />
+    {% elif name == "down" %}
+    <path d="M7.5 13V4H4v9h3.5Zm0 0 4 7.5c1.7 0 2.5-1.2 2.2-2.8L13 14h5.5a1.8 1.8 0 0 0 1.8-2.2l-1.5-6.3A2 2 0 0 0 16.9 4H7.5" />
+    {% endif %}
+</svg>
+{% endmacro %}
+
+{# Cover, achievement icon or avatar. Falls back to the first letter of
+   `label`. With lazy=true, pagination.js loads it once it is on screen. #}
+{% macro thumb(url, label, lazy=false, class="") %}
+{% if url %}
+<img
+    class="thumb {{ class }}"
+    {{ "data-src" if lazy else "src" }}="{{ url }}"
+    alt=""
+/>
+{% else %}
+<span class="thumb {{ class }}" aria-hidden="true">{{ (label or "?")[:1] | upper }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro platform_icon(slug) %}
+<img
+    class="platform-icon"
+    src="{{ url_for('static', filename=slug + '.svg') }}"
+    alt="{{ platform_name(slug) }}"
+    title="{{ platform_name(slug) }}"
+/>
+{% endmacro %}
+
+{% macro progress(current, total) %}
+{% set percent = [(current * 100 / total) | round | int, 100] | min if total else 0 %}
+<div class="progress" aria-hidden="true">
+    <div class="progress-fill" style="width: {{ percent }}%"></div>
+</div>
+{% endmacro %}
+
+{% macro rarity(percentage) %}
+{% if percentage is not none %}
+<span class="{{ 'rarity-rare' if percentage < 10 }}">{{ "Under 0.1" if 0 < percentage < 0.1 else percentage | round(1) }}% of players have this</span>
+{% endif %}
+{% endmacro %}
+
+{% macro score(value) %}
+{% if value %}<div class="score">{{ value }}G</div>{% endif %}
+{% endmacro %}
+
+{# Platform filter offering only the platforms found in `slugs`. #}
+{% macro platform_filter(slugs) %}
+<select id="platform-filter" aria-label="Platform">
+    <option value="all">All platforms</option>
+    {% for slug in slugs | unique | sort %}
+    <option value="{{ slug }}">{{ platform_name(slug) }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+
+{% macro guide_card(guide, rating, can_rate) %}
+<article class="guide-card">
+    <a
+        class="guide-title"
+        href="{{ guide.url }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ guide.title or guide.url }}</a
+    >
+    <a
+        class="guide-url"
+        href="{{ guide.url }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ guide.url }}</a
+    >
+    {% if guide.description %}
+    <p class="guide-description">{{ guide.description }}</p>
+    {% endif %} {% if guide.note %}
+    <p class="guide-note">Note: {{ guide.note }}</p>
+    {% endif %}
+    <div class="guide-meta">
+        <span>Submitted by {{ guide.author or "Anonymous" }}</span>
+        {% if guide.created_at %}<span>{{ guide.created_at[:10] }}</span>{% endif %}
+    </div>
+    <div class="guide-rating-bar" data-guide-id="{{ guide.id }}">
+        {{ _rating_button("up", rating.up, rating.user_vote == true, can_rate) }}
+        {{ _rating_button("down", rating.down, rating.user_vote == false, can_rate) }}
+    </div>
+</article>
+{% endmacro %}
+
+{% macro _rating_button(direction, count, active, can_rate) %}
+<button
+    type="button"
+    class="btn btn-small rating-btn{% if active %} active-{{ direction }}{% endif %}"
+    data-value="{{ 'true' if direction == 'up' else 'false' }}"
+    aria-label="{{ 'Helpful' if direction == 'up' else 'Not helpful' }}"
+    aria-pressed="{{ 'true' if active else 'false' }}"
+    {% if not can_rate %}disabled title="Log in to rate guides"{% endif %}
+>
+    {{ icon(direction) }}
+    <span class="{{ direction }}-count">{{ count }}</span>
+</button>
+{% endmacro %}
+
+{# URL and note fields used wherever a guide can be submitted. #}
+{% macro guide_form(action) %}
+<section class="section card">
+    <h2 class="card-header">Submit a guide</h2>
+    <form class="inline-form" method="POST" action="{{ action }}">
+        <div class="field">
+            <label for="guide-url">Guide URL</label>
+            <input
+                id="guide-url"
+                type="text"
+                inputmode="url"
+                name="url"
+                placeholder="https://example.com/guide"
+                required
+            />
+        </div>
+        <div class="field">
+            <label for="guide-note">Note (optional)</label>
+            <input
+                id="guide-note"
+                type="text"
+                name="note"
+                placeholder="Up to 100 characters"
+                maxlength="100"
+            />
+        </div>
+        <button class="btn btn-primary" type="submit">Submit guide</button>
+    </form>
+</section>
+{% endmacro %}

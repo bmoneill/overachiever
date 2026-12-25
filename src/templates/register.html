@@ -1,68 +1,49 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Register – Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Create an account — Overachiever{% endblock %}
+{% block page_class %}page-auth{% endblock %}
+{% block before_messages %}
+<header class="page-head">
+    <h1>Create an account</h1>
+    <p class="lede">We'll email you a link to confirm your address.</p>
+</header>
+{% endblock %}
+{% block content %}
+<form class="form-stack" method="POST" action="{{ url_for('register') }}">
+    <div class="field">
+        <label for="username">Username</label>
+        <input
+            type="text"
+            id="username"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            required
         />
-        <style>
-            .container {
-                text-align: center;
-                max-width: 480px;
-            }
-        </style>
-    </head>
-    <body class="auth-page">
-        <div class="container">
-            <p class="subtitle">Create your account</p>
-
-            {% with messages = get_flashed_messages(with_categories=true) %}{%
-            for category, message in messages %}
-            <div class="error">{{ message }}</div>
-            {% endfor %}{% endwith %}
-
-            <form
-                class="auth-form"
-                method="POST"
-                action="{{ url_for('register') }}"
-            >
-                <label for="username">Username</label>
-                <input
-                    type="text"
-                    id="username"
-                    name="username"
-                    required
-                    placeholder="Username"
-                />
-
-                <label for="email">Email</label>
-                <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                    placeholder="Email"
-                />
-
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    required
-                    placeholder="Password"
-                />
-
-                <button type="submit">Create Account</button>
-            </form>
-
-            <p class="alt-link">
-                Already have an account?
-                <a href="{{ url_for('login') }}">Log in</a>
-            </p>
-        </div>
-    </body>
-</html>
+    </div>
+    <div class="field">
+        <label for="email">Email</label>
+        <input
+            type="email"
+            id="email"
+            name="email"
+            autocomplete="email"
+            required
+        />
+    </div>
+    <div class="field">
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="new-password"
+            required
+        />
+    </div>
+    <button class="btn btn-primary" type="submit">Create account</button>
+</form>
+<p class="auth-foot">
+    Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+</p>
+{% endblock %}

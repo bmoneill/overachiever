@@ -16,6 +16,7 @@ retrieve persisted data.
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
@@ -586,6 +587,10 @@ def load_title_achievements(
 # ---------------------------------------------------------------------------
 
 
+_ICON_LOOKUP_TTL = 300  # seconds
+_icon_lookup_cache: dict[str, tuple[float, dict[str, str]]] = {}
+
+
 def _normalize_name(name: str) -> str:
     """Normalize an achievement name for fuzzy matching.
 
@@ -603,7 +608,8 @@ def _build_steam_icon_lookup() -> dict[str, str]:
     since the query is ordered by id).
     """
     steam_achievements = (
-        Achievement.query.join(Title)
+        db.session.query(Achievement.achievement_name, Achievement.image_url)
+        .join(Title, Achievement.title_id == Title.id)
         .filter(Title.platform == PLATFORM_STEAM)
         .filter(Achievement.image_url.isnot(None))
         .filter(Achievement.image_url != "")
@@ -612,10 +618,27 @@ def _build_steam_icon_lookup() -> dict[str, str]:
     )
 
     lookup: dict[str, str] = {}
-    for sa in steam_achievements:
-        key = _normalize_name(sa.achievement_name)
+    for name, image_url in steam_achievements:
+        key = _normalize_name(name)
         if key and key not in lookup:
-            lookup[key] = sa.image_url
+            lookup[key] = image_url
+    return lookup
+
+
+def _get_steam_icon_lookup() -> dict[str, str]:
+    """Return the Steam icon lookup, rebuilt at most every few minutes.
+
+    Building it reads every Steam achievement, which is too much work for
+    each page view.  A newly synced Steam icon can take up to
+    ``_ICON_LOOKUP_TTL`` seconds to be used as a fallback.
+    """
+    now = time.monotonic()
+    cached = _icon_lookup_cache.get("lookup")
+    if cached is not None and now < cached[0]:
+        return cached[1]
+
+    lookup = _build_steam_icon_lookup()
+    _icon_lookup_cache["lookup"] = (now + _ICON_LOOKUP_TTL, lookup)
     return lookup
 
 
@@ -638,7 +661,7 @@ def resolve_xbox_icon_fallbacks(achievements: list) -> None:
     if not needs_icon:
         return
 
-    lookup = _build_steam_icon_lookup()
+    lookup = _get_steam_icon_lookup()
 
     for a in needs_icon:
         raw_name = getattr(a, "achievement_name", None) or getattr(

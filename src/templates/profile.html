@@ -1,744 +1,195 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{{ target_user.username }} – Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .username-display {
-                font-size: 1.6rem;
-                font-weight: 700;
-                color: var(--oa-fg);
-                margin-bottom: 0.25rem;
-            }
-            .bio-text {
-                font-size: 0.95rem;
-                color: var(--oa-fg-muted);
-                line-height: 1.5;
-                white-space: pre-wrap;
-                word-break: break-word;
-            }
-            .bio-empty {
-                font-size: 0.9rem;
-                color: var(--oa-fg-faint);
-                font-style: italic;
-            }
-            .gamertag-row {
-                display: flex;
-                align-items: center;
-                gap: 0.75rem;
-                padding: 0.5rem 0;
-            }
-            .gamertag-row + .gamertag-row {
-                border-top: 1px solid var(--oa-border);
-            }
-            .gamertag-row img.platform-icon {
-                width: 24px;
-                height: 24px;
-                flex-shrink: 0;
-                opacity: 0.8;
-            }
-            .gamertag-row img.avatar {
-                width: 40px;
-                height: 40px;
-                border-radius: 50%;
-                border: 2px solid var(--oa-primary);
-                object-fit: cover;
-                flex-shrink: 0;
-            }
-            .gamertag-info {
-                flex: 1;
-                min-width: 0;
-            }
-            .gamertag-name {
-                font-size: 1rem;
-                font-weight: 600;
-                color: var(--oa-fg);
-            }
-            .gamertag-label {
-                font-size: 0.75rem;
-                color: var(--oa-fg-faint);
-            }
-            .no-gamertags {
-                color: var(--oa-fg-faint);
-                font-size: 0.9rem;
-                font-style: italic;
-            }
-            .edit-form {
-                display: none;
-            }
-            .edit-form.active {
-                display: block;
-            }
-            .view-section.hidden {
-                display: none;
-            }
-            .achievement-count {
-                font-size: 1.05rem;
-                color: var(--oa-fg-muted);
-                padding: 0.6rem 1rem 0.2rem;
-            }
-            .achievement-count-number {
-                font-size: 1.3rem;
-                font-weight: 700;
-                color: var(--oa-primary);
-            }
-            .games-link {
-                display: inline-block;
-                margin-top: 0.25rem;
-                font-size: 0.9rem;
-                color: var(--oa-primary);
-                text-decoration: none;
-            }
-            .games-link:hover {
-                text-decoration: underline;
-            }
-            .showcase-game-row {
-                display: flex;
-                align-items: center;
-                gap: 0.75rem;
-                padding: 0.6rem 0;
-            }
-            .showcase-game-row + .showcase-game-row {
-                border-top: 1px solid var(--oa-border);
-            }
-            .showcase-game-thumb {
-                width: 64px;
-                height: 64px;
-                border-radius: 8px;
-                flex-shrink: 0;
-                object-fit: cover;
-                background: var(--oa-bg);
-            }
-            .showcase-game-info {
-                flex: 1;
-                min-width: 0;
-            }
-            .showcase-game-name {
-                font-weight: 600;
-                font-size: 0.95rem;
-                color: var(--oa-fg);
-                margin-bottom: 0.2rem;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .showcase-game-name a {
-                color: inherit;
-                text-decoration: none;
-            }
-            .showcase-game-name a:hover {
-                color: var(--oa-primary-light);
-            }
-            .showcase-game-progress {
-                font-size: 0.8rem;
-                color: var(--oa-fg-muted);
-                margin-bottom: 0.3rem;
-            }
-            .showcase-achievement-row {
-                display: flex;
-                align-items: flex-start;
-                gap: 0.75rem;
-                padding: 0.6rem 0;
-            }
-            .showcase-achievement-row + .showcase-achievement-row {
-                border-top: 1px solid var(--oa-border);
-            }
-            .showcase-achievement-icon {
-                width: 48px;
-                height: 48px;
-                border-radius: 6px;
-                flex-shrink: 0;
-                object-fit: cover;
-                background: var(--oa-surface-hover);
-            }
-            .showcase-achievement-info {
-                flex: 1;
-                min-width: 0;
-            }
-            .showcase-achievement-name {
-                font-weight: 600;
-                font-size: 0.95rem;
-                color: var(--oa-fg);
-                margin-bottom: 0.15rem;
-            }
-            .showcase-achievement-desc {
-                font-size: 0.8rem;
-                color: var(--oa-fg-muted);
-                line-height: 1.4;
-                margin-bottom: 0.15rem;
-            }
-            .showcase-achievement-game {
-                font-size: 0.75rem;
-                color: var(--oa-fg-faint);
-            }
-            .showcase-achievement-game a {
-                color: inherit;
-                text-decoration: none;
-            }
-            .showcase-achievement-game a:hover {
-                color: var(--oa-primary-light);
-            }
-            .showcase-achievement-score {
-                flex-shrink: 0;
-                min-width: 45px;
-                text-align: right;
-                font-size: 0.95rem;
-                font-weight: 700;
-                color: var(--oa-primary);
-                padding-top: 0.1rem;
-            }
-            .remove-btn {
-                flex-shrink: 0;
-                background: transparent;
-                border: 1px solid var(--oa-border-strong);
-                color: var(--oa-fg-dim);
-                border-radius: 4px;
-                width: 26px;
-                height: 26px;
-                font-size: 0.8rem;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                transition:
-                    background 0.2s,
-                    color 0.2s,
-                    border-color 0.2s;
-            }
-            .remove-btn:hover {
-                background: var(--oa-danger-bg);
-                border-color: var(--oa-danger-border);
-                color: var(--oa-danger-fg);
-            }
-            .recent-achievement-time {
-                font-size: 0.75rem;
-                color: var(--oa-primary-lighter);
-                margin-top: 0.15rem;
-            }
-            .follow-stats {
-                display: flex;
-                gap: 1.25rem;
-                padding: 0.5rem 0 0.25rem;
-                font-size: 0.9rem;
-                color: var(--oa-fg-muted);
-            }
-            .follow-stats strong {
-                color: var(--oa-fg);
-                font-weight: 700;
-            }
-            .follow-btn-form {
-                margin-top: 0.5rem;
-            }
-            .btn-follow {
-                padding: 0.4rem 1.2rem;
-                font-size: 0.85rem;
-                font-weight: 600;
-                border-radius: 6px;
-                cursor: pointer;
-                border: 1px solid var(--oa-primary);
-                background: var(--oa-primary);
-                color: var(--oa-fg-on-primary);
-                transition:
-                    background 0.2s,
-                    border-color 0.2s;
-            }
-            .btn-follow:hover {
-                background: var(--oa-primary-hover);
-                border-color: var(--oa-primary-hover);
-            }
-            .btn-unfollow {
-                padding: 0.4rem 1.2rem;
-                font-size: 0.85rem;
-                font-weight: 600;
-                border-radius: 6px;
-                cursor: pointer;
-                border: 1px solid var(--oa-border-strong);
-                background: transparent;
-                color: var(--oa-fg-muted);
-                transition:
-                    background 0.2s,
-                    border-color 0.2s,
-                    color 0.2s;
-            }
-            .btn-unfollow:hover {
-                background: var(--oa-danger-bg);
-                border-color: var(--oa-danger-border);
-                color: var(--oa-danger-fg);
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ target_user.username }} — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
 
-            <p class="subtitle">{{ target_user.username }}'s Profile</p>
+{# Removes one pinned item from the showcase. #}
+{% macro remove_button(endpoint, field, item_id, label) %}
+<form method="POST" action="{{ url_for(endpoint) }}">
+    <input type="hidden" name="{{ field }}" value="{{ item_id }}" />
+    <input type="hidden" name="redirect_url" value="{{ request.url }}" />
+    <button
+        type="submit"
+        class="btn btn-icon"
+        title="Remove from showcase"
+        aria-label="Remove {{ label }} from showcase"
+    >
+        {{ ui.icon("close") }}
+    </button>
+</form>
+{% endmacro %}
 
-            {% with messages = get_flashed_messages(with_categories=true) %} {%
-            for category, message in messages %}
-            <div class="{{ category }}">{{ message }}</div>
-            {% endfor %} {% endwith %}
+{# Icon, name, description and game for one achievement. #}
+{% macro achievement_body(achievement, time_unlocked=none) %}
+{{ ui.thumb(achievement.image_url, achievement.name) }}
+<div class="row-main">
+    <div class="row-title">{{ achievement.name }}</div>
+    {% if achievement.description %}
+    <p class="row-text">{{ achievement.description }}</p>
+    {% endif %}
+    <div class="row-meta">
+        {% if achievement.game_name %}
+        {{ ui.platform_icon(achievement.platform) }}
+        <a
+            href="{{ url_for('game_achievements', username=target_user.username, platform=achievement.platform, title_id=achievement.platform_title_id, game_name=achievement.game_name) }}"
+            >{{ achievement.game_name }}</a
+        >
+        {% endif %} {% if time_unlocked %}
+        <span>Unlocked {{ time_unlocked[:10] }}</span>
+        {% endif %}
+    </div>
+</div>
+{{ ui.score(achievement.gamerscore) }}
+{% endmacro %}
 
-            <!-- View Mode -->
-            <div class="view-section" id="view-section">
-                <h2 class="section-title">Profile</h2>
-
-                <div class="card">
-                    <div class="card-header">Username</div>
-                    <div class="username-display">
-                        {{ target_user.username }}
-                    </div>
-                    {% if achievement_count is defined and achievement_count %}
-                    <div class="achievement-count">
-                        🏆
-                        <span class="achievement-count-number"
-                            >{{ achievement_count }}</span
-                        >
-                        achievement{{ 's' if achievement_count != 1 else '' }}
-                        unlocked
-                    </div>
-                    {% endif %}
-                    <div class="follow-stats">
-                        <span
-                            ><strong>{{ follower_count }}</strong> follower{{
-                            's' if follower_count != 1 else '' }}</span
-                        >
-                        <span
-                            ><strong>{{ following_count }}</strong>
-                            following</span
-                        >
-                    </div>
-                    <a
-                        class="games-link"
-                        href="{{ url_for('games', username=target_user.username) }}"
-                        >View Games →</a
-                    >
-                    {% if not is_own_profile and current_user.is_authenticated
-                    %}
-                    <div class="follow-btn-form">
-                        {% if is_following %}
-                        <form
-                            method="POST"
-                            action="{{ url_for('unfollow_user', username=target_user.username) }}"
-                            style="display: inline"
-                        >
-                            <button type="submit" class="btn-unfollow">
-                                Unfollow
-                            </button>
-                        </form>
-                        {% else %}
-                        <form
-                            method="POST"
-                            action="{{ url_for('follow_user', username=target_user.username) }}"
-                            style="display: inline"
-                        >
-                            <button type="submit" class="btn-follow">
-                                Follow
-                            </button>
-                        </form>
-                        {% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-
-                <div class="card">
-                    <div class="card-header">Bio</div>
-                    {% if target_user.bio %}
-                    <div class="bio-text">{{ target_user.bio }}</div>
-                    {% else %}
-                    <div class="bio-empty">No bio set.</div>
-                    {% endif %}
-                </div>
-
-                {% if pinned_games or pinned_achievements %}
-                <h2 class="section-title">Showcase</h2>
-
-                {% if pinned_games %}
-                <div class="card">
-                    <div class="card-header">
-                        🎮 Games ({{ pinned_games | length }}/5)
-                    </div>
-                    {% for game in pinned_games %}
-                    <div class="showcase-game-row">
-                        {% if game.title.image_url %}
-                        <img
-                            class="showcase-game-thumb"
-                            src="{{ game.title.image_url }}"
-                            alt="{{ game.title.name }}"
-                        />
-                        {% else %}
-                        <div class="showcase-game-thumb"></div>
-                        {% endif %}
-                        <div class="showcase-game-info">
-                            <div
-                                class="showcase-game-name"
-                                title="{{ game.title.name }}"
-                            >
-                                {% if game.title.platform in platform_slugs %}
-                                <a
-                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[game.title.platform], title_id=game.title.platform_title_id, game_name=game.title.name) }}"
-                                >
-                                    <img
-                                        class="platform-icon"
-                                        src="{{ url_for('static', filename=platform_slugs[game.title.platform] + '.svg') }}"
-                                        alt="{{ platform_slugs[game.title.platform] }}"
-                                    />
-                                    {{ game.title.name }}
-                                </a>
-                                {% else %} {{ game.title.name }} {% endif %}
-                            </div>
-                            <div class="showcase-game-progress">
-                                {{ game.current_achievements }} / {{
-                                game.title.total_achievements }} achievements {%
-                                if game.title.total_achievements > 0 %} ({{
-                                (game.current_achievements * 100 /
-                                game.title.total_achievements) | round | int
-                                }}%) {% else %} (0%) {% endif %}
-                            </div>
-                            <div class="progress-bar">
-                                <div
-                                    class="progress-bar-fill"
-                                    style="width: {{ (game.current_achievements * 100 / game.title.total_achievements) | round | int if game.title.total_achievements > 0 else 0 }}%"
-                                ></div>
-                            </div>
-                        </div>
-                        {% if is_own_profile %}
-                        <form
-                            method="POST"
-                            action="{{ url_for('showcase_remove_game') }}"
-                        >
-                            <input
-                                type="hidden"
-                                name="pinned_game_id"
-                                value="{{ game.id }}"
-                            />
-                            <input
-                                type="hidden"
-                                name="redirect_url"
-                                value="{{ request.url }}"
-                            />
-                            <button
-                                type="submit"
-                                class="remove-btn"
-                                title="Remove from showcase"
-                            >
-                                ✕
-                            </button>
-                        </form>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
-                </div>
-                {% endif %} {% if pinned_achievements %}
-                <div class="card">
-                    <div class="card-header">
-                        🏅 Achievements ({{ pinned_achievements | length }}/5)
-                    </div>
-                    {% for ach in pinned_achievements %}
-                    <div class="showcase-achievement-row">
-                        {% if ach.achievement.image_url %}
-                        <img
-                            class="showcase-achievement-icon"
-                            src="{{ ach.achievement.image_url }}"
-                            alt=""
-                        />
-                        {% else %}
-                        <div class="showcase-achievement-icon"></div>
-                        {% endif %}
-                        <div class="showcase-achievement-info">
-                            <div class="showcase-achievement-name">
-                                {{ ach.achievement.achievement_name }}
-                            </div>
-                            {% if ach.achievement.description %}
-                            <div class="showcase-achievement-desc">
-                                {{ ach.achievement.description }}
-                            </div>
-                            {% endif %} {% if ach.achievement.game_name %}
-                            <div class="showcase-achievement-game">
-                                {% if ach.achievement.platform_id in
-                                platform_slugs %}
-                                <a
-                                    href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[ach.achievement.platform_id], title_id=ach.achievement.platform_title_id, game_name=ach.achievement.game_name) }}"
-                                >
-                                    <img
-                                        class="platform-icon"
-                                        src="{{ url_for('static', filename=platform_slugs[ach.achievement.platform_id] + '.svg') }}"
-                                        alt="{{ platform_slugs[ach.achievement.platform_id] }}"
-                                    />
-                                    {{ ach.achievement.game_name }}
-                                </a>
-                                {% else %} {{ ach.achievement.game_name }} {%
-                                endif %}
-                            </div>
-                            {% endif %}
-                        </div>
-                        {% if ach.achievement.gamerscore is not none and
-                        ach.achievement.gamerscore %}
-                        <div class="showcase-achievement-score">
-                            {{ ach.achievement.gamerscore }}G
-                        </div>
-                        {% endif %} {% if is_own_profile %}
-                        <form
-                            method="POST"
-                            action="{{ url_for('showcase_remove_achievement') }}"
-                        >
-                            <input
-                                type="hidden"
-                                name="pinned_achievement_id"
-                                value="{{ ach.id }}"
-                            />
-                            <input
-                                type="hidden"
-                                name="redirect_url"
-                                value="{{ request.url }}"
-                            />
-                            <button
-                                type="submit"
-                                class="remove-btn"
-                                title="Remove from showcase"
-                            >
-                                ✕
-                            </button>
-                        </form>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
-                </div>
-                {% endif %} {% elif is_own_profile %}
-                <h2 class="section-title">Showcase</h2>
-                <div class="card">
-                    <div class="bio-empty">
-                        Your showcase is empty. Visit your games to add items!
-                    </div>
-                </div>
-                {% endif %} {% if target_user.display_gamertags %}
-                <h2 class="section-title">Linked Accounts</h2>
-
-                {% if xbox_profile or steam_profile or psn_profile %}
-                <div class="card">
-                    {% if xbox_profile %}
-                    <div class="gamertag-row">
-                        <img
-                            class="platform-icon"
-                            src="{{ url_for('static', filename='xbox.svg') }}"
-                            alt="Xbox"
-                        />
-                        {% if xbox_profile.image_url %}
-                        <img
-                            class="avatar"
-                            src="{{ xbox_profile.image_url }}"
-                            alt="Xbox Avatar"
-                        />
-                        {% endif %}
-                        <div class="gamertag-info">
-                            <div class="gamertag-name">
-                                {{ xbox_profile.name }}
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %} {% if steam_profile %}
-                    <div class="gamertag-row">
-                        <img
-                            class="platform-icon"
-                            src="{{ url_for('static', filename='steam.svg') }}"
-                            alt="Steam"
-                        />
-                        {% if steam_profile.image_url %}
-                        <img
-                            class="avatar"
-                            src="{{ steam_profile.image_url }}"
-                            alt="Steam Avatar"
-                        />
-                        {% endif %}
-                        <div class="gamertag-info">
-                            <div class="gamertag-name">
-                                {{ steam_profile.name }}
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %} {% if psn_profile %}
-                    <div class="gamertag-row">
-                        <img
-                            class="platform-icon"
-                            src="{{ url_for('static', filename='psn.svg') }}"
-                            alt="PlayStation"
-                        />
-                        {% if psn_profile.image_url %}
-                        <img
-                            class="avatar"
-                            src="{{ psn_profile.image_url }}"
-                            alt="PSN Avatar"
-                        />
-                        {% endif %}
-                        <div class="gamertag-info">
-                            <div class="gamertag-name">
-                                {{ psn_profile.name }}
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
-                </div>
-                {% else %}
-                <div class="card">
-                    <div class="no-gamertags">
-                        No linked accounts to display.
-                    </div>
-                </div>
-                {% endif %} {% endif %} {% if recent_achievements %}
-                <h2 class="section-title">Recent Achievements</h2>
-                {% if is_own_profile %}
-                <p class="note">
-                    Note: Achievements may not be displayed if you have not
-                    visited the game's Overachiever page recently.
-                </p>
-                <br />
-                {% endif %}
-
-                <div class="card">
-                    {% for ua in recent_achievements %}
-                    <a
-                        class="showcase-achievement-link"
-                        href="{{ url_for('game_achievements', username=target_user.username, platform=ua.achievement.platform, title_id=ua.achievement.platform_title_id) }}"
-                    >
-                        <div class="showcase-achievement-row">
-                            {% if ua.achievement.image_url %}
-                            <img
-                                class="showcase-achievement-icon"
-                                src="{{ ua.achievement.image_url }}"
-                                alt=""
-                            />
-                            {% else %}
-                            <div class="showcase-achievement-icon"></div>
-                            {% endif %}
-                            <div class="showcase-achievement-info">
-                                <div class="showcase-achievement-name">
-                                    {{ ua.achievement.achievement_name }}
-                                </div>
-                                {% if ua.achievement.description %}
-                                <div class="showcase-achievement-desc">
-                                    {{ ua.achievement.description }}
-                                </div>
-                                {% endif %} {% if ua.achievement.game_name %}
-                                <div class="showcase-achievement-game">
-                                    {% if ua.achievement.platform_id in
-                                    platform_slugs %}
-                                    <img
-                                        class="platform-icon"
-                                        src="{{ url_for('static', filename=platform_slugs[ua.achievement.platform_id] + '.svg') }}"
-                                        alt="{{ platform_slugs[ua.achievement.platform_id] }}"
-                                    />
-                                    {% endif %} {{ ua.achievement.game_name }}
-                                </div>
-                                {% endif %} {% if ua.time_unlocked %}
-                                <div class="recent-achievement-time">
-                                    Unlocked: {{ ua.time_unlocked[:10] }}
-                                </div>
-                                {% endif %}
-                            </div>
-                            {% if ua.achievement.gamerscore is not none and
-                            ua.achievement.gamerscore %}
-                            <div class="showcase-achievement-score">
-                                {{ ua.achievement.gamerscore }}G
-                            </div>
-                            {% endif %}
-                        </div>
-                    </a>
-                    {% endfor %}
-                </div>
-                {% endif %} {% if is_own_profile %}
-                <div class="edit-actions">
-                    <button class="btn btn-outline" id="edit-btn" type="button">
-                        Edit Profile
-                    </button>
-                </div>
-                {% endif %}
-            </div>
-
-            <!-- Edit Mode (only rendered for own profile) -->
-            {% if is_own_profile %}
-            <div class="edit-form" id="edit-section">
-                <h2 class="section-title">Edit Profile</h2>
-
-                <form
-                    method="POST"
-                    action="{{ url_for('profile_edit', username=target_user.username) }}"
-                >
-                    <div class="card">
-                        <div class="form-group">
-                            <label for="bio">Bio</label>
-                            <textarea
-                                id="bio"
-                                name="bio"
-                                placeholder="Tell people about yourself…"
-                                maxlength="500"
-                            >
-{{ target_user.bio or '' }}</textarea
-                            >
-                        </div>
-
-                        <div class="checkbox-group">
-                            <input
-                                type="checkbox"
-                                id="display_gamertags"
-                                name="display_gamertags"
-                                {%
-                                if
-                                target_user.display_gamertags
-                                %}checked{%
-                                endif
-                                %}
-                            />
-                            <label for="display_gamertags"
-                                >Show linked gamertags on my profile</label
-                            >
-                        </div>
-                    </div>
-
-                    <div class="edit-actions">
-                        <button
-                            class="btn btn-outline"
-                            id="cancel-btn"
-                            type="button"
-                        >
-                            Cancel
-                        </button>
-                        <button class="btn btn-green" type="submit">
-                            Save Changes
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <script>
-                (function () {
-                    var editBtn = document.getElementById("edit-btn");
-                    var cancelBtn = document.getElementById("cancel-btn");
-                    var viewSection = document.getElementById("view-section");
-                    var editSection = document.getElementById("edit-section");
-
-                    if (!editBtn || !cancelBtn || !viewSection || !editSection)
-                        return;
-
-                    editBtn.addEventListener("click", function () {
-                        viewSection.classList.add("hidden");
-                        editSection.classList.add("active");
-                    });
-
-                    cancelBtn.addEventListener("click", function () {
-                        editSection.classList.remove("active");
-                        viewSection.classList.remove("hidden");
-                    });
-                })();
-            </script>
+{% block content %}
+<header class="profile-head">
+    {{ ui.thumb(none, target_user.username, class="avatar") }}
+    <div class="profile-main">
+        <h1>{{ target_user.username }}</h1>
+        <ul class="profile-stats">
+            {% if achievement_count %}
+            <li class="earned">
+                <strong>{{ "{:,}".format(achievement_count) }}</strong>
+                achievement{{ 's' if achievement_count != 1 }}
+            </li>
             {% endif %}
-
-            <a class="back-link" href="{{ url_for('my_games') }}"
-                >← Back to Games</a
+            <li>
+                <strong>{{ follower_count }}</strong>
+                follower{{ 's' if follower_count != 1 }}
+            </li>
+            <li><strong>{{ following_count }}</strong> following</li>
+        </ul>
+        {% if target_user.bio %}
+        <p class="bio">{{ target_user.bio }}</p>
+        {% else %}
+        <p class="bio empty">No bio yet.</p>
+        {% endif %}
+    </div>
+    <div class="actions">
+        {% if is_own_profile %}
+        <a
+            class="btn"
+            href="{{ url_for('profile_edit', username=target_user.username) }}"
+            >Edit profile</a
+        >
+        {% elif current_user.is_authenticated %}
+        <form
+            method="POST"
+            action="{{ url_for('unfollow_user' if is_following else 'follow_user', username=target_user.username) }}"
+        >
+            <button
+                type="submit"
+                class="btn {{ '' if is_following else 'btn-primary' }}"
             >
-        </div>
-    </body>
-</html>
+                {{ "Unfollow" if is_following else "Follow" }}
+            </button>
+        </form>
+        {% endif %}
+        <a
+            class="btn"
+            href="{{ url_for('games', username=target_user.username) }}"
+            >View games</a
+        >
+    </div>
+</header>
+
+{% if pinned_games or pinned_achievements or is_own_profile %}
+<section class="section">
+    <h2 class="section-header">Showcase</h2>
+    {% if pinned_games %}
+    <ul class="rows">
+        {% for game in pinned_games %}
+        {% set title = game.title %}
+        <li class="row">
+            {{ ui.thumb(title.image_url, title.name) }}
+            <div class="row-main">
+                <div class="row-title">
+                    <a
+                        href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[title.platform], title_id=title.platform_title_id, game_name=title.name) }}"
+                        >{{ title.name }}</a
+                    >
+                </div>
+                <div class="row-meta">
+                    {{ ui.platform_icon(platform_slugs[title.platform]) }}
+                    {% if title.total_achievements %}
+                    {{ game.current_achievements or 0 }} of
+                    {{ title.total_achievements }} achievements
+                    {% else %}
+                    {{ ui.platform_name(platform_slugs[title.platform]) }}
+                    {% endif %}
+                </div>
+                {% if title.total_achievements %}
+                <div class="row-progress">
+                    {{ ui.progress(game.current_achievements or 0, title.total_achievements) }}
+                </div>
+                {% endif %}
+            </div>
+            {% if is_own_profile %}
+            {{ remove_button("showcase_remove_game", "pinned_game_id", game.id, title.name) }}
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %} {% if pinned_achievements %}
+    <ul class="rows">
+        {% for pin in pinned_achievements %}
+        <li class="row">
+            {{ achievement_body(pin.achievement) }} {% if is_own_profile %}
+            {{ remove_button("showcase_remove_achievement", "pinned_achievement_id", pin.id, pin.achievement.name) }}
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %} {% if not pinned_games and not pinned_achievements %}
+    <p class="no-results">
+        Your showcase is empty. Open one of
+        <a href="{{ url_for('my_games') }}">your games</a> to add it, or any
+        achievement you've unlocked.
+    </p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if recent_achievements %}
+<section class="section">
+    <h2 class="section-header">Recent achievements</h2>
+    {% if is_own_profile %}
+    <p class="section-note">
+        Missing one? Open the game's page here to refresh its achievements.
+    </p>
+    {% endif %}
+    <ul class="rows">
+        {% for ua in recent_achievements %}
+        <li class="row">
+            {{ achievement_body(ua.achievement, ua.time_unlocked) }}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% if target_user.display_gamertags %}
+<section class="section">
+    <h2 class="section-header">Linked accounts</h2>
+    {% set accounts = [("xbox", xbox_profile), ("steam", steam_profile), ("psn", psn_profile)] | selectattr(1) | list %}
+    {% if accounts %}
+    <ul class="rows">
+        {% for slug, account in accounts %}
+        <li class="row">
+            {{ ui.thumb(account.image_url, account.name, class="avatar") }}
+            <div class="row-main">
+                <div class="row-title">{{ account.name }}</div>
+                <div class="row-meta">
+                    {{ ui.platform_icon(slug) }} {{ ui.platform_name(slug) }}
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="no-results">No linked accounts to display.</p>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}
