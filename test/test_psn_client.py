@@ -8,18 +8,28 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Generator
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from psn_fakes import ACCOUNT_ID, FakePSN
 import requests
+from flask import Flask
+from flask_login import login_user
+from psn_fakes import ACCOUNT_ID, FakePSN
 
 from src.api import psn_client as module
-from src.api.psn_client import PSNClient, PSNError
+from src.api.psn_client import PSNBudgetError, PSNClient, PSNError
+from src.helpers import rate_limit
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Count all requests of a test in the same window."""
+    monkeypatch.setattr(rate_limit, "time", SimpleNamespace(time=lambda: 0))
 
 
 @pytest.fixture()
-def server() -> Generator[FakePSN]:
+def server(db_session) -> Generator[FakePSN]:
     """Route every PSNAWP request to a :class:`FakePSN`."""
     fake = FakePSN(lambda path, query: (200, {"onlineId": "Tester"}))
     create = module._create_psnawp
@@ -171,15 +181,18 @@ def test_busy_client_raises(server: FakePSN) -> None:
             client.call(("a",), _lookup)
 
 
-def test_client_works_across_threads(server: FakePSN) -> None:
+def test_client_works_across_threads(server: FakePSN, app: Flask) -> None:
     """gunicorn threads share one client, including its SQLite limiter."""
     client = PSNClient()
     results: list[str] = []
+
+    def handle_request(number: int) -> None:
+        """Do what a worker thread does for one page view."""
+        with app.app_context():
+            results.append(client.call((number,), _lookup))
+
     threads = [
-        threading.Thread(
-            target=lambda i=i: results.append(client.call((i,), _lookup))
-        )
-        for i in range(4)
+        threading.Thread(target=handle_request, args=(i,)) for i in range(4)
     ]
     for thread in threads:
         thread.start()
@@ -203,3 +216,70 @@ def test_real_client_uses_timeout_adapter() -> None:
     ).authenticator.request_builder.session
     adapter = session.get_adapter("https://m.np.playstation.com")
     assert isinstance(adapter, module._TimeoutAdapter)
+
+
+def test_fresh_result_replaces_the_cached_one(server: FakePSN) -> None:
+    """A fresh call sends a request, and later calls use its result."""
+    client = PSNClient()
+    client.call(("a",), _lookup)
+    server.handler = lambda path, query: (200, {"onlineId": "Renamed"})
+
+    assert client.call(("a",), _lookup) == "Tester"
+    assert client.call(("a",), _lookup, fresh=True) == "Renamed"
+    assert client.call(("a",), _lookup) == "Renamed"
+    assert len(server.calls) == 2
+
+
+def _call_until_refused(client: PSNClient, name: str) -> int:
+    """Make different calls until one is refused, and return their number."""
+    for number in range(module.MAX_REQUESTS_PER_WINDOW + 1):
+        try:
+            client.call((name, number), _lookup)
+        except PSNBudgetError:
+            return number
+    raise AssertionError("The allowance was never used up.")
+
+
+def test_visitors_have_an_allowance_each(
+    server: FakePSN, route_app: Flask, make_user, db_session
+) -> None:
+    """Regression test: one visitor could use up the requests of everyone."""
+    user = make_user()
+    db_session.commit()
+    client = PSNClient()
+
+    with route_app.test_request_context("/"):
+        _call_until_refused(client, "anonymous")
+        # Refused requests must not use up the allowance of the process.
+        for _ in range(module.MAX_REQUESTS_PER_WINDOW):
+            with pytest.raises(PSNBudgetError, match="Too many requests"):
+                client.call(("refused",), _lookup)
+        # Known answers are still available.
+        assert client.call(("anonymous", 0), _lookup) == "Tester"
+
+    share = module.MAX_VISITOR_REQUESTS_PER_WINDOW
+    assert len(server.calls) == share - 2  # Two requests were for the login.
+
+    with route_app.test_request_context("/"):
+        login_user(user)
+        # The refusal is not remembered for others.
+        assert client.call(("refused",), _lookup) == "Tester"
+        assert _call_until_refused(client, "user") == share - 1
+
+
+def test_one_visitor_cannot_use_up_a_process() -> None:
+    """Counters are reset at fixed times, so a visitor can use two shares."""
+    share = module.MAX_VISITOR_REQUESTS_PER_WINDOW
+    assert 0 < 2 * share < module.MAX_REQUESTS_PER_WINDOW
+
+
+def test_processes_share_a_limit(server: FakePSN) -> None:
+    """All processes together stay below what PSN allows."""
+    with (
+        patch.object(module, "MAX_SHARED_REQUESTS_PER_WINDOW", 7),
+        patch.object(module, "MAX_VISITOR_REQUESTS_PER_WINDOW", 100),
+    ):
+        calls = [_call_until_refused(PSNClient(), "a") for _ in range(2)]
+
+    # Each one has to log in, which takes two requests.
+    assert calls == [5, 0]

@@ -189,7 +189,29 @@
                         </button>
                     </form>
                 </div>
-                {% else %}
+                {% else %} {% if psn_pending %}
+                <form
+                    method="POST"
+                    action="{{ url_for('psn_link_verify') }}"
+                    style="margin-bottom: 1.5rem"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    />
+                    <p style="margin-bottom: 0.75rem">
+                        To show that <strong>{{ psn_pending.online_id }}</strong>
+                        is yours, add this code to the "About Me" text of your
+                        PSN profile. You can remove it once your account is
+                        linked.
+                    </p>
+                    <p style="margin-bottom: 0.75rem">
+                        <strong>{{ psn_pending.code }}</strong>
+                    </p>
+                    <button type="submit" class="btn btn-green">Verify</button>
+                </form>
+                {% endif %}
                 <form
                     method="POST"
                     action="{{ url_for('psn_link') }}"
@@ -213,7 +235,7 @@
                 </form>
                 <p class="not-linked">
                     Your PlayStation privacy settings must let anyone see your
-                    trophies.
+                    profile and trophies.
                 </p>
                 {% endif %}
             </div>
