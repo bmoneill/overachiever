@@ -134,6 +134,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response) as mock_get,
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -151,6 +152,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", m),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -169,6 +171,7 @@ class TestGetImagePathCacheMiss:
             with (
                 patch("os.path.exists", side_effect=[True, False]),
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -190,6 +193,7 @@ class TestGetImagePathCacheMiss:
                 patch("os.path.exists", return_value=False),
                 patch("os.makedirs") as mock_makedirs,
                 patch("requests.get", return_value=mock_response),
+                patch("os.replace"),
                 patch("builtins.open", mock_open()),
                 patch("socket.socket", return_value=mock_sock),
             ):
@@ -213,6 +217,28 @@ class TestImageFailures:
 
         assert list(tmp_path.iterdir()) == []
 
+    def test_failure_keeps_another_requests_image(
+        self, app: Flask, tmp_path
+    ) -> None:
+        """A failed download must not delete one that finished meanwhile."""
+        target = tmp_path / _EXPECTED_HASH
+
+        def finish_elsewhere(*_args, **_kwargs) -> None:
+            """Let another request save the image, then fail."""
+            target.write_bytes(b"img")
+            raise requests.exceptions.Timeout
+
+        with (
+            app.test_request_context("/"),
+            patch("src.helpers.image_cache.IMAGE_CACHE_DIR", str(tmp_path)),
+            patch("requests.get", side_effect=finish_elsewhere),
+            pytest.raises(OSError),
+        ):
+            get_image_path(_TEST_URL)
+
+        assert list(tmp_path.iterdir()) == [target]
+        assert target.read_bytes() == b"img"
+
     def test_compressor_failure_keeps_image(self, app: Flask, tmp_path) -> None:
         """The image is still usable if the compressor is not running."""
         response = MagicMock()
@@ -229,6 +255,7 @@ class TestImageFailures:
 
         assert path.endswith(_EXPECTED_HASH)
         assert (tmp_path / _EXPECTED_HASH).read_bytes() == b"img"
+        assert len(list(tmp_path.iterdir())) == 1
         mock_sock.close.assert_called_once()
 
     def test_try_get_image_path(self) -> None:
