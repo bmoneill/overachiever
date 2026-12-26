@@ -108,6 +108,14 @@ class SteamAchievementAPI(AchievementAPI):
         self._schema_cache[title_id] = schema
         return schema
 
+    def get_hidden_achievement_ids(self, title_id: str) -> set[str]:
+        """Return the IDs of the hidden achievements of *title_id*."""
+        return {
+            raw.get("name", "")
+            for raw in self._fetch_title_schema(title_id)
+            if raw.get("hidden", 0) in (1, True)
+        }
+
     def _fetch_user_player_achievements(
         self, user_id: str, title_id: str
     ) -> dict[str, dict]:
@@ -188,7 +196,8 @@ class SteamAchievementAPI(AchievementAPI):
 
         Hidden achievements that are still locked have their description
         replaced with ``"Hidden achievement."``.  Once unlocked the real
-        description is revealed.
+        description is revealed, but ``locked_description`` still marks them
+        as secret for everyone else.
         """
         cache_key = f"user:{user_id}:title:{title_id}"
         if cache_key in self._cache:
@@ -218,13 +227,12 @@ class SteamAchievementAPI(AchievementAPI):
             # For hidden achievements that are still locked, suppress
             # the real description so the template falls through to
             # locked_description (or the default "Secret achievement"
-            # text).
+            # text).  Unlocked ones need that text too: the first user to
+            # sync may have unlocked them, and others must not see them.
+            description = raw.get("description", "")
             if hidden and not is_unlocked:
                 description = ""
-                locked_description = "Hidden achievement."
-            else:
-                description = raw.get("description", "")
-                locked_description = ""
+            locked_description = "Hidden achievement." if hidden else ""
 
             ach = AchievementData(
                 platform_id=PLATFORM_STEAM,

@@ -7,6 +7,8 @@ from unittest.mock import patch
 import pytest
 from flask.testing import FlaskClient
 
+from src.api.steam import SteamAchievementAPI
+from src.api.sync import sync_title_achievements
 from src.helpers.platform import PLATFORM_STEAM
 
 GAME_URL = "/share/alice/steam/42"
@@ -23,7 +25,10 @@ def progress(
     """A player who unlocked one of the two achievements of a Steam game."""
     user = make_user(username="alice")
     title = make_title(
-        name="Hades", platform=PLATFORM_STEAM, platform_title_id="42"
+        name="Hades",
+        platform=PLATFORM_STEAM,
+        platform_title_id="42",
+        total_achievements=2,
     )
     make_user_title(user=user, title=title)
     unlocked = make_achievement(
@@ -128,3 +133,62 @@ def test_player_gets_share_menus(own_game_page) -> None:
 def test_visitors_get_no_share_menus(own_game_page) -> None:
     """Only players share their own progress."""
     assert 'class="share-menu"' not in own_game_page(logged_in=False)
+
+
+def test_secret_stays_hidden_after_first_sync_by_its_owner(
+    client: FlaskClient,
+    db_session,
+    make_user,
+    make_title,
+    make_user_title,
+) -> None:
+    """The first sync may be by a player who has already unlocked a secret."""
+    user = make_user(username="alice", steam_id="1")
+    title = make_title(platform=PLATFORM_STEAM, platform_title_id="42")
+    make_user_title(user=user, title=title)
+    schema = [
+        {
+            "name": "owl",
+            "displayName": "Night Owl",
+            "hidden": 1,
+            "description": "The butler did it.",
+        }
+    ]
+    with (
+        patch.object(
+            SteamAchievementAPI, "_fetch_title_schema", return_value=schema
+        ),
+        patch.object(
+            SteamAchievementAPI,
+            "_fetch_user_player_achievements",
+            return_value={"owl": {"achieved": 1}},
+        ),
+    ):
+        sync_title_achievements(user, PLATFORM_STEAM, "42")
+
+    html = client.get(f"{GAME_URL}/achievement/owl").get_data(as_text=True)
+
+    assert "Hidden achievement." in html
+    assert "The butler did it." not in html
+
+
+def test_uncached_achievements_count_towards_the_total(
+    client: FlaskClient, progress, db_session
+) -> None:
+    """A game with unsaved new achievements must not read as completed."""
+    progress[1].total_achievements = 5
+    db_session.commit()
+
+    html = client.get(GAME_URL).get_data(as_text=True)
+
+    assert "completed 20% of Hades" in html
+
+
+def test_share_text_counts_uncached_achievements(
+    own_game_page, progress, db_session
+) -> None:
+    """The post text uses the same total as the share page."""
+    progress[1].total_achievements = 5
+    db_session.commit()
+
+    assert "completed 20% of Hades (1/5" in own_game_page(logged_in=True)

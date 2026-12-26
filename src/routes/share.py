@@ -91,7 +91,11 @@ def _load_progress(
     ):
         abort(404)
 
-    total = Achievement.query.filter_by(title_id=title.id).count()
+    # The library sync can learn of new achievements before they are saved.
+    total = max(
+        Achievement.query.filter_by(title_id=title.id).count(),
+        title.total_achievements or 0,
+    )
     unlocked = (
         UserAchievement.query.join(Achievement)
         .filter(

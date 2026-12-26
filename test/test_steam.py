@@ -342,7 +342,7 @@ class TestSteamAchievementAPIUserTitle:
 
         result = api.get_user_achievements_for_title("uid", "440")
         assert result[0].description == "You found it!"
-        assert result[0].locked_description == ""
+        assert result[0].locked_description == "Hidden achievement."
 
     @patch("src.api.steam.steam_get")
     def test_hidden_locked_suppresses_description(
