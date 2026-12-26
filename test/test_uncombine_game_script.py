@@ -79,6 +79,20 @@ def test_stays_separate_when_it_gets_a_name(make_user, make_title) -> None:
     assert _stored(ids) == [None, None]
 
 
+def test_new_entries_are_not_combined_with_it(make_user, make_title) -> None:
+    """Regression test: they were, if it was the oldest with its name."""
+    steam = make_title(name="Prey", platform=PLATFORM_STEAM)
+    xbox = make_title(name="Prey", platform=PLATFORM_XBOX)
+    xbox.combined_into_id = steam.id
+    db.session.commit()
+    ids = [steam.id, xbox.id]
+    uncombine_game.main([str(steam.id)])
+    save_library(make_user().id, PLATFORM_PSN, [LibraryEntry("7", "Prey")])
+
+    psn = Title.query.filter_by(platform=PLATFORM_PSN).one()
+    assert _stored([*ids, psn.id]) == [None, None, ids[1]]
+
+
 def test_dry_run(ids: list[int], capsys) -> None:
     """The result is shown but not saved."""
     uncombine_game.main([str(ids[0]), "--dry-run"])

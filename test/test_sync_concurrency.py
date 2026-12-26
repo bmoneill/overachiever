@@ -175,6 +175,42 @@ class TestLibrarySync:
         title = Title.query.filter_by(platform_title_id="1").one()
         assert title.combined_into_id == expected
 
+    @pytest.mark.parametrize(
+        ("change", "expected"),
+        [
+            # It was matched with the first of two games.
+            ("combined_into_id = 1", 1),
+            # It was also taken out of that game by hand.
+            ("matched_manually = 1", None),
+        ],
+    )
+    def test_named_by_another_sync(
+        self, user: User, db_path: Path, change: str, expected: int | None
+    ) -> None:
+        """Regression test: an existing title was matched a second time."""
+        for name, platform in (
+            ("G1", PLATFORM_XBOX),
+            ("G1", PLATFORM_PSN),
+            ("Unknown Title", PLATFORM_STEAM),
+        ):
+            db.session.add(
+                Title(name=name, platform=platform, platform_title_id="1")
+            )
+            db.session.flush()
+        db.session.commit()
+        interfered = _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            f"UPDATE titles SET name = 'G1', {change} WHERE id = 3",
+        )
+
+        assert sync_user_games(user) == []
+
+        assert interfered
+        title = db.session.get(Title, 3)
+        assert title.name == "G1"
+        assert title.combined_into_id == expected
+
     def test_others_have_to_wait_while_matching(
         self, user: User, db_path: Path
     ) -> None:
@@ -228,6 +264,44 @@ class TestChangesByHand:
         )
         with pytest.raises(ValueError):
             combine_titles(*titles)
+
+
+class TestGameLookup:
+    """Games can change after one of their titles was loaded."""
+
+    @pytest.fixture()
+    def titles(self, user: User) -> list[Title]:
+        """The same game on two platforms, combined."""
+        titles = [
+            Title(name="G1", platform=platform, platform_title_id="1")
+            for platform in (PLATFORM_XBOX, PLATFORM_STEAM)
+        ]
+        db.session.add_all(titles)
+        db.session.flush()
+        titles[1].combined_into_id = titles[0].id
+        db.session.commit()
+        assert [title.game_id for title in titles] == [1, 1]
+        return titles
+
+    def test_separated(self, titles: list[Title], db_path: Path) -> None:
+        """Regression test: the title itself was missing."""
+        with sqlite3.connect(db_path) as other:
+            other.execute("UPDATE titles SET combined_into_id = NULL")
+
+        assert titles[1].game_titles() == [titles[1]]
+        assert titles[1].game_id == titles[1].id
+
+    def test_combined(self, titles: list[Title], db_path: Path) -> None:
+        """New entries of the game are found as well."""
+        with sqlite3.connect(db_path) as other:
+            other.execute(
+                "INSERT INTO titles (name, platform, platform_title_id)"
+                " VALUES ('G1', 0, '1')"
+            )
+            other.execute("UPDATE titles SET combined_into_id = 3 WHERE id < 3")
+
+        assert [t.id for t in titles[0].game_titles()] == [3, 1, 2]
+        assert [title.game_id for title in titles] == [3, 3]
 
 
 class TestTitleSync:

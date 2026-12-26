@@ -46,7 +46,7 @@ def public_guides_index():
         .order_by(main_title.name)
         .all()
     )
-    platforms = platforms_by_game([title.id for title, _ in rows])
+    platforms = platforms_by_game([title for title, _ in rows])
     games = [
         {
             "platform_id": title.platform,

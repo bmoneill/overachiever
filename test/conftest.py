@@ -182,6 +182,34 @@ def run_before_insert(db_session) -> Iterator[Callable[[str, str], None]]:
 
 
 @pytest.fixture()
+def run_before_query(db_session) -> Iterator[Callable[[str, str], list[str]]]:
+    """Return a function that lets another request change something meanwhile.
+
+    It takes a part of an SQL query, and a statement to run and commit right
+    before the next query that contains this part.  It returns a list that
+    contains the query once this has happened.
+    """
+    listeners = []
+
+    def _run(part: str, statement: str) -> list[str]:
+        done: list[str] = []
+
+        def listener(_conn, cursor, sql, *_args) -> None:
+            if not done and part in " ".join(sql.split()):
+                done.append(sql)
+                cursor.connection.execute(statement)
+                cursor.connection.commit()
+
+        event.listen(_db.engine, "before_cursor_execute", listener)
+        listeners.append(listener)
+        return done
+
+    yield _run
+    for listener in listeners:
+        event.remove(_db.engine, "before_cursor_execute", listener)
+
+
+@pytest.fixture()
 def switch_user() -> Callable[[FlaskClient, User], None]:
     """Return a function that logs a client in as another user.
 

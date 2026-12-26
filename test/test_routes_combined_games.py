@@ -334,6 +334,86 @@ class TestGuides:
         assert Guide.query.count() == 2
 
 
+class TestChangesMeanwhile:
+    """Another request can change a game while a page is being built."""
+
+    SEPARATE = "UPDATE titles SET combined_into_id = NULL"
+    # The part of a query which looks up the titles of a game.
+    GAME_TITLES = "OR titles.combined_into_id ="
+
+    @pytest.fixture(autouse=True)
+    def _owner(self, db_session, game, auth_user, make_user_title) -> None:
+        """Add the Steam version to the library of the player."""
+        make_user_title(auth_user, game.steam)
+        db_session.commit()
+
+    def test_separated_while_sync_fails(
+        self, client: FlaskClient, db_session, mock_sync: MagicMock
+    ) -> None:
+        """Regression test: the page showed the other game's achievements."""
+
+        def separate(*_args) -> None:
+            raw = db_session.connection().connection.driver_connection
+            raw.execute(self.SEPARATE)
+            raw.commit()
+            raise AchievementAPIError("private")
+
+        mock_sync.side_effect = separate
+        page = client.get("/games/testuser/steam/8").text
+
+        assert "Only Steam" in page
+        assert "Only Xbox" not in page
+
+    def test_game_page(self, client: FlaskClient, run_before_query) -> None:
+        """Regression test: the game was not found in the library."""
+        interfered = run_before_query(self.GAME_TITLES, self.SEPARATE)
+        response = client.get("/games/testuser/steam/8")
+
+        assert interfered
+        assert response.status_code == 200
+        assert "Only Steam" in response.text
+
+    def test_achievement_guides(
+        self, client: FlaskClient, game, run_before_query
+    ) -> None:
+        """Regression test: the page raised StopIteration."""
+        path = f"achievement/{game.only_steam.achievement_id}/guides"
+        interfered = run_before_query(self.GAME_TITLES, self.SEPARATE)
+        response = client.get(f"/games/testuser/steam/8/{path}")
+
+        assert interfered
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("path", ["/", "/guides"])
+    def test_combined_between_queries(
+        self,
+        client: FlaskClient,
+        db_session,
+        auth_user,
+        make_title,
+        make_user_title,
+        make_guide,
+        run_before_query,
+        path: str,
+    ) -> None:
+        """Regression test: the platforms of the game were missing."""
+        psn = make_title(name="Unknown Title", platform=0)
+        make_user_title(auth_user, psn)
+        make_guide(platform_id=0, title_id=psn.platform_title_id)
+        db_session.commit()
+        interfered = run_before_query(
+            "coalesce(titles.combined_into_id, titles.id) IN",
+            f"UPDATE titles SET combined_into_id = 1 WHERE id = {psn.id}",
+        )
+        response = client.get(path)
+
+        assert interfered
+        assert response.status_code == 200
+        assert _icons(_part(response.text, "Unknown Title", tag="a")) == [
+            "PlayStation"
+        ]
+
+
 def test_directory_query_count(
     client, db_session, make_title, make_achievement, record_queries: Callable
 ) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from typing import Iterable
 
 from sqlalchemy import and_, or_
@@ -18,11 +17,16 @@ def platform_slugs(platform_ids: Iterable[int]) -> list[str]:
     return sorted({PLATFORM_ID_MAP.get(p, "unknown") for p in platform_ids})
 
 
-def platforms_by_game(game_ids: list[int]) -> dict[int, list[str]]:
-    """Return the platforms that each of the given games is on."""
-    found: dict[int, set[int]] = defaultdict(set)
+def platforms_by_game(main_titles: list[Title]) -> dict[int, list[str]]:
+    """Return the platforms that each of the given games is on.
+
+    :param main_titles: The main title of each game.
+    :return: The platforms by title ID.  All titles are included, even those
+        that a sync has combined with another game since they were loaded.
+    """
+    found: dict[int, set[int]] = {t.id: {t.platform} for t in main_titles}
     rows = Title.query.with_entities(Title.game_id, Title.platform).filter(
-        Title.game_id.in_(game_ids)
+        Title.game_id.in_(found)
     )
     for game_id, platform in rows:
         found[game_id].add(platform)

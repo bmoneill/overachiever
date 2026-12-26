@@ -23,7 +23,8 @@ from typing import TYPE_CHECKING, Any
 from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
 
-from ..helpers.game_matching import GameMatcher, separate_if_different
+from ..helpers.game_matching import GameMatcher
+from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.image_cache import try_get_image_path
 from ..helpers.manual_icons import is_manual_icon
 from ..helpers.names import normalize_name
@@ -496,7 +497,7 @@ def sync_title_achievements(
         _sync_achievements(db_title, achievements, user_id, is_x360)
         db_title.raise_total(total)
         if is_first_sync:
-            separate_if_different(db_title)
+            regroup_by_achievements(db_title)
 
     save(write)
 

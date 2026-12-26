@@ -80,15 +80,23 @@ class Title(db.Model):
         return db.func.coalesce(cls.combined_into_id, cls.id)
 
     def game_titles(self) -> list[Title]:
-        """Return all titles of this game, starting with the main one."""
+        """Return all titles of this game, starting with the main one.
+
+        A sync may have changed the game since this title was loaded.  The
+        game is therefore looked up by the same query, so that this title is
+        always included, and titles that were loaded before are updated.
+        """
+        game_id = (
+            db.select(Title.game_id)
+            .where(Title.id == self.id)
+            .scalar_subquery()
+        )
         return (
             Title.query.filter(
-                db.or_(
-                    Title.id == self.game_id,
-                    Title.combined_into_id == self.game_id,
-                )
+                db.or_(Title.id == game_id, Title.combined_into_id == game_id)
             )
             .order_by(Title.combined_into_id.isnot(None), Title.id)
+            .populate_existing()
             .all()
         )
 

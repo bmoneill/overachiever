@@ -133,7 +133,7 @@ def get_popular_games(limit: int = 6) -> list[PopularGame]:
         .limit(limit)
         .all()
     )
-    platforms = platforms_by_game([title.id for title, _ in rows])
+    platforms = platforms_by_game([title for title, _ in rows])
     return [
         PopularGame(title=title, players=count, platforms=platforms[title.id])
         for title, count in rows
