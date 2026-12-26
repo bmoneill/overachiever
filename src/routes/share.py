@@ -164,8 +164,14 @@ def share_achievement(
 
     resolve_xbox_icon_fallbacks([achievement])
     noun = achievement_noun(platform)
-    # Anyone can open this page, so it must not give away a secret.
-    description = achievement.description_when_locked or f"Secret {noun}."
+    # Anyone can open this page, so it must not give away a secret.  Xbox
+    # secrets show only in that the locked description differs, so that one is
+    # preferred on every platform.
+    description = (
+        achievement.locked_description
+        or achievement.description_when_locked
+        or f"Secret {noun}."
+    )
 
     return render_template(
         "share.html",
