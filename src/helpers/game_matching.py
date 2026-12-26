@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
 from .names import normalize_name
@@ -74,6 +75,21 @@ class GameMatcher:
                 return
 
 
+def _lock_game(title: Title) -> list[Title]:
+    """Return the titles of a game, which others can not change anymore.
+
+    The database is locked first and the titles are read again, because a sync
+    may have changed the game since ``title`` was loaded.
+    """
+    lock_database()
+    db.session.flush()
+    db.session.refresh(title)
+    titles = title.game_titles()
+    for other in titles:
+        db.session.refresh(other)
+    return titles
+
+
 def separate_if_different(title: Title) -> None:
     """Split the game of ``title`` if it consists of different games.
 
@@ -86,7 +102,7 @@ def separate_if_different(title: Title) -> None:
     Entries that were combined by :func:`combine_titles` stay together.  The
     caller is responsible for committing the session.
     """
-    titles = title.game_titles()
+    titles = _lock_game(title)
     names = _achievement_names(titles)
     if len(titles) < 2 or not all(names[t.id] for t in titles):
         return
@@ -132,7 +148,7 @@ def uncombine_title(title: Title) -> list[Title]:
     :return: The titles that ``title`` was combined with.
     :raises ValueError: If the title is not combined with any other.
     """
-    others = [t for t in title.game_titles() if t.id != title.id]
+    others = [t for t in _lock_game(title) if t.id != title.id]
     if not others:
         raise ValueError("This entry is not combined with any other.")
     if title.combined_into_id is None:
@@ -157,10 +173,10 @@ def combine_titles(main: Title, other: Title) -> list[Title]:
     :return: The titles that were moved.
     :raises ValueError: If the titles already belong to the same game.
     """
+    kept, moved = _lock_game(main), _lock_game(other)
     if main.game_id == other.game_id:
         raise ValueError("These entries already belong to the same game.")
-    moved = other.game_titles()
-    for title in main.game_titles() + moved:
+    for title in kept + moved:
         title.matched_manually = True
     for title in moved:
         title.combined_into_id = main.game_id

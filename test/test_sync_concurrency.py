@@ -19,6 +19,7 @@ from sqlalchemy import event
 
 from src.api.sync import sync_title_achievements, sync_user_games
 from src.helpers import image_cache
+from src.helpers.game_matching import combine_titles
 from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 from src.models import db
 from src.models.achievement import Achievement
@@ -188,6 +189,47 @@ class TestLibrarySync:
             sync_user_games(user)
 
 
+class TestChangesByHand:
+    """The scripts can be used while the site is running."""
+
+    @pytest.fixture()
+    def titles(self, user: User) -> list[Title]:
+        """The same game on two platforms."""
+        titles = [
+            Title(name="G1", platform=platform, platform_title_id="1")
+            for platform in (PLATFORM_XBOX, PLATFORM_STEAM)
+        ]
+        db.session.add_all(titles)
+        db.session.commit()
+        # Loaded before the other request changes something.
+        assert [title.combined_into_id for title in titles] == [None, None]
+        return titles
+
+    def test_combine(self, titles: list[Title], db_path: Path) -> None:
+        """Regression test: an entry added meanwhile was left behind."""
+        interfered = _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            "INSERT INTO titles (name, platform, platform_title_id,"
+            " combined_into_id) VALUES ('G1', 0, '1', 2)",
+        )
+        combine_titles(*titles)
+        db.session.commit()
+
+        assert interfered
+        assert [t.id for t in titles[0].game_titles()] == [1, 2, 3]
+
+    def test_already_combined(self, titles: list[Title], db_path: Path) -> None:
+        """Outdated rows are not mistaken for the current ones."""
+        _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            "UPDATE titles SET combined_into_id = 1 WHERE id = 2",
+        )
+        with pytest.raises(ValueError):
+            combine_titles(*titles)
+
+
 class TestTitleSync:
     """The same applies to the achievements of a single title."""
 
@@ -205,7 +247,8 @@ class TestTitleSync:
         )
         db.session.commit()
         interfered = _once_before(
-            "INSERT INTO achievements ",
+            # The achievements are inserted under a lock.
+            "BEGIN IMMEDIATE",
             db_path,
             "INSERT INTO achievements (achievement_id, title_id,"
             " achievement_name) VALUES ('A', 1, 'First')",
