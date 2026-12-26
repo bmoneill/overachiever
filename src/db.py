@@ -23,6 +23,7 @@ DATABASE = os.environ.get(
 _NEW_TITLE_COLUMNS: dict[str, str] = {
     "combined_into_id": "INTEGER REFERENCES titles (id)",
     "matched_manually": "BOOLEAN NOT NULL DEFAULT 0",
+    "no_achievements": "BOOLEAN NOT NULL DEFAULT 0",
 }
 
 

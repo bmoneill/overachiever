@@ -46,8 +46,8 @@
                 {{ ui.platform_icon(entry.platform) }}
                 {% if entry.current_achievements is not none and entry.total_achievements %}
                 <span>{{ entry.current_achievements }} of {{ entry.total_achievements }} achievements</span>
-                {% elif entry.platform == "steam" and entry.total_achievements == 0 %}
-                <span>No achievements</span>
+                {% elif not entry.total_achievements and (entry.platform == "steam" or entry.title.no_achievements) %}
+                <span>No achievements available</span>
                 {% else %}
                 <span>Achievements available</span>
                 {% endif %}
