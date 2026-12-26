@@ -333,12 +333,17 @@ def game_achievements(username: str, platform: str, title_id: str):
     game_share = None
     achievement_shares = {}
     if is_own_page and unlocked:
+        # The library sync can learn of new achievements before they are
+        # saved, for instance if the sync above failed.
         game_share = completion_share(
             target_user.username,
             platform,
             db_title,
             len(unlocked),
-            len(unlocked) + len(locked),
+            max(
+                len(unlocked) + len(locked),
+                db_title.total_achievements or 0,
+            ),
         )
         achievement_shares = {
             a.achievement_id: achievement_share(
