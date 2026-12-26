@@ -137,6 +137,38 @@ User registration is disabled by default to protect API rate limits.
 To enable registration, change `ALLOW_REGISTRATION` to `true` in your
 `.env` file.
 
+## Games on Multiple Platforms
+
+When a game is first synced, it is combined with the same game on other
+platforms. Names are compared by their letters and digits only, so
+capitalization, spaces and symbols do not matter. The achievements of combined
+games are matched in the same way.
+
+Different games can share a name, such as "DOOM" from 1993 and 2016. They are
+separated again once their achievements are synced, if not a single achievement
+name is the same. Each entry is then combined with the game of that name which it
+does share an achievement name with, if there is one. Until the achievements of
+an entry are synced, only its name is known, so it can be combined with the wrong
+game. Entries you combine yourself stay together.
+
+If a game has different names, or was synced before this feature existed, combine
+its entries yourself. The IDs are the numbers in the address of a game, such as
+`/games/title/12`. The first game keeps its name and cover:
+
+```shell
+python -m scripts.combine_games 12 34 --dry-run  # preview only
+python -m scripts.combine_games 12 34
+```
+
+To undo this, or if different games were combined, take an entry out of its game
+again. Nothing is combined with that entry automatically from then on. Previewing
+it with any ID of the game lists the IDs of all its entries:
+
+```shell
+python -m scripts.uncombine_game 34 --dry-run  # preview only
+python -m scripts.uncombine_game 34
+```
+
 ## Missing Icons
 
 Some icons cannot be retrieved from the platform APIs, notably Xbox 360

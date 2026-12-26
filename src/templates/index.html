@@ -109,7 +109,7 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
             <div class="game-info">
                 <div class="game-name">{{ game.title.name }}</div>
                 <div class="game-meta">
-                    {{ ui.platform_icon(platform_slugs[game.title.platform]) }}
+                    {{ ui.platform_icons(game.platforms) }}
                     <span>{{ game.players }} player{{ 's' if game.players != 1 }}</span>
                 </div>
             </div>

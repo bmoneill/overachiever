@@ -7,9 +7,18 @@ from typing import Any
 from flask import render_template
 from flask_login import current_user
 from sqlalchemy import and_, func
-from sqlalchemy.orm import contains_eager, joinedload
+from sqlalchemy.orm import aliased, contains_eager, joinedload
 
 from .. import app
+from ..helpers.combined_achievements import (
+    combine_achievements,
+    load_achievements,
+)
+from ..helpers.combined_games import (
+    guides_of,
+    platform_slugs,
+    platforms_by_game,
+)
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..models import db
 from ..models.achievement import Achievement
@@ -22,28 +31,31 @@ from ._helpers import get_platform_or_abort
 @app.route("/guides")
 def public_guides_index():
     """Public guides index."""
+    main_title = aliased(Title)
     rows = (
-        db.session.query(
-            Guide.platform_id, Guide.title_id, Title.name, func.count()
-        )
+        db.session.query(main_title, func.count())
+        .join(Title, Title.game_id == main_title.id)
         .join(
-            Title,
+            Guide,
             and_(
                 Title.platform == Guide.platform_id,
                 Title.platform_title_id == Guide.title_id,
             ),
         )
-        .group_by(Guide.platform_id, Guide.title_id)
-        .order_by(Title.name)
+        .group_by(main_title.id)
+        .order_by(main_title.name)
+        .all()
     )
+    platforms = platforms_by_game([title for title, _ in rows])
     games = [
         {
-            "platform_id": platform_id,
-            "title_id": title_id,
-            "game_name": name,
+            "platform_id": title.platform,
+            "title_id": title.platform_title_id,
+            "game_name": title.name,
+            "platforms": platforms[title.id],
             "guide_count": count,
         }
-        for platform_id, title_id, name, count in rows
+        for title, count in rows
     ]
 
     return render_template(
@@ -92,8 +104,16 @@ def public_game_guides(platform, title_id):
     """Public game guides."""
     platform_id = get_platform_or_abort(platform)
 
+    title_row = Title.find_by_platform(platform_id, title_id)
+    titles = title_row.game_titles() if title_row else []
+    of_this_game = (
+        guides_of(titles)
+        if titles
+        else and_(Guide.platform_id == platform_id, Guide.title_id == title_id)
+    )
+
     game_guides = (
-        Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
+        Guide.query.filter(of_this_game)
         .filter(Guide.achievement_id.is_(None))
         .options(joinedload(Guide.user))
         .order_by(Guide.id)
@@ -101,34 +121,47 @@ def public_game_guides(platform, title_id):
     )
 
     achievement_guides = (
-        Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
+        Guide.query.filter(of_this_game)
         .filter(Guide.achievement_id.isnot(None))
         .join(Guide.achievement)
-        .options(contains_eager(Guide.achievement), joinedload(Guide.user))
+        .options(
+            contains_eager(Guide.achievement).joinedload(Achievement.title),
+            joinedload(Guide.user),
+        )
         .order_by(Achievement.achievement_name, Guide.id)
         .all()
     )
 
-    achievement_groups: list[dict] = []
-    current_key = None
-    for guide in achievement_guides:
-        ach = guide.achievement
-        key = (ach.achievement_id, ach.achievement_name)
-        if key != current_key:
-            current_key = key
-            achievement_groups.append(
-                {
-                    "achievement_id": ach.achievement_id,
-                    "achievement_name": ach.achievement_name,
-                    "achievement_description": ach.description_when_locked,
-                    "guides": [],
-                }
-            )
-        achievement_groups[-1]["guides"].append(guide)
+    # Counterparts on other platforms matter even if they have no guides, since
+    # they decide which icons are shown and whether the description is secret.
+    achievements = {a.id: a for a in load_achievements(titles)}
+    achievements.update(
+        {
+            guide.achievement_id: guide.achievement
+            for guide in achievement_guides
+        }
+    )
+    combined_by_id = {
+        achievement_id: combined
+        for combined in combine_achievements(achievements.values())
+        for achievement_id in combined.ids
+    }
 
-    # Look up the game name from the Title model.
-    title_row = Title.find_by_platform(platform_id, title_id)
-    game_name = title_row.name if title_row else f"Title ID: {title_id}"
+    groups: dict[int, dict[str, Any]] = {}
+    for guide in achievement_guides:
+        combined = combined_by_id[guide.achievement_id]
+        group = groups.setdefault(
+            min(combined.ids),
+            {
+                "achievement_name": combined.name,
+                "achievement_description": combined.description_when_locked,
+                "platforms": combined.platforms,
+                "guides": [],
+            },
+        )
+        group["guides"].append(guide)
+
+    game_name = titles[0].name if titles else f"Title ID: {title_id}"
 
     # Compute rating counts and current user's vote for every guide on the page.
     all_guides = game_guides + achievement_guides
@@ -139,9 +172,8 @@ def public_game_guides(platform, title_id):
         "public_game_guides.html",
         game_name=game_name,
         game_guides=game_guides,
-        achievement_groups=achievement_groups,
-        platform=platform,
-        title_id=title_id,
+        achievement_groups=list(groups.values()),
+        platforms=platform_slugs(t.platform for t in titles) or [platform],
         guide_ratings=guide_ratings,
         is_authenticated=current_user.is_authenticated,
     )

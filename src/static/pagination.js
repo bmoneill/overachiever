@@ -42,7 +42,8 @@
  *     ``"all"`` disables the filter.
  *
  * @param {string}   [opts.platformAttr="data-platform"]
- *     Data-attribute that holds the platform slug on each card.
+ *     Data-attribute that holds the platform slugs on each card,
+ *     separated by spaces.
  *
  * @param {string}   [opts.hiddenClass]
  *     If set, cards are hidden by toggling this CSS class instead of
@@ -171,7 +172,8 @@ function OAPagination(opts) {
             var plat = platformFilter.value;
             if (plat && plat !== "all") {
                 result = result.filter(function (card) {
-                    return (card.getAttribute(platformAttr) || "") === plat;
+                    var slugs = card.getAttribute(platformAttr) || "";
+                    return slugs.split(" ").indexOf(plat) !== -1;
                 });
             }
         }

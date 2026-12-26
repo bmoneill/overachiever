@@ -1,5 +1,9 @@
 """Title model representing a game title on a specific platform."""
 
+from __future__ import annotations
+
+from sqlalchemy.ext.hybrid import hybrid_property
+
 from . import db
 
 
@@ -19,6 +23,12 @@ class Title(db.Model):
             (e.g. ``"Xbox360Game"``).  ``None`` when unknown.
         total_achievements: Total number of achievements defined for this
             title.  Populated during achievement sync.
+        combined_into_id: The title of the same game on another platform that
+            this one is shown under.  ``None`` if it is shown on its own.  It
+            always refers to a title for which this is ``None``.
+        matched_manually: Whether someone decided which game this title
+            belongs to.  It is then neither combined with another game nor
+            separated from its own automatically.
     """
 
     __tablename__ = "titles"
@@ -30,6 +40,12 @@ class Title(db.Model):
     image_url: str | None = db.Column(db.String, nullable=True)
     media_type: str | None = db.Column(db.String, default=None)
     total_achievements: int = db.Column(db.Integer, default=0)
+    combined_into_id: int | None = db.Column(
+        db.Integer, db.ForeignKey("titles.id"), default=None
+    )
+    matched_manually: bool = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
 
     achievements = db.relationship(
         "Achievement",
@@ -52,6 +68,38 @@ class Title(db.Model):
             platform=platform_id, platform_title_id=platform_title_id
         ).first()
 
+    @hybrid_property
+    def game_id(self) -> int:
+        """ID shared by all titles that were combined into the same game."""
+        return self.combined_into_id or self.id
+
+    @game_id.inplace.expression
+    @classmethod
+    def _game_id_expression(cls):
+        """Return the SQL equivalent of :attr:`game_id`."""
+        return db.func.coalesce(cls.combined_into_id, cls.id)
+
+    def game_titles(self) -> list[Title]:
+        """Return all titles of this game, starting with the main one.
+
+        A sync may have changed the game since this title was loaded.  The
+        game is therefore looked up by the same query, so that this title is
+        always included, and titles that were loaded before are updated.
+        """
+        game_id = (
+            db.select(Title.game_id)
+            .where(Title.id == self.id)
+            .scalar_subquery()
+        )
+        return (
+            Title.query.filter(
+                db.or_(Title.id == game_id, Title.combined_into_id == game_id)
+            )
+            .order_by(Title.combined_into_id.isnot(None), Title.id)
+            .populate_existing()
+            .all()
+        )
+
     def raise_total(self, total: int | None) -> None:
         """Set the number of achievements, unless a larger one is known.
 
@@ -68,3 +116,9 @@ class Title(db.Model):
             f"platform={self.platform} "
             f"platform_title_id={self.platform_title_id!r}>"
         )
+
+
+# Declared like this so that it can be added to existing databases as well.
+COMBINED_INTO_INDEX = db.Index(
+    "ix_titles_combined_into_id", Title.combined_into_id
+)

@@ -19,7 +19,7 @@
         aria-label="Search games"
         autocomplete="off"
     />
-    {{ ui.platform_filter(all_games | map(attribute="platform")) }}
+    {{ ui.platform_filter(platforms) }}
     <select id="game-sort" aria-label="Sort by">
         <option value="az">A–Z</option>
         <option value="last-played">Last played</option>
@@ -29,29 +29,32 @@
 
 <div class="games-grid achievement-list" id="games-grid">
     {% for game in all_games %}
-    {% set total = game.title.total_achievements %}
-    {% if not (game.platform == "steam" and total == 0) %}
+    {% if game.has_achievements %}
     <a
         class="game-card"
-        href="{{ url_for('game_achievements', username=username, platform=game.platform, title_id=game.platform_title_id) }}"
+        href="{{ url_for('game_achievements', username=username, platform=game.main.platform, title_id=game.main.platform_title_id) }}"
         data-name="{{ game.name | lower }}"
-        data-achievements="{{ game.current_achievements if game.current_achievements is not none else 0 }}"
+        data-achievements="{{ game.main.current_achievements or 0 }}"
         data-last-played="{{ game.last_played }}"
-        data-platform="{{ game.platform }}"
+        data-platform="{{ game.platforms | join(' ') }}"
     >
         {{ ui.thumb(game.image_url, game.name, lazy=true) }}
         <div class="game-info">
             <div class="game-name">{{ game.name or "Unknown Title" }}</div>
+            {% for entry in game.entries %}
             <div class="game-meta">
-                {{ ui.platform_icon(game.platform) }}
-                {% if game.current_achievements is not none and total %}
-                <span>{{ game.current_achievements }} of {{ total }} achievements</span>
+                {{ ui.platform_icon(entry.platform) }}
+                {% if entry.current_achievements is not none and entry.total_achievements %}
+                <span>{{ entry.current_achievements }} of {{ entry.total_achievements }} achievements</span>
+                {% elif entry.platform == "steam" and entry.total_achievements == 0 %}
+                <span>No achievements</span>
                 {% else %}
                 <span>Achievements available</span>
                 {% endif %}
             </div>
-            {% if game.current_achievements is not none and total %}
-            {{ ui.progress(game.current_achievements, total) }}
+            {% endfor %}
+            {% if game.main.current_achievements is not none and game.main.total_achievements %}
+            {{ ui.progress(game.main.current_achievements, game.main.total_achievements) }}
             {% endif %}
         </div>
     </a>

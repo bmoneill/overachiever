@@ -2,7 +2,7 @@
 
 {# Bump when a file under static/ changes: static files are cached for 14
    days, and a new query string makes browsers fetch the new version. #}
-{% set ASSET_VERSION = "3" %}
+{% set ASSET_VERSION = "4" %}
 
 {% set PLATFORM_NAMES = {"xbox": "Xbox", "steam": "Steam", "psn": "PlayStation"} %}
 
@@ -55,14 +55,26 @@
 {% endif %}
 {% endmacro %}
 
-{% macro platform_icon(slug) %}
+{% macro platform_icon(slug, locked=false) %}
 <img
-    class="platform-icon"
+    class="platform-icon{% if locked %} platform-icon-locked{% endif %}"
     src="{{ url_for('static', filename=slug + '.svg') }}"
-    alt="{{ platform_name(slug) }}"
-    title="{{ platform_name(slug) }}"
+    alt="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
+    title="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
 />
 {% endmacro %}
+
+{# Icons of several platforms. Those also in `locked` are dimmed. #}
+{% macro platform_icons(slugs, locked=()) %}
+<span class="platform-icons">
+    {% for slug in slugs %}{{ platform_icon(slug, slug in locked) }}{% endfor %}
+</span>
+{% endmacro %}
+
+{# "Xbox, Steam" #}
+{% macro platform_names(slugs) -%}
+{% for slug in slugs %}{{ platform_name(slug) }}{{ ", " if not loop.last }}{% endfor %}
+{%- endmacro %}
 
 {% macro progress(current, total) %}
 {% set percent = [(current * 100 / total) | round | int, 100] | min if total else 0 %}
@@ -71,10 +83,18 @@
 </div>
 {% endmacro %}
 
-{% macro rarity(percentage) %}
+{% macro rarity(percentage, platform=none) %}
 {% if percentage is not none %}
-<span class="{{ 'rarity-rare' if percentage < 10 }}">{{ "Under 0.1" if 0 < percentage < 0.1 else percentage | round(1) }}% of players have this</span>
+<span class="{{ 'rarity-rare' if percentage < 10 }}">{{ "Under 0.1" if 0 < percentage < 0.1 else percentage | round(1) }}% of players have this{% if platform %} on {{ platform_name(platform) }}{% endif %}</span>
 {% endif %}
+{% endmacro %}
+
+{# The rarity of a combined achievement, which differs between platforms. #}
+{% macro rarities(achievement) %}
+{% set several = achievement.platforms | length > 1 %}
+{% for slug, percentage in achievement.rarities %}
+{{ rarity(percentage, slug if several else none) }}
+{% endfor %}
 {% endmacro %}
 
 {% macro score(value) %}

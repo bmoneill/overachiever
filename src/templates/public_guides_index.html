@@ -18,7 +18,7 @@
         <div class="game-info">
             <div class="game-name">{{ game.game_name }}</div>
             <div class="game-meta">
-                {{ ui.platform_icon(platform_slugs[game.platform_id]) }}
+                {{ ui.platform_icons(game.platforms) }}
                 <span>{{ game.guide_count }} guide{{ 's' if game.guide_count != 1 }}</span>
             </div>
         </div>

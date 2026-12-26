@@ -16,6 +16,7 @@ from src.helpers.manual_icons import (
     import_achievement_icon,
     import_game_icon,
     is_manual_icon,
+    preferred_icon,
     read_source,
 )
 from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
@@ -171,6 +172,48 @@ def test_achievement_by_id_or_name(
     )
     url = import_achievement_icon(title.id, key, source)
     assert achievement.image_url == url
+
+
+@pytest.mark.parametrize("key", ["7", "Steam only"])
+def test_achievement_of_combined_game(
+    db_session, make_title, make_achievement, source, key
+):
+    """All platforms that are shown under an address are searched."""
+    xbox = make_title(platform=PLATFORM_XBOX)
+    steam = make_title(platform=PLATFORM_STEAM, combined_into_id=xbox.id)
+    achievement = make_achievement(
+        steam, achievement_id="7", achievement_name="Steam only"
+    )
+    url = import_achievement_icon(xbox.id, key, source)
+    assert achievement.image_url == url
+
+
+def test_given_platform_comes_first(
+    db_session, make_title, make_achievement, source
+):
+    """IDs that exist on several platforms are not ambiguous."""
+    xbox = make_title(platform=PLATFORM_XBOX)
+    steam = make_title(platform=PLATFORM_STEAM, combined_into_id=xbox.id)
+    of_xbox, of_steam = (
+        make_achievement(title, achievement_id="7", image_url=None)
+        for title in (xbox, steam)
+    )
+    url = import_achievement_icon(steam.id, "7", source)
+    assert (of_xbox.image_url, of_steam.image_url) == (None, url)
+
+
+@pytest.mark.parametrize(
+    "urls, expected",
+    [
+        ([None, "/a.png", "/b.png"], "/a.png"),
+        (["/a.png", "/static/img/manual-1"], "/static/img/manual-1"),
+        ([None, ""], None),
+        ([], None),
+    ],
+)
+def test_preferred_icon(urls, expected):
+    """An imported icon replaces those of all platforms."""
+    assert preferred_icon(urls) == expected
 
 
 def test_unknown_achievement_lists_choices(

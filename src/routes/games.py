@@ -25,8 +25,16 @@ from ..api.sync import (
     sync_title_achievements,
     sync_user_games,
 )
+from ..helpers.combined_achievements import (
+    combine_achievements,
+    find_combined,
+)
+from ..helpers.combined_games import guides_of, platform_slugs
+from ..helpers.library_games import combine_library
+from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.safe_fetch import fetch_public_text
+from ..helpers.share import ShareLinks
 from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
@@ -241,9 +249,11 @@ def games(username: str):
         .all()
     )
 
+    library = combine_library(user_titles)
     return render_template(
         "games.html",
-        all_games=user_titles,
+        all_games=library,
+        platforms=sorted({slug for g in library for slug in g.platforms}),
         username=target_user.username,
     )
 
@@ -253,37 +263,87 @@ def games(username: str):
 # ---------------------------------------------------------------------------
 
 
+def _owned_titles(title: Title, user_id: int) -> list[Title]:
+    """Return the titles of a game that a user has in their library."""
+    titles = title.game_titles()
+    owned = {
+        title_id
+        for (title_id,) in UserTitle.query.with_entities(
+            UserTitle.title_id
+        ).filter(
+            UserTitle.user_id == user_id,
+            UserTitle.title_id.in_([t.id for t in titles]),
+        )
+    }
+    return [t for t in titles if t.id in owned]
+
+
+def _share_best_completion(
+    username: str, titles: list[Title], achievements: list[Achievement]
+) -> ShareLinks:
+    """Return the links that share a game, on the platform with most progress.
+
+    Args:
+        username: The player.
+        titles: The titles of the game that the player has.
+        achievements: Their achievements, as returned by
+            :func:`load_title_achievements`.  At least one must be unlocked.
+    """
+    progress: list[tuple[Title, int, int]] = []
+    for title in titles:
+        own = [a for a in achievements if a.title_id == title.id]
+        # The library sync can learn of new achievements before they are
+        # saved, for instance if syncing the achievements failed.
+        total = max(len(own), title.total_achievements or 0)
+        progress.append((title, sum(a.unlocked for a in own), total))
+
+    title, unlocked, total = max(
+        progress, key=lambda entry: entry[1] / entry[2] if entry[2] else 0
+    )
+    platform = PLATFORM_ID_MAP.get(title.platform, "unknown")
+    return completion_share(username, platform, title, unlocked, total)
+
+
 @app.route("/games/<username>/<platform>/<title_id>")
 def game_achievements(username: str, platform: str, title_id: str):
-    """Show unlocked and locked achievements for a specific game."""
+    """Show unlocked and locked achievements for a specific game.
+
+    This includes the player's achievements on all other platforms that the
+    game was combined from.
+    """
     target_user = get_user_or_abort(username)
     platform_id = get_platform_or_abort(platform)
 
     # Only look up games the player is known to have.  Otherwise made-up title
     # IDs could be used to send any number of requests to the platform API.
     db_title = Title.find_by_platform(platform_id, title_id)
-    if (
-        db_title is None
-        or UserTitle.query.filter_by(
-            user_id=target_user.id, title_id=db_title.id
-        ).first()
-        is None
-    ):
+    titles = _owned_titles(db_title, target_user.id) if db_title else []
+    if db_title not in titles:
         flash("This game was not found in the player's library.", "error")
         return redirect(url_for("games", username=target_user.username))
 
     # 1. Sync from API → DB (errors are non-fatal; we fall back to cache)
-    try:
-        sync_title_achievements(target_user, platform_id, title_id)
-    except AchievementAPIError as exc:
-        flash(f"API unavailable ({exc}). Showing cached data.", "error")
+    for title in titles:
+        try:
+            sync_title_achievements(
+                target_user, title.platform, title.platform_title_id
+            )
+        except AchievementAPIError as exc:
+            flash(f"API unavailable ({exc}). Showing cached data.", "error")
 
     # 2. Query DB
-    unlocked, locked = load_title_achievements(
-        target_user.id,
-        platform_id,
-        title_id,
-    )
+    # The sync may have found out that some titles are a different game.
+    titles = _owned_titles(db_title, target_user.id)
+    loaded: list[Achievement] = []
+    for title in titles:
+        for part in load_title_achievements(
+            target_user.id, title.platform, title.platform_title_id
+        ):
+            loaded.extend(part)
+    # Other pages use this order as well.  It decides which achievements are
+    # paired if several have the same name.
+    loaded.sort(key=lambda achievement: achievement.id)
+    achievements = combine_achievements(loaded)
 
     # Showcase helpers (all DB queries)
     is_own_page = (
@@ -292,7 +352,6 @@ def game_achievements(username: str, platform: str, title_id: str):
 
     game_is_pinned = False
     pinned_game_count = 0
-    pinned_achievement_ids: set[str] = set()
     pinned_achievement_count = 0
 
     if is_own_page:
@@ -303,51 +362,38 @@ def game_achievements(username: str, platform: str, title_id: str):
         game_is_pinned = (
             PinnedGame.query.filter_by(
                 user_id=current_user.id,
-                title_id=db_title.id,
-            ).first()
+            )
+            .filter(PinnedGame.title_id.in_([title.id for title in titles]))
+            .first()
             is not None
         )
 
-        pinned_achievement_count = PinnedAchievement.query.filter_by(
-            user_id=current_user.id,
-        ).count()
-
-        pinned_rows = (
-            PinnedAchievement.query.join(
-                Achievement,
-                PinnedAchievement.achievement_id == Achievement.id,
-            )
-            .join(Title, Achievement.title_id == Title.id)
-            .filter(
-                PinnedAchievement.user_id == current_user.id,
-                Title.platform == platform_id,
-                Title.platform_title_id == str(title_id),
-            )
-            .all()
-        )
-        pinned_achievement_ids = {
-            str(row.achievement.achievement_id) for row in pinned_rows
+        pinned_ids = {
+            achievement_id
+            for (achievement_id,) in PinnedAchievement.query.with_entities(
+                PinnedAchievement.achievement_id
+            ).filter_by(user_id=current_user.id)
         }
+        pinned_achievement_count = len(pinned_ids)
+        for achievement in achievements:
+            achievement.pinned = not pinned_ids.isdisjoint(achievement.ids)
+
+    unlocked = [a for a in achievements if a.unlocked]
 
     # Players can share their own progress once they have unlocked something.
     game_share = None
     achievement_shares = {}
     if is_own_page and unlocked:
-        # The library sync can learn of new achievements before they are
-        # saved, for instance if the sync above failed.
-        game_share = completion_share(
-            target_user.username,
-            platform,
-            db_title,
-            len(unlocked),
-            max(
-                len(unlocked) + len(locked),
-                db_title.total_achievements or 0,
-            ),
+        game_share = _share_best_completion(
+            target_user.username, titles, loaded
         )
+        # Shared pages are about one platform: one it was unlocked on.
         achievement_shares = {
-            a.achievement_id: achievement_share(
-                target_user.username, platform, db_title, a
+            a.source.id: achievement_share(
+                target_user.username,
+                a.source.platform,
+                a.source.title,
+                a.source,
             )
             for a in unlocked
         }
@@ -355,17 +401,17 @@ def game_achievements(username: str, platform: str, title_id: str):
     return render_template(
         "game_achievements.html",
         unlocked=unlocked,
-        locked=locked,
+        locked=[a for a in achievements if not a.unlocked],
         game_name=db_title.name,
         username=target_user.username,
         title_id=title_id,
         platform=platform,
         platform_id=platform_id,
-        game_image_url=db_title.image_url or "",
+        platforms=platform_slugs(title.platform for title in titles),
+        game_image_url=preferred_icon(t.image_url for t in titles) or "",
         is_own_page=is_own_page,
         game_is_pinned=game_is_pinned,
         pinned_game_count=pinned_game_count,
-        pinned_achievement_ids=pinned_achievement_ids,
         pinned_achievement_count=pinned_achievement_count,
         game_share=game_share,
         achievement_shares=achievement_shares,
@@ -384,7 +430,8 @@ def game_achievements(username: str, platform: str, title_id: str):
 def game_guides(username: str, platform: str, title_id: str):
     """Show and submit guides for a game (not tied to a specific achievement)."""
     platform_id = get_platform_or_abort(platform)
-    game_name = get_title_or_abort(platform_id, title_id).name
+    game_title = get_title_or_abort(platform_id, title_id)
+    game_name = game_title.name
 
     if request.method == "POST":
         if not current_user.is_authenticated:
@@ -421,13 +468,18 @@ def game_guides(username: str, platform: str, title_id: str):
         )
 
     guides = (
-        Guide.query.filter_by(platform_id=platform_id, title_id=title_id)
+        Guide.query.filter(guides_of(game_title.game_titles()))
         .filter(Guide.achievement_id.is_(None))
         .options(joinedload(Guide.user))
         .all()
     )
 
-    other_platform_titles = find_other_platform_titles(game_name, platform_id)
+    # Guides are shared by all titles of the same game.
+    other_platform_titles = [
+        entry
+        for entry in find_other_platform_titles(game_name, platform_id)
+        if entry["title"].game_id != game_title.game_id
+    ]
 
     # Compute rating counts and current user's vote for every guide on the page.
     user_id = current_user.id if current_user.is_authenticated else None
@@ -441,6 +493,9 @@ def game_guides(username: str, platform: str, title_id: str):
         title_id=title_id,
         platform=platform,
         other_platform_titles=other_platform_titles,
+        platforms=platform_slugs(
+            title.platform for title in game_title.game_titles()
+        ),
         guide_ratings=guide_ratings,
         is_authenticated=current_user.is_authenticated,
     )
@@ -458,7 +513,8 @@ def achievement_guides(
 ):
     """Show and submit guides for a specific achievement."""
     platform_id = get_platform_or_abort(platform)
-    game_name = get_title_or_abort(platform_id, title_id).name
+    game_title = get_title_or_abort(platform_id, title_id)
+    game_name = game_title.name
 
     db_ach = Achievement.find_by_platform(platform_id, title_id, achievement_id)
     if db_ach is None:
@@ -472,6 +528,7 @@ def achievement_guides(
             )
         )
     achievement_name = db_ach.achievement_name
+    combined = find_combined(db_ach, game_title.game_titles())
 
     if request.method == "POST":
         if not current_user.is_authenticated:
@@ -488,8 +545,8 @@ def achievement_guides(
 
             ach_pk = db_ach.id
 
-            existing = Guide.query.filter_by(
-                url=url, achievement_id=ach_pk
+            existing = Guide.query.filter(
+                Guide.url == url, Guide.achievement_id.in_(combined.ids)
             ).first()
 
             if existing:
@@ -524,14 +581,19 @@ def achievement_guides(
         )
 
     guides = (
-        Guide.query.filter_by(achievement_id=db_ach.id)
+        Guide.query.filter(Guide.achievement_id.in_(combined.ids))
         .options(joinedload(Guide.user))
         .all()
     )
 
-    other_platform_entries = find_other_platform_achievement_entries(
-        game_name, achievement_name, platform_id
-    )
+    # Guides are shared by all titles of the same game.
+    other_platform_entries = [
+        entry
+        for entry in find_other_platform_achievement_entries(
+            game_name, achievement_name, platform_id
+        )
+        if entry["title"].game_id != game_title.game_id
+    ]
 
     # Compute rating counts and current user's vote for every guide on the page.
     user_id = current_user.id if current_user.is_authenticated else None
@@ -547,6 +609,7 @@ def achievement_guides(
         achievement_id=achievement_id,
         platform=platform,
         other_platform_entries=other_platform_entries,
+        platforms=combined.platforms,
         guide_ratings=guide_ratings,
         is_authenticated=current_user.is_authenticated,
     )

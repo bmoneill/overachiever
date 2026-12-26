@@ -19,7 +19,8 @@ from sqlalchemy import event
 
 from src.api.sync import sync_title_achievements, sync_user_games
 from src.helpers import image_cache
-from src.helpers.platform import PLATFORM_STEAM
+from src.helpers.game_matching import combine_titles
+from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 from src.models import db
 from src.models.achievement import Achievement
 from src.models.title import Title
@@ -61,8 +62,8 @@ def _steam_library(path: str, params: dict | None = None) -> dict:
     return {"games": []}
 
 
-def _once_before_insert(table: str, db_path: Path, statement: str) -> list[str]:
-    """Run ``statement`` on another connection before the next insert.
+def _once_before(prefix: str, db_path: Path, statement: str) -> list[str]:
+    """Run ``statement`` on another connection before the next given query.
 
     This is what happens when two requests both find a row missing.  Returns
     a list that contains ``statement`` once it was run.
@@ -70,7 +71,7 @@ def _once_before_insert(table: str, db_path: Path, statement: str) -> list[str]:
     done: list[str] = []
 
     def interfere(_conn, _cursor, sql, *_args) -> None:
-        if not done and sql.startswith(f"INSERT INTO {table} "):
+        if not done and sql.startswith(prefix):
             done.append(statement)
             with sqlite3.connect(db_path, timeout=0) as other:
                 other.execute(statement)
@@ -106,35 +107,201 @@ class TestLibrarySync:
         assert threading.current_thread() not in threads
 
     @pytest.mark.parametrize(
-        ("table", "statement"),
+        ("prefix", "statement"),
         [
             (
-                "titles",
+                # New titles are only looked up and added under a lock.
+                "BEGIN IMMEDIATE",
                 "INSERT INTO titles (name, platform, platform_title_id)"
                 " VALUES ('G1', 2, '1')",
             ),
             (
-                "user_titles",
+                "INSERT INTO user_titles ",
                 "INSERT INTO user_titles (user_id, title_id) VALUES (1, 1)",
             ),
         ],
     )
     def test_simultaneous_first_syncs(
-        self, user: User, db_path: Path, table: str, statement: str
+        self, user: User, db_path: Path, prefix: str, statement: str
     ) -> None:
         """Rows created by another request in the meantime are no error."""
-        if table == "user_titles":
+        if "user_titles" in prefix:
             # Only the user's own rows are missing.
             sync_user_games(user)
             UserTitle.query.delete()
             db.session.commit()
-        interfered = _once_before_insert(table, db_path, statement)
+        interfered = _once_before(prefix, db_path, statement)
 
         assert sync_user_games(user) == []
 
         assert interfered
         assert Title.query.count() == 3
         assert UserTitle.query.filter_by(user_id=user.id).count() == 3
+
+    @pytest.mark.parametrize(
+        ("platform", "combined_into", "expected"),
+        [
+            # Another edition on the same platform took the place.
+            (PLATFORM_STEAM, "1", None),
+            # The same game was added on another platform.
+            (PLATFORM_PSN, "NULL", 1),
+        ],
+    )
+    def test_simultaneous_matching(
+        self,
+        user: User,
+        db_path: Path,
+        platform: int,
+        combined_into: str,
+        expected: int | None,
+    ) -> None:
+        """Regression test: games were matched using outdated rows."""
+        if combined_into == "1":
+            db.session.add(
+                Title(name="G1", platform=PLATFORM_XBOX, platform_title_id="x")
+            )
+            db.session.commit()
+        interfered = _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            "INSERT INTO titles (name, platform, platform_title_id,"
+            f" combined_into_id) VALUES ('G1', {platform}, 'other',"
+            f" {combined_into})",
+        )
+
+        assert sync_user_games(user) == []
+
+        assert interfered
+        title = Title.query.filter_by(platform_title_id="1").one()
+        assert title.combined_into_id == expected
+
+    @pytest.mark.parametrize(
+        ("change", "expected"),
+        [
+            # It was matched with the first of two games.
+            ("combined_into_id = 1", 1),
+            # It was also taken out of that game by hand.
+            ("matched_manually = 1", None),
+        ],
+    )
+    def test_named_by_another_sync(
+        self, user: User, db_path: Path, change: str, expected: int | None
+    ) -> None:
+        """Regression test: an existing title was matched a second time."""
+        for name, platform in (
+            ("G1", PLATFORM_XBOX),
+            ("G1", PLATFORM_PSN),
+            ("Unknown Title", PLATFORM_STEAM),
+        ):
+            db.session.add(
+                Title(name=name, platform=platform, platform_title_id="1")
+            )
+            db.session.flush()
+        db.session.commit()
+        interfered = _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            f"UPDATE titles SET name = 'G1', {change} WHERE id = 3",
+        )
+
+        assert sync_user_games(user) == []
+
+        assert interfered
+        title = db.session.get(Title, 3)
+        assert title.name == "G1"
+        assert title.combined_into_id == expected
+
+    def test_others_have_to_wait_while_matching(
+        self, user: User, db_path: Path
+    ) -> None:
+        """Nobody can change the games between reading and writing."""
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            _once_before(
+                "INSERT INTO titles ",
+                db_path,
+                "INSERT INTO titles (name, platform, platform_title_id)"
+                " VALUES ('G1', 2, 'other')",
+            )
+            sync_user_games(user)
+
+
+class TestChangesByHand:
+    """The scripts can be used while the site is running."""
+
+    @pytest.fixture()
+    def titles(self, user: User) -> list[Title]:
+        """The same game on two platforms."""
+        titles = [
+            Title(name="G1", platform=platform, platform_title_id="1")
+            for platform in (PLATFORM_XBOX, PLATFORM_STEAM)
+        ]
+        db.session.add_all(titles)
+        db.session.commit()
+        # Loaded before the other request changes something.
+        assert [title.combined_into_id for title in titles] == [None, None]
+        return titles
+
+    def test_combine(self, titles: list[Title], db_path: Path) -> None:
+        """Regression test: an entry added meanwhile was left behind."""
+        interfered = _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            "INSERT INTO titles (name, platform, platform_title_id,"
+            " combined_into_id) VALUES ('G1', 0, '1', 2)",
+        )
+        combine_titles(*titles)
+        db.session.commit()
+
+        assert interfered
+        assert [t.id for t in titles[0].game_titles()] == [1, 2, 3]
+
+    def test_already_combined(self, titles: list[Title], db_path: Path) -> None:
+        """Outdated rows are not mistaken for the current ones."""
+        _once_before(
+            "BEGIN IMMEDIATE",
+            db_path,
+            "UPDATE titles SET combined_into_id = 1 WHERE id = 2",
+        )
+        with pytest.raises(ValueError):
+            combine_titles(*titles)
+
+
+class TestGameLookup:
+    """Games can change after one of their titles was loaded."""
+
+    @pytest.fixture()
+    def titles(self, user: User) -> list[Title]:
+        """The same game on two platforms, combined."""
+        titles = [
+            Title(name="G1", platform=platform, platform_title_id="1")
+            for platform in (PLATFORM_XBOX, PLATFORM_STEAM)
+        ]
+        db.session.add_all(titles)
+        db.session.flush()
+        titles[1].combined_into_id = titles[0].id
+        db.session.commit()
+        assert [title.game_id for title in titles] == [1, 1]
+        return titles
+
+    def test_separated(self, titles: list[Title], db_path: Path) -> None:
+        """Regression test: the title itself was missing."""
+        with sqlite3.connect(db_path) as other:
+            other.execute("UPDATE titles SET combined_into_id = NULL")
+
+        assert titles[1].game_titles() == [titles[1]]
+        assert titles[1].game_id == titles[1].id
+
+    def test_combined(self, titles: list[Title], db_path: Path) -> None:
+        """New entries of the game are found as well."""
+        with sqlite3.connect(db_path) as other:
+            other.execute(
+                "INSERT INTO titles (name, platform, platform_title_id)"
+                " VALUES ('G1', 0, '1')"
+            )
+            other.execute("UPDATE titles SET combined_into_id = 3 WHERE id < 3")
+
+        assert [t.id for t in titles[0].game_titles()] == [3, 1, 2]
+        assert [title.game_id for title in titles] == [3, 3]
 
 
 class TestTitleSync:
@@ -153,8 +320,9 @@ class TestTitleSync:
             )
         )
         db.session.commit()
-        interfered = _once_before_insert(
-            "achievements",
+        interfered = _once_before(
+            # The achievements are inserted under a lock.
+            "BEGIN IMMEDIATE",
             db_path,
             "INSERT INTO achievements (achievement_id, title_id,"
             " achievement_name) VALUES ('A', 1, 'First')",

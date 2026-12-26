@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
+from ..helpers.game_matching import GameMatcher, is_unnamed
+from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.manual_icons import is_manual_icon
 from ..helpers.transactions import save, update_row
 from ..models import db
@@ -38,6 +40,9 @@ def save_library(
     """
     Create or update the :class:`Title` and :class:`UserTitle` of every entry.
 
+    Titles that are new, or had no name so far, are combined with the same
+    game on other platforms.
+
     All existing rows are loaded before the first change.  The database is
     therefore only locked for as long as it takes to write the changes.
 
@@ -50,6 +55,17 @@ def save_library(
         """Look up the existing rows, then create or update them."""
         titles = _load_titles(platform, entries)
         user_titles = _load_user_titles(user_id, platform)
+        unmatched = _find_unmatched(titles, entries)
+        matcher = None
+        if unmatched:
+            matcher = GameMatcher(platform)
+            # Another sync may have matched them before the database was
+            # locked.  If it added new ones, saving fails and is repeated.
+            existing = [
+                e for e in unmatched.values() if e.platform_title_id in titles
+            ]
+            titles.update(_load_titles(platform, existing))
+            unmatched = _find_unmatched(titles, entries)
         for entry in entries:
             title_id = entry.platform_title_id
             if title_id not in titles:
@@ -66,6 +82,17 @@ def save_library(
                     media_type=entry.media_type or None,
                 )
                 titles[title_id].raise_total(entry.total_achievements)
+            if (
+                matcher
+                and title_id in unmatched
+                and not is_unnamed(titles[title_id].name)
+            ):
+                matcher.combine(titles[title_id])
+                # Its achievements may have been synced before its name.
+                is_new = titles[title_id].id is None
+                if not is_new and regroup_by_achievements(titles[title_id]):
+                    # Later entries may belong to the game that it has left.
+                    matcher = GameMatcher(platform)
 
             if title_id not in user_titles:
                 user_titles[title_id] = _new_user_title(
@@ -85,15 +112,30 @@ def save_library(
 def _load_titles(
     platform: int, entries: list[LibraryEntry]
 ) -> dict[str, Title]:
-    """Return the existing titles of ``entries`` by platform title ID."""
+    """Return the existing titles of ``entries`` by platform title ID.
+
+    Titles that were loaded before are updated.
+    """
     titles: dict[str, Title] = {}
     for batch in batched(entries, _BATCH_SIZE):
         query = Title.query.filter(
             Title.platform == platform,
             Title.platform_title_id.in_([e.platform_title_id for e in batch]),
-        )
+        ).populate_existing()
         titles.update({title.platform_title_id: title for title in query})
     return titles
+
+
+def _find_unmatched(
+    titles: dict[str, Title], entries: list[LibraryEntry]
+) -> dict[str, LibraryEntry]:
+    """Return the entries that are new, or had no name so far, by title ID."""
+    return {
+        entry.platform_title_id: entry
+        for entry in entries
+        if entry.platform_title_id not in titles
+        or is_unnamed(titles[entry.platform_title_id].name)
+    }
 
 
 def _load_user_titles(user_id: int, platform: int) -> dict[str, UserTitle]:

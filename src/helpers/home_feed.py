@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sqlalchemy import func, or_
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import aliased, joinedload
 
 from ..models import db
 from ..models.achievement import Achievement
@@ -18,11 +18,9 @@ from ..models.title import Title
 from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
+from .combined_games import platforms_by_game
 from .platform import PLATFORM_STEAM
-from .time_format import time_ago
-
-# Platforms report unknown unlock times as dates such as 0001-01-01.
-_EARLIEST_REAL_UNLOCK = "1970-01-02"
+from .time_format import EARLIEST_REAL_UNLOCK, time_ago
 
 
 @dataclass(frozen=True)
@@ -40,6 +38,7 @@ class PopularGame:
 
     title: Title
     players: int
+    platforms: list[str]
 
 
 @dataclass(frozen=True)
@@ -61,7 +60,7 @@ def get_recent_unlocks(limit: int = 5) -> list[RecentUnlock]:
                 Achievement.title
             ),
         )
-        .filter(UserAchievement.time_unlocked > _EARLIEST_REAL_UNLOCK)
+        .filter(UserAchievement.time_unlocked > EARLIEST_REAL_UNLOCK)
         .order_by(
             UserAchievement.time_unlocked.desc(), UserAchievement.id.desc()
         )
@@ -89,11 +88,12 @@ def get_rarest_unlocks(limit: int = 5) -> list[Achievement]:
             Achievement.id,
             func.row_number()
             .over(
-                partition_by=Achievement.title_id,
+                partition_by=Title.game_id,
                 order_by=(Achievement.rarity, Achievement.id),
             )
             .label("place"),
         )
+        .join(Achievement.title)
         .filter(Achievement.rarity > 0)
         .filter(
             Achievement.id.in_(db.session.query(UserAchievement.achievement_id))
@@ -115,9 +115,12 @@ def get_popular_games(limit: int = 6) -> list[PopularGame]:
 
     Steam games without achievements are skipped, as on the games pages.
     """
-    players = func.count(UserTitle.id)
+    main_title = aliased(Title)
+    # Players who have a game on several platforms only count once.
+    players = func.count(UserTitle.user_id.distinct())
     rows = (
-        db.session.query(Title, players)
+        db.session.query(main_title, players)
+        .join(Title, Title.game_id == main_title.id)
         .join(UserTitle, UserTitle.title_id == Title.id)
         .filter(
             or_(
@@ -125,12 +128,16 @@ def get_popular_games(limit: int = 6) -> list[PopularGame]:
                 Title.total_achievements > 0,
             )
         )
-        .group_by(Title.id)
-        .order_by(players.desc(), Title.name)
+        .group_by(main_title.id)
+        .order_by(players.desc(), main_title.name)
         .limit(limit)
         .all()
     )
-    return [PopularGame(title=title, players=count) for title, count in rows]
+    platforms = platforms_by_game([title for title, _ in rows])
+    return [
+        PopularGame(title=title, players=count, platforms=platforms[title.id])
+        for title, count in rows
+    ]
 
 
 def get_community_stats() -> CommunityStats:
@@ -146,7 +153,7 @@ def get_community_stats() -> CommunityStats:
     return CommunityStats(
         players=players,
         achievements=achievements,
-        games=Title.query.count(),
+        games=Title.query.filter(Title.combined_into_id.is_(None)).count(),
         guides=Guide.query.count(),
     )
 

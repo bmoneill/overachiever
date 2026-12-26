@@ -15,7 +15,6 @@ retrieve persisted data.
 
 from __future__ import annotations
 
-import re
 import time
 from datetime import datetime, timezone
 from threading import Lock
@@ -24,8 +23,11 @@ from typing import TYPE_CHECKING, Any
 from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
 
+from ..helpers.game_matching import GameMatcher
+from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.image_cache import try_get_image_path
 from ..helpers.manual_icons import is_manual_icon
+from ..helpers.names import normalize_name
 from ..helpers.platform import (
     PLATFORM_PSN,
     PLATFORM_STEAM,
@@ -86,6 +88,7 @@ def _upsert_title(
             media_type=media_type or None,
             total_achievements=total_achievements,
         )
+        GameMatcher(platform).combine(db_title)
         db.session.add(db_title)
         db.session.flush()
     elif db_title.image_url is None:
@@ -490,8 +493,11 @@ def sync_title_achievements(
             platform_id == PLATFORM_XBOX and media_type in X360_MEDIA_TYPES
         )
 
+        is_first_sync = db_title.achievements.first() is None
         _sync_achievements(db_title, achievements, user_id, is_x360)
         db_title.raise_total(total)
+        if is_first_sync:
+            regroup_by_achievements(db_title)
 
     save(write)
 
@@ -550,14 +556,6 @@ def load_title_achievements(
 # ---------------------------------------------------------------------------
 
 
-def _normalize_name(name: str) -> str:
-    """Normalize an achievement name for fuzzy matching.
-
-    Lowercases, then strips everything that isn't a–z or 0–9.
-    """
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
 def _build_steam_icon_lookup() -> dict[str, str]:
     """Return a dict mapping normalized achievement name -> Steam image URL.
 
@@ -580,7 +578,7 @@ def _build_steam_icon_lookup() -> dict[str, str]:
 
     lookup: dict[str, str] = {}
     for name, image_url in steam_achievements:
-        key = _normalize_name(name)
+        key = normalize_name(name)
         if key and key not in lookup:
             lookup[key] = image_url
     return lookup
@@ -628,7 +626,7 @@ def resolve_xbox_icon_fallbacks(achievements: list) -> None:
         raw_name = getattr(a, "achievement_name", None) or getattr(
             a, "name", ""
         )
-        key = _normalize_name(raw_name)
+        key = normalize_name(raw_name)
         if not key or key not in lookup:
             continue
         if isinstance(a, db.Model):

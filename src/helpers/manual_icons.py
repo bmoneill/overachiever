@@ -8,7 +8,7 @@ points at one, so an import stays until another one is made.
 import hashlib
 import io
 import os
-from typing import Callable
+from typing import Callable, Iterable
 from urllib.parse import urlparse
 
 import requests
@@ -66,6 +66,16 @@ def is_manual_icon(url: str | None) -> bool:
     return url is not None and url.startswith(MANUAL_PATH)
 
 
+def preferred_icon(urls: Iterable[str | None]) -> str | None:
+    """Return the icon to show for something that is on several platforms.
+
+    :param urls: The icon of each platform.
+    :return: The first imported icon, or else the first one that is known.
+    """
+    known = [url for url in urls if url]
+    return next(filter(is_manual_icon, known), known[0] if known else None)
+
+
 def _install(data: bytes, compress: Compressor | None) -> str:
     """Write an image into the cache and return its path on the site."""
     os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
@@ -112,16 +122,25 @@ def import_game_icon(
 
 
 def _find_achievement(title: Title, key: str) -> Achievement:
-    """Return the achievement of ``title`` with the ID or name ``key``."""
-    matches = title.achievements.filter_by(achievement_id=key).all()
-    if not matches:
-        matches = title.achievements.filter_by(achievement_name=key).all()
+    """Return the achievement of ``title`` with the ID or name ``key``.
+
+    If there is none, the other platforms of the same game are searched, since
+    their achievements are shown under the same address.
+    """
+    titles = sorted(title.game_titles(), key=lambda t: t.id != title.id)
+    for entry in titles:
+        matches = (
+            entry.achievements.filter_by(achievement_id=key).all()
+            or entry.achievements.filter_by(achievement_name=key).all()
+        )
+        if matches:
+            break
     if len(matches) == 1:
         return matches[0]
     problem = "Several achievements match" if matches else "No achievement is"
     choices = "\n".join(
         f"  {a.achievement_id}: {a.achievement_name}"
-        for a in matches or title.achievements
+        for a in matches or [a for t in titles for a in t.achievements]
     )
     raise IconImportError(f"{problem} {key!r}. Use one of these IDs:\n{choices}")
 

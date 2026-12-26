@@ -22,29 +22,30 @@
         <h3 class="row-title">{{ a.name }}</h3>
         <p class="row-text">{{ description or "Secret achievement" }}</p>
         <div class="row-meta">
+            {{ ui.platform_icons(a.platforms, a.locked_platforms) }}
             {% if unlocked and a.time_unlocked %}
             <span>Unlocked {{ a.time_unlocked[:10] }}</span>
-            {% endif %} {{ ui.rarity(a.rarity_percentage) }}
+            {% endif %} {{ ui.rarities(a) }}
         </div>
         <div class="achievement-actions">
             <a
                 class="btn btn-small"
-                href="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=a.achievement_id) }}"
+                href="{{ url_for('achievement_guides', username=username, platform=a.source.platform, title_id=a.source.platform_title_id, achievement_id=a.source.achievement_id) }}"
                 >{{ ui.icon("book") }} Guides</a
             >
             {% if unlocked and is_own_page %}
-            {% if a.achievement_id | string in pinned_achievement_ids %}
+            {% if a.pinned %}
             <button class="btn btn-small" type="button" disabled>
                 {{ ui.icon("check") }} In showcase
             </button>
             {% elif pinned_achievement_count < 5 %}
             <form method="POST" action="{{ url_for('showcase_add_achievement') }}">
-                <input type="hidden" name="platform_id" value="{{ platform_id }}" />
-                <input type="hidden" name="title_id" value="{{ title_id }}" />
+                <input type="hidden" name="platform_id" value="{{ a.source.platform_id }}" />
+                <input type="hidden" name="title_id" value="{{ a.source.platform_title_id }}" />
                 <input
                     type="hidden"
                     name="achievement_id"
-                    value="{{ a.achievement_id }}"
+                    value="{{ a.source.achievement_id }}"
                 />
                 <input
                     type="hidden"
@@ -56,8 +57,8 @@
                 </button>
             </form>
             {% endif %} {% endif %}
-            {% if unlocked and a.achievement_id in achievement_shares %}
-            {{ sharing.share_menu(achievement_shares[a.achievement_id], small=true) }}
+            {% if unlocked and a.source.id in achievement_shares %}
+            {{ sharing.share_menu(achievement_shares[a.source.id], small=true) }}
             {% endif %}
         </div>
     </div>
@@ -74,7 +75,7 @@
     <div class="game-head-text">
         <h1>{{ game_name }}</h1>
         <p class="lede">
-            {{ ui.platform_icon(platform) }}
+            {{ ui.platform_icons(platforms) }}
             <span
                 >{{ unlocked | length }} of {{ (unlocked | length) + (locked |
                 length) }} unlocked by
