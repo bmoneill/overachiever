@@ -30,6 +30,7 @@ from ..helpers.platform import (
     PLATFORM_STEAM,
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
+    steam_header_url,
 )
 from ..helpers.transactions import save, update_row
 from ..models import db
@@ -302,10 +303,7 @@ def _sync_steam_games(user: User) -> None:
             LibraryEntry(
                 platform_title_id=appid,
                 name=game.get("name"),
-                image_path=try_get_image_path(
-                    "https://cdn.cloudflare.steamstatic.com/steam/apps/"
-                    f"{appid}/header.jpg"
-                ),
+                image_path=try_get_image_path(steam_header_url(appid)),
                 total_achievements=total,
                 current_achievements=current,
                 progress_percentage=progress,
