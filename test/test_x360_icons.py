@@ -1,6 +1,7 @@
 """Tests for Xbox 360 icons from Xbox's image server."""
 
 import threading
+import time
 from unittest.mock import patch
 
 import pytest
@@ -11,6 +12,14 @@ from src.helpers import image_cache, x360_icons
 from src.helpers.x360_icons import fill_x360_icons, x360_icon_url
 
 URL = "http://image.xboxlive.com/global/t.4156081c/ach/0/1f"
+
+
+def _wait_for_downloads() -> None:
+    """Wait until no download is pending."""
+    deadline = time.monotonic() + 5
+    while x360_icons._pending and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not x360_icons._pending
 
 
 def test_url_uses_hexadecimal_ids():
@@ -63,7 +72,52 @@ def test_slow_downloads_do_not_hold_up_the_page():
     ):
         fill_x360_icons("1", [achievement])
         release.set()
+        _wait_for_downloads()
     assert "imageResolved" not in achievement
+
+
+@patch("src.helpers.x360_icons.fetch_image", return_value=True)
+def test_repeated_achievement_is_downloaded_once(mock_fetch):
+    """Both copies of an achievement get the address from one download."""
+    achievements = [{"imageId": 31}, {"imageId": 31}]
+    fill_x360_icons("1096157212", achievements)
+    mock_fetch.assert_called_once_with(URL)
+    assert [a["imageResolved"] for a in achievements] == [URL, URL]
+
+
+def test_concurrent_syncs_share_downloads():
+    """A sync does not download what another one is already downloading."""
+    release = threading.Event()
+    with (
+        patch.object(x360_icons, "TIME_LIMIT", 0.01),
+        patch.object(
+            x360_icons, "fetch_image", side_effect=lambda _: release.wait(5)
+        ) as fetch,
+    ):
+        fill_x360_icons("1", [{"imageId": 2}])
+        fill_x360_icons("1", [{"imageId": 2}])
+        release.set()
+        _wait_for_downloads()
+    fetch.assert_called_once()
+
+
+def test_downloads_are_limited_across_syncs():
+    """All syncs together use a limited number of threads."""
+    release = threading.Event()
+    with (
+        patch.object(x360_icons, "TIME_LIMIT", 0.01),
+        patch.object(
+            x360_icons, "fetch_image", side_effect=lambda _: release.wait(5)
+        ) as fetch,
+    ):
+        for title_id in ("2", "3"):
+            fill_x360_icons(
+                title_id,
+                [{"imageId": i} for i in range(x360_icons.DOWNLOAD_THREADS)],
+            )
+        assert fetch.call_count == x360_icons.DOWNLOAD_THREADS
+        release.set()
+        _wait_for_downloads()
 
 
 @patch("src.helpers.x360_icons.fetch_image", return_value=True)
