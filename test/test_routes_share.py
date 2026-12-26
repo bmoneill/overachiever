@@ -9,7 +9,7 @@ from flask.testing import FlaskClient
 
 from src.api.steam import SteamAchievementAPI
 from src.api.sync import sync_title_achievements
-from src.helpers.platform import PLATFORM_STEAM
+from src.helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX
 
 GAME_URL = "/share/alice/steam/42"
 
@@ -192,3 +192,31 @@ def test_share_text_counts_uncached_achievements(
     db_session.commit()
 
     assert "completed 20% of Hades (1/5" in own_game_page(logged_in=True)
+
+
+def test_xbox_achievement_page_keeps_secrets(
+    client: FlaskClient,
+    make_user,
+    make_title,
+    make_achievement,
+    make_user_title,
+    make_user_achievement,
+) -> None:
+    """An Xbox secret is not given away by its real description."""
+    user = make_user(username="alice")
+    title = make_title(platform=PLATFORM_XBOX, platform_title_id="42")
+    make_user_title(user=user, title=title)
+    achievement = make_achievement(
+        title=title,
+        achievement_id="10",
+        description="Win a round on the classic map",
+        locked_description="Hidden",
+    )
+    make_user_achievement(user=user, achievement=achievement)
+
+    html = client.get("/share/alice/xbox/42/achievement/10").get_data(
+        as_text=True
+    )
+
+    assert 'content="Hidden"' in html
+    assert "classic map" not in html
