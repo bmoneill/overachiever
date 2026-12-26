@@ -69,31 +69,52 @@ class GameMatcher:
                 return
 
 
-def separate_if_different(title: Title) -> bool:
-    """Undo the combining of ``title`` if its achievements are different.
+def separate_if_different(title: Title) -> None:
+    """Split the game of ``title`` if it consists of different games.
 
     Different games can have the same name, such as "DOOM" from 1993 and from
     2016.  They are recognized by not having a single achievement name in
     common.  To be called when the achievements of ``title`` become known.
 
-    Titles with different names were combined on purpose, using
-    :func:`combine_titles`, and stay together.  The caller is responsible for
-    committing the session.
-
-    :return: Whether the title was separated from its game.
+    Nothing happens until the achievements of all entries are known.  Splitting
+    earlier could separate an entry from a counterpart that is synced later.
+    Entries that were combined by :func:`combine_titles` stay together.  The
+    caller is responsible for committing the session.
     """
-    others = [t for t in title.game_titles() if t.id != title.id]
-    name = normalize_name(title.name)
-    if not others or all(normalize_name(t.name) != name for t in others):
-        return False
+    titles = title.game_titles()
+    names = _achievement_names(titles)
+    if len(titles) < 2 or not all(names[t.id] for t in titles):
+        return
 
-    own_names = _achievement_names([title])
-    other_names = _achievement_names(others)
-    if not own_names or not other_names or own_names & other_names:
-        return False
+    # Every group is a list of titles, and all achievement names they have.
+    groups: list[tuple[list[Title], set[str]]] = []
+    by_hand = [t for t in titles if t.combined_manually]
+    for members in [by_hand, *([t] for t in titles if t not in by_hand)]:
+        found = set().union(*(names[t.id] for t in members))
+        for group in [g for g in groups if g[1] & found]:
+            groups.remove(group)
+            members = group[0] + members
+            found |= group[1]
+        if members:
+            groups.append((members, found))
 
-    uncombine_title(title)
-    return True
+    for members, _ in groups:
+        # The main title of the game, if it is in this group, stays the same.
+        members.sort(key=lambda t: (t.combined_into_id is not None, t.id))
+        members[0].combined_into_id = None
+        for other in members[1:]:
+            other.combined_into_id = members[0].id
+
+
+def _achievement_names(titles: list[Title]) -> dict[int, set[str]]:
+    """Return the normalized achievement names of each title by its ID."""
+    names: dict[int, set[str]] = {title.id: set() for title in titles}
+    rows = Achievement.query.with_entities(
+        Achievement.title_id, Achievement.achievement_name
+    ).filter(Achievement.title_id.in_(names))
+    for title_id, name in rows:
+        names[title_id].add(normalize_name(name))
+    return {title_id: found - {""} for title_id, found in names.items()}
 
 
 def uncombine_title(title: Title) -> list[Title]:
@@ -114,19 +135,14 @@ def uncombine_title(title: Title) -> list[Title]:
         for other in others[1:]:
             other.combined_into_id = others[0].id
     title.combined_into_id = None
+    title.combined_manually = False
     return others
-
-
-def _achievement_names(titles: list[Title]) -> set[str]:
-    """Return the normalized names of all achievements of ``titles``."""
-    rows = Achievement.query.with_entities(Achievement.achievement_name).filter(
-        Achievement.title_id.in_([title.id for title in titles])
-    )
-    return {normalize_name(name) for (name,) in rows} - {""}
 
 
 def combine_titles(main: Title, other: Title) -> list[Title]:
     """Combine two games, including everything already combined with them.
+
+    They stay together even if their achievements are different.
 
     The caller is responsible for committing the session.
 
@@ -138,6 +154,8 @@ def combine_titles(main: Title, other: Title) -> list[Title]:
     if main.game_id == other.game_id:
         raise ValueError("These entries already belong to the same game.")
     moved = other.game_titles()
+    for title in main.game_titles() + moved:
+        title.combined_manually = True
     for title in moved:
         title.combined_into_id = main.game_id
     return moved

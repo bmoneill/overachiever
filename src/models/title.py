@@ -26,6 +26,8 @@ class Title(db.Model):
         combined_into_id: The title of the same game on another platform that
             this one is shown under.  ``None`` if it is shown on its own.  It
             always refers to a title for which this is ``None``.
+        combined_manually: Whether someone decided that this title belongs to
+            its game, which is then not checked automatically.
     """
 
     __tablename__ = "titles"
@@ -39,6 +41,9 @@ class Title(db.Model):
     total_achievements: int = db.Column(db.Integer, default=0)
     combined_into_id: int | None = db.Column(
         db.Integer, db.ForeignKey("titles.id"), default=None
+    )
+    combined_manually: bool = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
     )
 
     achievements = db.relationship(

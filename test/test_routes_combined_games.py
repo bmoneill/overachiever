@@ -227,6 +227,29 @@ class TestPlayerPages:
         assert "Only Xbox" not in page
         assert client.get("/games/testuser/xbox/7").status_code == 302
 
+    def test_repeated_names_are_paired_as_elsewhere(
+        self,
+        client,
+        db_session,
+        game,
+        owner,
+        make_achievement,
+        make_user_achievement,
+    ) -> None:
+        """Regression test: the pairs depended on what was unlocked."""
+        first, second = (
+            make_achievement(game.xbox, achievement_name="Twin", description=d)
+            for d in ("First twin", "Second twin")
+        )
+        make_achievement(game.steam, achievement_name="Twin")
+        make_user_achievement(owner, second)
+        db_session.commit()
+
+        for path in ("testuser/xbox/7", f"title/{game.xbox.id}"):
+            page = client.get(f"/games/{path}").text
+            assert _icons(_part(page, first.description)) == ["Steam", "Xbox"]
+            assert _icons(_part(page, second.description)) == ["Xbox"]
+
     def test_showcase(
         self, auth_client: FlaskClient, game, owner, db_session
     ) -> None:

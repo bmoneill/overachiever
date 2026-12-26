@@ -127,8 +127,8 @@ capitalization, spaces and symbols do not matter. The achievements of combined
 games are matched in the same way.
 
 Different games can share a name, such as "DOOM" from 1993 and 2016. They are
-separated again once their achievements are synced, if not a single achievement
-name is the same.
+separated again once the achievements of all entries are synced, if not a single
+achievement name is the same. Entries you combine yourself stay together.
 
 If a game has different names, or was synced before this feature existed, combine
 its entries yourself. The IDs are the numbers in the address of a game, such as

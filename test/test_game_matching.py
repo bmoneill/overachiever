@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import permutations
 from typing import Callable
 from unittest.mock import MagicMock, patch
 
@@ -108,7 +109,7 @@ class TestDifferentGamesWithTheSameName:
     @pytest.fixture()
     def sync(self, make_user) -> Callable[..., None]:
         """Return a function that syncs the achievements of a title."""
-        user = make_user(xuid="1", steam_id="2")
+        user = make_user(xuid="1", steam_id="2", psn_id="3")
 
         def _sync_names(title: Title, *names: str) -> None:
             found = [
@@ -120,6 +121,7 @@ class TestDifferentGamesWithTheSameName:
             with (
                 patch("src.api.sync.XboxAchievementAPI", return_value=api),
                 patch("src.api.sync.SteamAchievementAPI", return_value=api),
+                patch("src.api.sync.PSNAchievementAPI", return_value=api),
             ):
                 sync_title_achievements(
                     user, title.platform, title.platform_title_id
@@ -179,6 +181,60 @@ class TestDifferentGamesWithTheSameName:
 
         assert xbox.game_titles() == [xbox]
         assert steam.game_titles() == [steam, psn]
+
+    @pytest.mark.parametrize("order", permutations(range(3)))
+    def test_three_entries(
+        self, make_title, sync, order: tuple[int, ...]
+    ) -> None:
+        """Regression test: two counterparts could end up separated."""
+        old = make_title(name="DOOM", platform=PLATFORM_XBOX)
+        steam, psn = (
+            make_title(name="DOOM", platform=platform, combined_into_id=old.id)
+            for platform in (PLATFORM_STEAM, PLATFORM_PSN)
+        )
+        names = [(old, "Inferno"), (steam, "Shareware"), (psn, "Shareware")]
+        for i in order:
+            sync(*names[i])
+
+        assert old.game_titles() == [old]
+        assert steam.game_titles() == [steam, psn]
+
+    def test_named_after_achievements(self, make_user, sync) -> None:
+        """Regression test: the match was not checked in this case."""
+        user = make_user()
+        [xbox] = _sync(user, PLATFORM_XBOX, "DOOM")
+        [steam] = _sync(user, PLATFORM_STEAM, None)
+        sync(xbox, "Inferno")
+        sync(steam, "Shareware")
+        _sync(user, PLATFORM_STEAM, "DOOM")
+
+        assert steam.name == "DOOM"
+        assert steam.game_id != xbox.game_id
+
+    def test_same_name_combined_by_hand(self, make_title, sync) -> None:
+        """Regression test: the first sync undid an explicit decision."""
+        xbox = make_title(name="DOOM", platform=PLATFORM_XBOX)
+        steam = make_title(name="DOOM", platform=PLATFORM_STEAM)
+        combine_titles(xbox, steam)
+        sync(xbox, "Inferno")
+        sync(steam, "Hölle")
+
+        assert steam.game_id == xbox.id
+
+    def test_new_entry_of_game_combined_by_hand(
+        self, make_user, make_title, sync
+    ) -> None:
+        """Entries that were added automatically are still checked."""
+        xbox = make_title(name="DOOM", platform=PLATFORM_XBOX)
+        steam = make_title(name="DOOM", platform=PLATFORM_STEAM)
+        combine_titles(xbox, steam)
+        [psn] = _sync(make_user(), PLATFORM_PSN, "DOOM")
+        assert psn.game_id == xbox.id
+        for title, name in ((xbox, "A"), (steam, "B"), (psn, "C")):
+            sync(title, name)
+
+        assert xbox.game_titles() == [xbox, steam]
+        assert psn.game_id == psn.id
 
     def test_combined_by_hand(self, make_title, sync) -> None:
         """Whoever used the script knows better."""

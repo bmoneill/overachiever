@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
-from ..helpers.game_matching import GameMatcher, is_unnamed
+from ..helpers.game_matching import (
+    GameMatcher,
+    is_unnamed,
+    separate_if_different,
+)
 from ..helpers.transactions import save, update_row
 from ..models import db
 from ..models.title import Title
@@ -75,6 +79,9 @@ def save_library(
                 titles[title_id].raise_total(entry.total_achievements)
             if matcher and title_id in unmatched:
                 matcher.combine(titles[title_id])
+                if titles[title_id].id and titles[title_id].combined_into_id:
+                    # Its achievements may have been synced before its name.
+                    separate_if_different(titles[title_id])
 
             if title_id not in user_titles:
                 user_titles[title_id] = _new_user_title(

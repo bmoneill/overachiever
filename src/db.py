@@ -19,14 +19,21 @@ DATABASE = os.environ.get(
 )
 
 
-def _add_combined_into_column(connection: Connection) -> None:
-    """Add ``titles.combined_into_id`` to databases made before it existed."""
-    columns = inspect(connection).get_columns("titles")
-    if "combined_into_id" not in {column["name"] for column in columns}:
-        connection.exec_driver_sql(
-            "ALTER TABLE titles ADD COLUMN combined_into_id INTEGER"
-            " REFERENCES titles (id)"
-        )
+# Columns of ``titles`` that databases may have been made without.
+_NEW_TITLE_COLUMNS: dict[str, str] = {
+    "combined_into_id": "INTEGER REFERENCES titles (id)",
+    "combined_manually": "BOOLEAN NOT NULL DEFAULT 0",
+}
+
+
+def _add_title_columns(connection: Connection) -> None:
+    """Add columns to ``titles`` that did not exist when it was created."""
+    existing = {c["name"] for c in inspect(connection).get_columns("titles")}
+    for name, definition in _NEW_TITLE_COLUMNS.items():
+        if name not in existing:
+            connection.exec_driver_sql(
+                f"ALTER TABLE titles ADD COLUMN {name} {definition}"
+            )
 
 
 def init_app(app):
@@ -46,7 +53,7 @@ def init_app(app):
         db.metadata.create_all(connection)
         # create_all() does not add new columns or indexes to tables that
         # already exist.
-        _add_combined_into_column(connection)
+        _add_title_columns(connection)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         connection.commit()

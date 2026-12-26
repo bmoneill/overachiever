@@ -309,6 +309,9 @@ def game_achievements(username: str, platform: str, title_id: str):
             target_user.id, title.platform, title.platform_title_id
         ):
             loaded.extend(part)
+    # Other pages use this order as well.  It decides which achievements are
+    # paired if several have the same name.
+    loaded.sort(key=lambda achievement: achievement.id)
     achievements = combine_achievements(loaded)
 
     # Showcase helpers (all DB queries)
