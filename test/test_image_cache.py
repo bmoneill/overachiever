@@ -27,7 +27,12 @@ import requests
 from flask import Flask
 
 from src.helpers import image_cache
-from src.helpers.image_cache import get_image_path, try_get_image_path
+from src.helpers.image_cache import (
+    check_image,
+    fetch_image,
+    get_image_path,
+    try_get_image_path,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -198,6 +203,67 @@ class TestGetImagePathCacheMiss:
             get_image_path(_TEST_URL)
             image_cache._downloads.join()
             assert get.call_count == 2
+
+
+class TestServerOutage:
+    """Immediate downloads leave a server alone that cannot be reached."""
+
+    OTHER_IMAGE = "https://cdn.example.com/other.jpg"
+    OTHER_SERVER = "https://img.example.org/icon.jpg"
+
+    @pytest.fixture(autouse=True)
+    def _isolated(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Use an empty cache, no memory of failures and a clock to set."""
+        self.now = 1000.0
+        monkeypatch.setattr(image_cache, "IMAGE_CACHE_DIR", str(tmp_path))
+        monkeypatch.setattr(image_cache, "_failed", {})
+        monkeypatch.setattr(image_cache, "_unreachable", {})
+        monkeypatch.setattr(image_cache, "_notify_compressor", MagicMock())
+        monkeypatch.setattr(
+            image_cache, "time", SimpleNamespace(monotonic=lambda: self.now)
+        )
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            requests.ConnectTimeout,
+            requests.ReadTimeout,
+            requests.ConnectionError,
+        ],
+    )
+    def test_server_is_skipped_for_a_while(
+        self, error: type[requests.RequestException]
+    ) -> None:
+        """None of its images are requested until the pause is over."""
+        with patch("requests.get", side_effect=error) as get:
+            assert fetch_image(_TEST_URL) is False
+            assert check_image(self.OTHER_IMAGE) is False
+            assert fetch_image(self.OTHER_IMAGE) is False
+            assert get.call_count == 1
+            assert check_image(self.OTHER_SERVER) is None
+
+        self.now += image_cache.OUTAGE_PAUSE
+        with patch("requests.get", return_value=_response(b"img")) as get:
+            assert check_image(_TEST_URL) is None
+            assert fetch_image(_TEST_URL) is True
+            assert check_image(_TEST_URL) is True
+
+    def test_missing_image_does_not_affect_others(self) -> None:
+        """An answer such as 404 only concerns the requested image."""
+        missing = _response()
+        missing.raise_for_status.side_effect = requests.HTTPError
+        with patch("requests.get", return_value=missing):
+            assert fetch_image(_TEST_URL) is False
+        assert check_image(_TEST_URL) is False
+        assert check_image(self.OTHER_IMAGE) is None
+
+    def test_page_does_not_wait_for_the_usual_timeout(self) -> None:
+        """Immediate downloads give up sooner than background ones."""
+        with patch("requests.get", return_value=_response(b"img")) as get:
+            fetch_image(_TEST_URL)
+        assert get.call_args.kwargs["timeout"] == image_cache.FETCH_TIMEOUT
 
 
 class TestNotifyCompressor:

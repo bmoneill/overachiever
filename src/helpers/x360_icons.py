@@ -8,13 +8,13 @@ from concurrent.futures import Future, ThreadPoolExecutor, wait
 from threading import Lock
 from typing import Any
 
-from .image_cache import fetch_image
+from .image_cache import check_image, fetch_image
 
-# The server offers no usable HTTPS.
-_BASE_URL = "http://image.xboxlive.com/global"
+# The same files are on image.xboxlive.com, which has no valid certificate.
+_BASE_URL = "https://image-ssl.xboxlive.com/global"
 DOWNLOAD_THREADS = 8
 # How long a page may wait for icons, in seconds.
-TIME_LIMIT = 10
+TIME_LIMIT = 3
 
 # Shared by all requests, to limit the downloads of the whole process.
 _executor = ThreadPoolExecutor(max_workers=DOWNLOAD_THREADS)
@@ -69,9 +69,17 @@ def fill_x360_icons(title_id: str, achievements: list[dict[str, Any]]) -> None:
     if not missing:
         return
 
-    downloads = {url: _download(url) for url in {url for _, url in missing}}
+    # Checked before anything is queued, so that known images do not have to
+    # wait for the downloads of other games.
+    available = {url: check_image(url) for url in {url for _, url in missing}}
+    downloads = {
+        url: _download(url) for url, known in available.items() if known is None
+    }
     # Unfinished downloads carry on, and a later sync finds their images.
     done, _ = wait(downloads.values(), timeout=TIME_LIMIT)
+    for url, download in downloads.items():
+        available[url] = download in done and download.result()
+
     for achievement, url in missing:
-        if downloads[url] in done and downloads[url].result():
+        if available[url]:
             achievement["imageResolved"] = url

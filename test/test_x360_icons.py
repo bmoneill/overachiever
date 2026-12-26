@@ -2,6 +2,7 @@
 
 import threading
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -11,7 +12,7 @@ from src.api.xbox import XboxAchievementAPI
 from src.helpers import image_cache, x360_icons
 from src.helpers.x360_icons import fill_x360_icons, x360_icon_url
 
-URL = "http://image.xboxlive.com/global/t.4156081c/ach/0/1f"
+URL = "https://image-ssl.xboxlive.com/global/t.4156081c/ach/0/1f"
 
 
 def _wait_for_downloads() -> None:
@@ -118,6 +119,71 @@ def test_downloads_are_limited_across_syncs():
         assert fetch.call_count == x360_icons.DOWNLOAD_THREADS
         release.set()
         _wait_for_downloads()
+
+
+def test_cached_icons_do_not_wait_for_other_games() -> None:
+    """A cached game gets its icons while another one fills all threads."""
+    release = threading.Event()
+    cached = [{"imageId": i} for i in range(20)]
+    with (
+        patch.object(x360_icons, "TIME_LIMIT", 0.01),
+        patch.object(
+            x360_icons, "fetch_image", side_effect=lambda _: release.wait(5)
+        ),
+    ):
+        fill_x360_icons(
+            "4", [{"imageId": i} for i in range(x360_icons.DOWNLOAD_THREADS)]
+        )
+        with (
+            patch.object(x360_icons, "check_image", return_value=True),
+            patch.object(x360_icons, "_download") as download,
+        ):
+            fill_x360_icons("5", cached)
+        release.set()
+        _wait_for_downloads()
+    download.assert_not_called()
+    assert all("imageResolved" in a for a in cached)
+
+
+def test_known_missing_icon_is_not_queued() -> None:
+    """An icon that failed recently neither waits nor gets an address."""
+    achievement = {"imageId": 1}
+    with (
+        patch.object(x360_icons, "check_image", return_value=False),
+        patch.object(x360_icons, "_download") as download,
+    ):
+        fill_x360_icons("6", [achievement])
+    download.assert_not_called()
+    assert "imageResolved" not in achievement
+
+
+def test_queued_downloads_stop_when_the_server_is_down(tmp_path: Path) -> None:
+    """Only the downloads already running have to time out in an outage."""
+    threads = x360_icons.DOWNLOAD_THREADS
+    all_running = threading.Barrier(threads, timeout=5)
+
+    def time_out(*_args: object) -> None:
+        """Fail once every thread is waiting for the server."""
+        all_running.wait()
+        raise requests.ConnectTimeout
+
+    achievements = [{"imageId": i} for i in range(threads * 5)]
+    with (
+        patch.dict(image_cache._failed, clear=True),
+        patch.dict(image_cache._unreachable, clear=True),
+        patch.object(image_cache, "IMAGE_CACHE_DIR", str(tmp_path)),
+        patch.object(image_cache, "_download", side_effect=time_out) as get,
+        patch.object(x360_icons, "check_image", image_cache.check_image),
+        patch.object(x360_icons, "fetch_image", image_cache.fetch_image),
+    ):
+        fill_x360_icons("7", achievements)
+        _wait_for_downloads()
+        assert get.call_count == threads
+
+        # Another game does not try, and therefore does not wait, either.
+        fill_x360_icons("8", [{"imageId": 1}])
+        assert get.call_count == threads
+    assert not any("imageResolved" in a for a in achievements)
 
 
 @patch("src.helpers.x360_icons.fetch_image", return_value=True)
