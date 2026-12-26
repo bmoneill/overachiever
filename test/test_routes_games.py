@@ -220,3 +220,19 @@ class TestApiKeyIsNotDisclosed:
         assert response.status_code == 200
         assert "Failed to reach Steam API." in response.text
         assert "fake-steam-key" not in response.text
+
+
+class TestLibrarySortNames:
+    """Tests for the names the player's games list is sorted by."""
+
+    def test_surrounding_whitespace_is_ignored(
+        self, client: FlaskClient, make_user, make_title, make_user_title
+    ) -> None:
+        """A leading space must not put a game at the top of the list."""
+        user = make_user(username="ben")
+        title = make_title(name=" Medal of Honor: Airborne ")
+        make_user_title(user=user, title=title)
+
+        response = client.get("/games/ben")
+
+        assert b'data-name="medal of honor: airborne"' in response.data

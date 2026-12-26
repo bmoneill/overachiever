@@ -97,7 +97,7 @@ def all_games() -> str:
         for game_id, titles in titles_by_game.items()
     ]
 
-    games.sort(key=lambda g: str(g["name"] or "").lower())
+    games.sort(key=lambda g: str(g["name"] or "").strip().lower())
 
     return render_template(
         "all_games.html",

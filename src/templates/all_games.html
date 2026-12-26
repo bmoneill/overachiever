@@ -30,7 +30,7 @@
     <a
         class="game-card"
         href="{{ url_for('all_game_achievements', title_id=game.id) }}"
-        data-name="{{ game.name | lower }}"
+        data-name="{{ game.name | trim | lower }}"
         data-achievements="{{ game.achievement_count }}"
         data-platform="{{ game.platforms | join(' ') }}"
     >
