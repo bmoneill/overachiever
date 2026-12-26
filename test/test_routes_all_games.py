@@ -51,6 +51,20 @@ class TestAllGames:
         assert b"Halo Infinite" in response.data
         assert b"Portal 2" in response.data
 
+    def test_sorting_ignores_surrounding_whitespace(
+        self, client: FlaskClient, make_title, db_session
+    ) -> None:
+        """A leading space must not put a game at the top of the list."""
+        make_title(name=" Medal of Honor: Airborne ")
+        make_title(name="Halo Infinite")
+        db_session.commit()
+
+        page = client.get("/games").get_data(as_text=True)
+
+        halo = page.index('data-name="halo infinite"')
+        medal = page.index('data-name="medal of honor: airborne"')
+        assert halo < medal
+
 
 # ===================================================================
 # GET /games/title/<int:title_id>
