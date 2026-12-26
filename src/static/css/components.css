@@ -49,6 +49,10 @@
     max-width: 340px;
     margin-top: 0.7rem;
 }
+.share-progress {
+    margin-top: 0.4rem;
+    color: var(--oa-fg-muted);
+}
 .actions {
     display: flex;
     flex-wrap: wrap;
@@ -254,6 +258,10 @@
     width: 40px;
     min-height: 40px;
     padding: 0;
+}
+/* The display set above would otherwise override the hidden attribute. */
+.btn[hidden] {
+    display: none;
 }
 .btn:disabled {
     border-color: var(--oa-border);
@@ -483,6 +491,22 @@ select {
 .achievement.locked .score {
     color: var(--oa-fg-dim);
 }
+.share-menu summary {
+    list-style: none;
+}
+.share-menu summary::-webkit-details-marker {
+    display: none;
+}
+.share-menu[open] {
+    flex-basis: 100%;
+}
+.share-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
 .achievement-actions {
     display: flex;
     flex-wrap: wrap;

@@ -6,6 +6,7 @@ import re
 from types import SimpleNamespace
 from typing import Callable, Iterator
 from unittest.mock import MagicMock, patch
+from urllib.parse import unquote
 
 import pytest
 from flask.testing import FlaskClient
@@ -264,6 +265,27 @@ class TestPlayerPages:
 
         assert "In showcase" in _part(page, "Dragon Soul")
         assert "In showcase" not in _part(page, "Only Xbox")
+
+
+    def test_sharing(self, auth_client: FlaskClient, game, owner) -> None:
+        """Links lead to platforms where there is something to share."""
+        page = auth_client.get("/games/testuser/xbox/7").text
+        links = {
+            unquote(url).removeprefix("http://localhost")
+            for url in re.findall(r"sharer\.php\?u=([^\"]+)", page)
+        }
+        steam, xbox = "/share/testuser/steam/8", "/share/testuser/xbox/7"
+
+        assert links == {
+            # Two were unlocked on Steam, but only one on Xbox.
+            steam,
+            f"{steam}/achievement/{game.shared_steam.achievement_id}",
+            f"{steam}/achievement/{game.only_steam.achievement_id}",
+            f"{xbox}/achievement/{game.only_xbox.achievement_id}",
+        }
+        assert "completed 20% of SKYRIM (2/10 achievements) on Steam" in page
+        for link in links:
+            assert auth_client.get(link).status_code == 200
 
 
 class TestGuides:

@@ -1,0 +1,16 @@
+{# Menu for sharing progress. Import with {% import "_share_buttons.html" as sharing %}.
+   `links` is a ShareLinks from src/helpers/share.py. #}
+{% import "_macros.html" as ui %}
+
+{% macro share_menu(links, label="Share", small=false) %}
+{% set size = " btn-small" if small else "" %}
+<details class="share-menu">
+    <summary class="btn{{ size }}">{{ ui.icon("share") }} {{ label }}</summary>
+    <div class="share-options">
+        <a class="btn{{ size }}" href="{{ links.x_url }}" target="_blank" rel="noopener noreferrer">Post on X</a>
+        <a class="btn{{ size }}" href="{{ links.facebook_url }}" target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+        {# Shown by share.js where the browser can copy. #}
+        <button class="btn{{ size }}" type="button" data-copy="{{ links.text }}" hidden>Copy text</button>
+    </div>
+</details>
+{% endmacro %}

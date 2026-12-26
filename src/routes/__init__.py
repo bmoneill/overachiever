@@ -20,6 +20,7 @@ from . import (  # noqa: F401
     search,
     settings,
     settings_psn,
+    share,
     showcase,
     static,
     timeline,

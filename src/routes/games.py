@@ -34,6 +34,7 @@ from ..helpers.library_games import combine_library
 from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.safe_fetch import fetch_public_text
+from ..helpers.share import ShareLinks
 from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
@@ -50,6 +51,7 @@ from ._helpers import (
     get_user_by_username,
     get_user_or_abort,
 )
+from .share import achievement_share, completion_share
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -276,6 +278,32 @@ def _owned_titles(title: Title, user_id: int) -> list[Title]:
     return [t for t in titles if t.id in owned]
 
 
+def _share_best_completion(
+    username: str, titles: list[Title], achievements: list[Achievement]
+) -> ShareLinks:
+    """Return the links that share a game, on the platform with most progress.
+
+    Args:
+        username: The player.
+        titles: The titles of the game that the player has.
+        achievements: Their achievements, as returned by
+            :func:`load_title_achievements`.  At least one must be unlocked.
+    """
+    progress: list[tuple[Title, int, int]] = []
+    for title in titles:
+        own = [a for a in achievements if a.title_id == title.id]
+        # The library sync can learn of new achievements before they are
+        # saved, for instance if syncing the achievements failed.
+        total = max(len(own), title.total_achievements or 0)
+        progress.append((title, sum(a.unlocked for a in own), total))
+
+    title, unlocked, total = max(
+        progress, key=lambda entry: entry[1] / entry[2] if entry[2] else 0
+    )
+    platform = PLATFORM_ID_MAP.get(title.platform, "unknown")
+    return completion_share(username, platform, title, unlocked, total)
+
+
 @app.route("/games/<username>/<platform>/<title_id>")
 def game_achievements(username: str, platform: str, title_id: str):
     """Show unlocked and locked achievements for a specific game.
@@ -350,9 +378,29 @@ def game_achievements(username: str, platform: str, title_id: str):
         for achievement in achievements:
             achievement.pinned = not pinned_ids.isdisjoint(achievement.ids)
 
+    unlocked = [a for a in achievements if a.unlocked]
+
+    # Players can share their own progress once they have unlocked something.
+    game_share = None
+    achievement_shares = {}
+    if is_own_page and unlocked:
+        game_share = _share_best_completion(
+            target_user.username, titles, loaded
+        )
+        # Shared pages are about one platform: one it was unlocked on.
+        achievement_shares = {
+            a.source.id: achievement_share(
+                target_user.username,
+                a.source.platform,
+                a.source.title,
+                a.source,
+            )
+            for a in unlocked
+        }
+
     return render_template(
         "game_achievements.html",
-        unlocked=[a for a in achievements if a.unlocked],
+        unlocked=unlocked,
         locked=[a for a in achievements if not a.unlocked],
         game_name=db_title.name,
         username=target_user.username,
@@ -365,6 +413,8 @@ def game_achievements(username: str, platform: str, title_id: str):
         game_is_pinned=game_is_pinned,
         pinned_game_count=pinned_game_count,
         pinned_achievement_count=pinned_achievement_count,
+        game_share=game_share,
+        achievement_shares=achievement_shares,
     )
 
 
