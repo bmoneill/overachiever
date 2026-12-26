@@ -1,0 +1,33 @@
+{% import "_macros.html" as ui %}
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#131312" />
+        <title>{% block title %}Overachiever{% endblock %}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"
+        />
+        {% for sheet in ["tokens", "layout", "components", "pages"] %}
+        <link rel="stylesheet" href="{{ ui.asset('css/' + sheet + '.css') }}" />
+        {% endfor %}
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Skip to content</a>
+        {% include "_navbar.html" %}
+        <main class="page {% block page_class %}{% endblock %}" id="main">
+            {% block before_messages %}{% endblock %}
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="flash {{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+        {% include "_footer.html" %}
+        <script src="{{ ui.asset('js/nav.js') }}"></script>
+        {% block scripts %}{% endblock %}
+    </body>
+</html>

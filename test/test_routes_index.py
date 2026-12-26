@@ -7,6 +7,9 @@ to their timeline.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+import pytest
 from flask.testing import FlaskClient
 
 
@@ -65,3 +68,85 @@ class TestIndexRecentGuides:
         assert 'href="https://example.com/unique-guide-url"' in html
         assert ">https://example.com/unique-guide-url<" not in html
         assert 'class="guide-url"' not in html
+
+
+class TestIndexCommunityContent:
+    """Tests for the community sections shown to logged-out visitors."""
+
+    def test_shows_community_activity(
+        self,
+        client: FlaskClient,
+        make_user,
+        make_title,
+        make_achievement,
+        make_user_achievement,
+        make_user_title,
+    ) -> None:
+        """Unlocks, totals, popular games and rankings are all rendered."""
+        user = make_user(
+            username="alice", email_verified=True, achievement_count=1234
+        )
+        title = make_title(name="Halo Infinite")
+        achievement = make_achievement(
+            title=title, achievement_name="First Strike", rarity=1.5
+        )
+        make_user_title(user=user, title=title)
+        make_user_achievement(
+            user=user,
+            achievement=achievement,
+            time_unlocked="2025-01-01T00:00:00Z",
+        )
+
+        html = client.get("/").get_data(as_text=True)
+
+        for text in (
+            "Just unlocked",
+            "First Strike",
+            "Jan 1, 2025",
+            "1,234",
+            "Popular games",
+            "Halo Infinite",
+            "Rarest unlocks",
+            "1.5% of players",
+            "Top achievers",
+        ):
+            assert text in html
+        assert 'href="/profile/alice"' in html
+
+    def test_tiny_rarity_is_not_shown_as_zero(
+        self, client: FlaskClient, make_achievement, make_user_achievement
+    ) -> None:
+        """A rarity that rounds to 0.0% is worded instead."""
+        make_user_achievement(achievement=make_achievement(rarity=0.02))
+
+        html = client.get("/").get_data(as_text=True)
+
+        assert "Under 0.1% of players" in html
+
+    def test_empty_database_hides_sections(self, client: FlaskClient) -> None:
+        """A new installation shows no empty community sections."""
+        html = client.get("/").get_data(as_text=True)
+
+        for text in ("Just unlocked", "Popular games", "Rarest unlocks"):
+            assert text not in html
+
+    def test_escapes_player_supplied_text(
+        self, client: FlaskClient, make_user, make_user_achievement
+    ) -> None:
+        """Usernames are escaped in the feed."""
+        make_user_achievement(
+            user=make_user(username="<b>x</b>"),
+            time_unlocked="2025-01-01T00:00:00Z",
+        )
+
+        assert "<b>x</b>" not in client.get("/").get_data(as_text=True)
+
+    @pytest.mark.parametrize("allowed", [True, False])
+    def test_sign_up_follows_registration_setting(
+        self, client: FlaskClient, allowed: bool
+    ) -> None:
+        """The sign-up button only appears when registration is open."""
+        with patch("src.routes.index.ALLOW_REGISTRATION", allowed):
+            html = client.get("/").get_data(as_text=True)
+
+        assert ('href="/register"' in html) is allowed

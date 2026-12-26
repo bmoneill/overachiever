@@ -1,97 +1,49 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>
-            Search{% if query %}: {{ query }}{% endif %} — Overachiever
-        </title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .user-card {
-                display: flex;
-                align-items: center;
-                gap: 1rem;
-                background: var(--oa-surface);
-                border: 1px solid var(--oa-border);
-                border-left: 4px solid var(--oa-primary);
-                border-radius: 8px;
-                padding: 1rem;
-                margin-bottom: 0.5rem;
-                text-decoration: none;
-                color: var(--oa-fg);
-                transition:
-                    background 0.2s,
-                    border-color 0.2s;
-            }
-            .user-card:hover {
-                background: var(--oa-surface-hover);
-                border-color: var(--oa-border);
-                border-left-color: var(--oa-primary);
-            }
-            .user-info {
-                flex: 1;
-                min-width: 0;
-            }
-            .user-name {
-                font-weight: 600;
-                font-size: 1.05rem;
-                color: var(--oa-primary-light);
-                margin-bottom: 0.15rem;
-            }
-            .user-bio {
-                font-size: 0.85rem;
-                color: var(--oa-fg-muted);
-                line-height: 1.4;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-            .result-count {
-                font-size: 0.85rem;
-                color: var(--oa-fg-dim);
-                margin-bottom: 1rem;
-            }
-            .user-bio.empty {
-                color: var(--oa-fg-faint);
-                font-style: italic;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
-
-            <h1>🔍 User Search</h1>
-            {% if query %}
-            <p class="subtitle">Results for "{{ query }}"</p>
-            {% else %}
-            <p class="subtitle">Enter a username to search</p>
-            {% endif %} {% if query and results %}
-            <div class="result-count">
-                {{ results | length }} user{{ 's' if results | length != 1 else
-                '' }} found
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Search{% if query %}: {{ query }}{% endif %} — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block before_messages %}
+<header class="page-head">
+    <h1>Find a player</h1>
+</header>
+{% endblock %}
+{% block content %}
+<form
+    class="controls"
+    action="{{ url_for('user_search') }}"
+    method="GET"
+    role="search"
+>
+    <input
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Username"
+        aria-label="Username"
+    />
+    <button class="btn btn-primary" type="submit">Search</button>
+</form>
+{% if query and results %}
+<p class="achievement-count">
+    {{ results | length }} player{{ 's' if results | length != 1 }} found for
+    "{{ query }}"
+</p>
+<ul class="rows">
+    {% for user in results %}
+    <li class="row">
+        {{ ui.thumb(none, user.username, class="avatar") }}
+        <div class="row-main">
+            <div class="row-title">
+                <a href="{{ url_for('profile', username=user.username) }}"
+                    >{{ user.username }}</a
+                >
             </div>
-            {% for user in results %}
-            <a
-                class="user-card"
-                href="{{ url_for('profile', username=user.username) }}"
-            >
-                <div class="user-info">
-                    <div class="user-name">{{ user.username }}</div>
-                    {% if user.bio %}
-                    <div class="user-bio">{{ user.bio }}</div>
-                    {% else %}
-                    <div class="user-bio empty">No bio set</div>
-                    {% endif %}
-                </div>
-            </a>
-            {% endfor %} {% elif query %}
-            <p class="no-results">No users found matching "{{ query }}".</p>
-            {% endif %}
+            <p class="row-text one-line">{{ user.bio or "No bio yet" }}</p>
         </div>
-    </body>
-</html>
+    </li>
+    {% endfor %}
+</ul>
+{% elif query %}
+<p class="no-results">No users found matching "{{ query }}".</p>
+{% endif %}
+{% endblock %}

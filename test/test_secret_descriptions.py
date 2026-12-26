@@ -79,3 +79,33 @@ def test_other_descriptions_are_shown(
 
     assert "You won." in page
     assert 'data-desc="you won."' in page
+
+
+def test_locked_secret_is_hidden_and_unlocked_one_shown(
+    client: FlaskClient,
+    db_session,
+    make_user,
+    make_title,
+    make_achievement,
+    make_user_achievement,
+    make_user_title,
+) -> None:
+    """Only a player who unlocked a secret sees its real description."""
+    title = make_title(platform=PLATFORM_PSN, platform_title_id="T1")
+    achievement = make_achievement(
+        title=title,
+        description="The butler did it",
+        locked_description="Hidden trophy",
+    )
+    newbie, veteran = make_user(username="newbie"), make_user(username="veteran")
+    for user in (newbie, veteran):
+        make_user_title(user=user, title=title)
+    make_user_achievement(user=veteran, achievement=achievement)
+    db_session.commit()
+
+    locked = client.get("/games/newbie/psn/T1").get_data(as_text=True)
+    unlocked = client.get("/games/veteran/psn/T1").get_data(as_text=True)
+
+    assert "Hidden trophy" in locked
+    assert "butler" not in locked
+    assert "The butler did it" in unlocked

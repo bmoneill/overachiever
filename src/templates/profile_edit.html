@@ -1,78 +1,47 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Edit Profile – Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
-            <p class="subtitle">Edit Profile</p>
-
-            {% with messages = get_flashed_messages(with_categories=true) %} {%
-            for category, message in messages %}
-            <div class="{{ category }}">{{ message }}</div>
-            {% endfor %} {% endwith %}
-
-            <h2 class="section-title">Edit Profile</h2>
-
-            <form
-                method="POST"
-                action="{{ url_for('profile_edit', username=target_user.username) }}"
-            >
-                <div class="card">
-                    <div class="form-group">
-                        <label for="bio">Bio</label>
-                        <textarea
-                            id="bio"
-                            name="bio"
-                            placeholder="Tell people about yourself…"
-                            maxlength="500"
-                        >
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Edit profile — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block before_messages %}
+<a
+    class="breadcrumb"
+    href="{{ url_for('profile', username=target_user.username) }}"
+    >{{ ui.icon("back") }} Profile</a
+>
+<header class="page-head"><h1>Edit profile</h1></header>
+{% endblock %}
+{% block content %}
+<form
+    class="card"
+    method="POST"
+    action="{{ url_for('profile_edit', username=target_user.username) }}"
+>
+    <div class="field">
+        <label for="bio">Bio</label>
+        <textarea
+            id="bio"
+            name="bio"
+            placeholder="Tell people about yourself"
+            maxlength="500"
+        >
 {{ target_user.bio or '' }}</textarea
-                        >
-                    </div>
-
-                    <div class="checkbox-group">
-                        <input
-                            type="checkbox"
-                            id="display_gamertags"
-                            name="display_gamertags"
-                            {%
-                            if
-                            target_user.display_gamertags
-                            %}checked{%
-                            endif
-                            %}
-                        />
-                        <label for="display_gamertags"
-                            >Show linked gamertags on my profile</label
-                        >
-                    </div>
-                </div>
-
-                <div class="edit-actions">
-                    <a
-                        class="btn btn-outline"
-                        href="{{ url_for('profile', username=target_user.username) }}"
-                        >Cancel</a
-                    >
-                    <button class="btn btn-green" type="submit">
-                        Save Changes
-                    </button>
-                </div>
-            </form>
-
-            <a
-                class="back-link"
-                href="{{ url_for('profile', username=target_user.username) }}"
-                >← Back to Profile</a
-            >
-        </div>
-    </body>
-</html>
+        >
+    </div>
+    <label class="check">
+        <input
+            type="checkbox"
+            name="display_gamertags"
+            {% if target_user.display_gamertags %}checked{% endif %}
+        />
+        Show linked accounts on my profile
+    </label>
+    <div class="actions form-actions">
+        <button class="btn btn-primary" type="submit">Save changes</button>
+        <a
+            class="btn"
+            href="{{ url_for('profile', username=target_user.username) }}"
+            >Cancel</a
+        >
+    </div>
+</form>
+{% endblock %}

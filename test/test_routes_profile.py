@@ -75,7 +75,8 @@ class TestProfilePage:
         response = client.get("/profile/alice")
 
         assert response.status_code == 200
-        assert f"{progress or 0} / 10" in response.text
+        text = " ".join(response.text.split())
+        assert f"{progress or 0} of 10 achievements" in text
 
     def test_profile_nonexistent_user_aborts(
         self,

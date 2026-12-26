@@ -1,264 +1,52 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{{ game_name }} Guides — Overachiever</title>
-        <link
-            rel="stylesheet"
-            href="{{ url_for('static', filename='base.css') }}"
-        />
-        <style>
-            .section {
-                margin-bottom: 2.5rem;
-            }
-            .achievement-header {
-                font-size: 1.05rem;
-                color: var(--oa-fg);
-                margin-top: 1.5rem;
-                margin-bottom: 0.75rem;
-            }
-            .achievement-header .count {
-                color: var(--oa-fg-dim);
-                font-weight: normal;
-                font-size: 0.95rem;
-            }
-            .footer-back {
-                display: block;
-                text-align: center;
-                margin-top: 2.5rem;
-                color: var(--oa-primary);
-                text-decoration: none;
-                font-size: 0.95rem;
-            }
-            .footer-back:hover {
-                text-decoration: underline;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            {% include '_navbar.html' %}
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ game_name }} guides — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% set no_votes = {"up": 0, "down": 0, "user_vote": none} %}
+{% block before_messages %}
+<a class="breadcrumb" href="{{ url_for('public_guides_index') }}"
+    >{{ ui.icon("back") }} All guides</a
+>
+<header class="page-head">
+    <h1>{{ game_name }}</h1>
+    <p class="lede">
+        {{ ui.platform_icon(platform) }} Guides for
+        {{ ui.platform_name(platform) }}
+    </p>
+</header>
+{% endblock %}
+{% block content %}
+<section>
+    <h2 class="section-header">
+        Game guides <span class="count">{{ game_guides | length }}</span>
+    </h2>
+    {% for guide in game_guides %}
+    {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), is_authenticated) }}
+    {% else %}
+    <p class="no-results">No game-level guides yet.</p>
+    {% endfor %}
+</section>
 
-            <h1>🏆 {{ game_name }}</h1>
-            <p class="subtitle">Achievement Guides</p>
-            <a class="back-link" href="{{ url_for('public_guides_index') }}"
-                >&larr; Back to all guides</a
-            >
-
-            <div class="section">
-                <h2 class="section-header">
-                    📖 Game Guides
-                    <span class="count">({{ game_guides | length }})</span>
-                </h2>
-                {% if game_guides %} {% for guide in game_guides %} {% set r =
-                guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote":
-                none}) %}
-                <div class="guide-card">
-                    <a
-                        class="guide-title"
-                        href="{{ guide.url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ guide.title or guide.url }}</a
-                    >
-                    <a
-                        class="guide-url"
-                        href="{{ guide.url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ guide.url }}</a
-                    >
-                    {% if guide.description %}
-                    <div class="guide-description">{{ guide.description }}</div>
-                    {% endif %} {% if guide.note %}
-                    <div class="guide-note">Note: {{ guide.note }}</div>
-                    {% endif %}
-                    <div class="guide-author">
-                        Submitted by {{ guide.author }}
-                    </div>
-                    <div
-                        class="guide-rating-bar"
-                        data-guide-id="{{ guide.id }}"
-                    >
-                        <button
-                            class="rating-btn{% if r.user_vote == true %} active-up{% endif %}"
-                            data-value="true"
-                            {%
-                            if
-                            not
-                            is_authenticated
-                            %}disabled
-                            title="Log in to rate guides"
-                            {%
-                            endif
-                            %}
-                        >
-                            👍 <span class="up-count">{{ r.up }}</span>
-                        </button>
-                        <button
-                            class="rating-btn{% if r.user_vote == false %} active-down{% endif %}"
-                            data-value="false"
-                            {%
-                            if
-                            not
-                            is_authenticated
-                            %}disabled
-                            title="Log in to rate guides"
-                            {%
-                            endif
-                            %}
-                        >
-                            👎 <span class="down-count">{{ r.down }}</span>
-                        </button>
-                    </div>
-                </div>
-                {% endfor %} {% else %}
-                <p class="no-results">No game-level guides yet.</p>
-                {% endif %}
-            </div>
-
-            <div class="section">
-                <h2 class="section-header">🏅 Achievement Guides</h2>
-                {% if achievement_groups %} {% for group in achievement_groups
-                %}
-                <h3 class="achievement-header">
-                    🏅 {{ group.achievement_name }}
-                    <span class="count">({{ group.guides | length }})</span>
-                </h3>
-                {% if group.achievement_description %}
-                <p class="achievement-description-text">
-                    {{ group.achievement_description }}
-                </p>
-                {% endif %} {% for guide in group.guides %} {% set r =
-                guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote":
-                none}) %}
-                <div class="guide-card">
-                    <a
-                        class="guide-title"
-                        href="{{ guide.url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ guide.title or guide.url }}</a
-                    >
-                    <a
-                        class="guide-url"
-                        href="{{ guide.url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ guide.url }}</a
-                    >
-                    {% if guide.description %}
-                    <div class="guide-description">{{ guide.description }}</div>
-                    {% endif %} {% if guide.note %}
-                    <div class="guide-note">Note: {{ guide.note }}</div>
-                    {% endif %}
-                    <div class="guide-author">
-                        Submitted by {{ guide.author }} {% if guide.created_at
-                        %}
-                        <span class="guide-date"
-                            >· {{ guide.created_at[:10] }}</span
-                        >
-                        {% endif %}
-                    </div>
-                    <div
-                        class="guide-rating-bar"
-                        data-guide-id="{{ guide.id }}"
-                    >
-                        <button
-                            class="rating-btn{% if r.user_vote == true %} active-up{% endif %}"
-                            data-value="true"
-                            {%
-                            if
-                            not
-                            is_authenticated
-                            %}disabled
-                            title="Log in to rate guides"
-                            {%
-                            endif
-                            %}
-                        >
-                            👍 <span class="up-count">{{ r.up }}</span>
-                        </button>
-                        <button
-                            class="rating-btn{% if r.user_vote == false %} active-down{% endif %}"
-                            data-value="false"
-                            {%
-                            if
-                            not
-                            is_authenticated
-                            %}disabled
-                            title="Log in to rate guides"
-                            {%
-                            endif
-                            %}
-                        >
-                            👎 <span class="down-count">{{ r.down }}</span>
-                        </button>
-                    </div>
-                </div>
-                {% endfor %} {% endfor %} {% else %}
-                <p class="no-results">No achievement-specific guides yet.</p>
-                {% endif %}
-            </div>
-
-            <a class="footer-back" href="{{ url_for('public_guides_index') }}"
-                >&larr; Back to all guides</a
-            >
-        </div>
-
-        {% if is_authenticated %}
-        <script>
-            /**
-             * Guide rating: wire up thumbs-up / thumbs-down buttons.
-             * Sends a POST to /api/guides/<id>/rate with {"rating": true/false}.
-             * Updates counts and active state in place without a page reload.
-             */
-            document.querySelectorAll(".guide-rating-bar").forEach((bar) => {
-                const guideId = bar.dataset.guideId;
-                bar.querySelectorAll(".rating-btn").forEach((btn) => {
-                    btn.addEventListener("click", async () => {
-                        const value = btn.dataset.value === "true";
-                        try {
-                            const resp = await fetch(
-                                `/api/guides/${guideId}/rate`,
-                                {
-                                    method: "POST",
-                                    headers: {
-                                        "Content-Type": "application/json",
-                                    },
-                                    body: JSON.stringify({ rating: value }),
-                                },
-                            );
-                            if (!resp.ok) return;
-                            const data = await resp.json();
-
-                            // Update counts.
-                            bar.querySelector(".up-count").textContent =
-                                data.up;
-                            bar.querySelector(".down-count").textContent =
-                                data.down;
-
-                            // Update active styles.
-                            bar.querySelectorAll(".rating-btn").forEach((b) => {
-                                b.classList.remove("active-up", "active-down");
-                            });
-                            if (data.user_vote === true) {
-                                bar.querySelector(
-                                    '[data-value="true"]',
-                                ).classList.add("active-up");
-                            } else if (data.user_vote === false) {
-                                bar.querySelector(
-                                    '[data-value="false"]',
-                                ).classList.add("active-down");
-                            }
-                        } catch (e) {
-                            console.error("Rating failed:", e);
-                        }
-                    });
-                });
-            });
-        </script>
+<section class="section">
+    <h2 class="section-header">Achievement guides</h2>
+    {% for group in achievement_groups %}
+    <div class="guide-group">
+        <h3>
+            {{ group.achievement_name }}
+            <span class="count">({{ group.guides | length }})</span>
+        </h3>
+        {% if group.achievement_description %}
+        <p class="row-text">{{ group.achievement_description }}</p>
         {% endif %}
-    </body>
-</html>
+        {% for guide in group.guides %}
+        {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), is_authenticated) }}
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="no-results">No achievement-specific guides yet.</p>
+    {% endfor %}
+</section>
+{% endblock %}
+{% block scripts %}{% if is_authenticated %}
+<script src="{{ ui.asset('js/guide-rating.js') }}"></script>
+{% endif %}{% endblock %}

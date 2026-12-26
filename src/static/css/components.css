@@ -1,0 +1,606 @@
+/* Components shared by several pages. */
+
+/* ---------- Page heading ---------- */
+.breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 32px;
+    margin-bottom: 0.75rem;
+    color: var(--oa-fg-muted);
+    font-size: 0.92rem;
+    text-decoration: none;
+}
+.breadcrumb:hover {
+    color: var(--oa-fg);
+}
+.page-head {
+    margin-bottom: 1.75rem;
+}
+.page-head .lede {
+    margin-top: 0.4rem;
+    color: var(--oa-fg-muted);
+}
+.game-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.25rem;
+    margin-bottom: 1.75rem;
+}
+.game-head .thumb {
+    width: 88px;
+    height: 88px;
+    font-size: 2rem;
+}
+.game-head-text {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+.game-head .lede {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin-top: 0.4rem;
+    color: var(--oa-fg-muted);
+}
+.game-head .progress {
+    max-width: 340px;
+    margin-top: 0.7rem;
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+/* ---------- Sections ---------- */
+.section {
+    margin-top: 2.75rem;
+}
+.section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 1.3rem;
+}
+.section-header .count,
+.count {
+    color: var(--oa-fg-dim);
+    font-size: 0.95rem;
+    font-weight: 450;
+    font-stretch: 100%;
+    letter-spacing: 0;
+}
+.section-link {
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+.section-note {
+    margin: -0.5rem 0 1rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.9rem;
+}
+
+/* ---------- Panels and rows ---------- */
+.card {
+    padding: 1.25rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius);
+    background: var(--oa-surface);
+}
+.card + .card {
+    margin-top: 1rem;
+}
+.card-header {
+    margin-bottom: 0.9rem;
+    font-size: 1.05rem;
+}
+.rows {
+    padding: 0.25rem 1.25rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius);
+    background: var(--oa-surface);
+    list-style: none;
+}
+.row {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.9rem 0;
+}
+.row + .row {
+    border-top: 1px solid var(--oa-border);
+}
+.row-main {
+    flex: 1;
+    min-width: 0;
+}
+.row-title {
+    font-weight: 620;
+    line-height: 1.35;
+}
+.row-title a {
+    text-decoration: none;
+}
+.row-title a:hover {
+    text-decoration: underline;
+}
+.row-text {
+    color: var(--oa-fg-muted);
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+.row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.45rem;
+    margin-top: 0.15rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.87rem;
+}
+.row-meta a {
+    color: var(--oa-fg-muted);
+}
+
+/* ---------- Images ---------- */
+.thumb {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: var(--oa-radius-sm);
+    background: var(--oa-surface-hover);
+    color: var(--oa-fg-dim);
+    font-size: 1.25rem;
+    font-weight: 700;
+    object-fit: cover;
+    overflow: hidden;
+}
+.platform-icon {
+    display: inline-block;
+    flex: none;
+    width: 15px;
+    height: 15px;
+    opacity: 0.75;
+}
+.avatar {
+    border-radius: 50%;
+}
+
+/* ---------- Earned values ---------- */
+.score {
+    flex: none;
+    color: var(--oa-earned);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.rarity-rare {
+    color: var(--oa-earned);
+}
+.progress {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--oa-border-strong);
+    overflow: hidden;
+}
+.progress-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--oa-earned);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--oa-border-strong);
+    border-radius: var(--oa-radius-sm);
+    background: transparent;
+    color: var(--oa-fg);
+    font-size: 0.95rem;
+    font-weight: 620;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+.btn:hover {
+    border-color: var(--oa-control-border);
+    background: var(--oa-surface-hover);
+}
+.btn-primary {
+    border-color: var(--oa-primary);
+    background: var(--oa-primary);
+    color: var(--oa-on-primary);
+}
+.btn-primary:hover {
+    border-color: var(--oa-primary-hover);
+    background: var(--oa-primary-hover);
+}
+.btn-danger {
+    border-color: var(--oa-danger-border);
+    color: var(--oa-danger);
+}
+.btn-danger:hover {
+    border-color: var(--oa-danger);
+    background: var(--oa-danger-bg);
+}
+.btn-small {
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.87rem;
+}
+.btn-icon {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+}
+.btn:disabled {
+    border-color: var(--oa-border);
+    background: transparent;
+    color: var(--oa-fg-dim);
+    cursor: default;
+}
+
+/* ---------- Forms ---------- */
+/* :where() keeps these defaults easy to override from other rules. */
+:where(
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    select,
+    textarea
+) {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--oa-control-border);
+    border-radius: var(--oa-radius-sm);
+    background: var(--oa-surface-inset);
+}
+input:hover,
+select:hover,
+textarea:hover {
+    border-color: var(--oa-fg-dim);
+}
+::placeholder {
+    color: var(--oa-fg-dim);
+    opacity: 1;
+}
+input[type="checkbox"],
+input[type="radio"] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--oa-fg);
+}
+textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+select {
+    padding-right: 2.4rem;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23b9b6ac' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.85rem center;
+    background-repeat: no-repeat;
+    background-size: 12px;
+    cursor: pointer;
+}
+.field {
+    display: grid;
+    gap: 0.4rem;
+}
+.field + .field,
+.field + .check,
+.form-stack > * + * {
+    margin-top: 1.1rem;
+}
+.field label,
+.field legend {
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    cursor: pointer;
+}
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+}
+.inline-form .field {
+    flex: 1 1 220px;
+    margin: 0;
+}
+
+/* ---------- Search, sort and filter bar ---------- */
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+.controls input {
+    flex: 1 1 260px;
+    width: auto;
+}
+.controls select {
+    flex: 0 1 200px;
+    width: auto;
+}
+@media (max-width: 600px) {
+    .controls input {
+        flex-basis: 100%;
+    }
+    .controls select {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+
+/* ---------- Messages ---------- */
+.flash {
+    margin-bottom: 1.25rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--oa-border-strong);
+    border-radius: var(--oa-radius-sm);
+    background: var(--oa-surface);
+}
+.flash.error {
+    border-color: var(--oa-danger-border);
+    background: var(--oa-danger-bg);
+    color: var(--oa-danger);
+}
+.flash.warning {
+    border-color: var(--oa-earned);
+}
+.no-results {
+    padding: 2.5rem 1.25rem;
+    border: 1px dashed var(--oa-border-strong);
+    border-radius: var(--oa-radius);
+    color: var(--oa-fg-muted);
+    text-align: center;
+}
+
+/* ---------- Game cards ---------- */
+.games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 0.9rem;
+}
+.game-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+    padding: 0.85rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius);
+    background: var(--oa-surface);
+    text-decoration: none;
+}
+.game-card:hover {
+    border-color: var(--oa-border-strong);
+    background: var(--oa-surface-hover);
+}
+.game-card.hidden {
+    display: none;
+}
+.game-card .thumb {
+    width: 72px;
+    height: 72px;
+    font-size: 1.6rem;
+}
+.game-info {
+    flex: 1;
+    min-width: 0;
+}
+.game-name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 620;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.game-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.45rem;
+    margin-top: 0.3rem;
+    color: var(--oa-fg-muted);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+}
+.game-card .progress {
+    margin-top: 0.55rem;
+}
+.games-grid > .no-results {
+    grid-column: 1 / -1;
+}
+
+/* ---------- Achievements ---------- */
+.achievement-count {
+    margin-bottom: 0.75rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.92rem;
+}
+.achievement-list > .section-header {
+    justify-content: flex-start;
+    margin: 2rem 0 0.9rem;
+}
+.achievement-list {
+    scroll-margin-top: calc(var(--oa-header) + 1rem);
+}
+.achievement {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+    padding: 1rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius);
+    background: var(--oa-surface);
+}
+.achievement .thumb {
+    width: 60px;
+    height: 60px;
+}
+.achievement.locked {
+    background: transparent;
+}
+.achievement.locked .thumb {
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+.achievement.locked .row-title {
+    color: var(--oa-fg-muted);
+}
+.achievement.locked .score {
+    color: var(--oa-fg-dim);
+}
+.achievement-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+}
+
+/* ---------- Guides ---------- */
+.guide-card {
+    margin-bottom: 0.6rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius);
+    background: var(--oa-surface);
+}
+.guide-title {
+    font-size: 1.05rem;
+    font-weight: 620;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.guide-url {
+    display: block;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    color: var(--oa-fg-dim);
+    font-size: 0.87rem;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.guide-url:hover {
+    text-decoration: underline;
+}
+.guide-description {
+    display: -webkit-box;
+    margin-top: 0.45rem;
+    overflow: hidden;
+    color: var(--oa-fg-muted);
+    font-size: 0.94rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.guide-note {
+    margin-top: 0.6rem;
+    font-size: 0.94rem;
+}
+.guide-context {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+}
+.guide-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+    margin-top: 0.5rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.87rem;
+}
+.guide-rating-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+}
+.rating-btn {
+    font-variant-numeric: tabular-nums;
+}
+.rating-btn.active-up {
+    border-color: var(--oa-earned);
+    color: var(--oa-earned);
+}
+.rating-btn.active-down {
+    border-color: var(--oa-danger);
+    color: var(--oa-danger);
+}
+.checklist {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+    list-style: none;
+}
+.checklist label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 40px;
+}
+
+/* ---------- Pagination ---------- */
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+.pagination-info {
+    color: var(--oa-fg-muted);
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.guide-group + .guide-group {
+    margin-top: 1.75rem;
+}
+.guide-group .guide-card:first-of-type {
+    margin-top: 0.75rem;
+}
+.one-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.plain-link {
+    text-decoration: none;
+}
+.plain-link:hover {
+    text-decoration: underline;
+}
+.form-actions {
+    margin-top: 1.5rem;
+}
+.rows + .rows {
+    margin-top: 0.9rem;
+}
+.row-progress {
+    max-width: 320px;
+    margin-top: 0.45rem;
+}
