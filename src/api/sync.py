@@ -25,12 +25,12 @@ from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
 
 from ..helpers.image_cache import try_get_image_path
+from ..helpers.manual_icons import is_manual_icon
 from ..helpers.platform import (
     PLATFORM_PSN,
     PLATFORM_STEAM,
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
-    steam_header_url,
 )
 from ..helpers.transactions import save, update_row
 from ..models import db
@@ -139,7 +139,9 @@ def _sync_achievements(
                 locked_description=ach.locked_description or None,
                 gamerscore=ach.gamerscore,
                 rarity=ach.rarity,
-                image_url=image_url,
+                image_url=(
+                    None if is_manual_icon(db_ach.image_url) else image_url
+                ),
             )
 
         user_ach = unlocks.get(db_ach.id)
@@ -303,7 +305,10 @@ def _sync_steam_games(user: User) -> None:
             LibraryEntry(
                 platform_title_id=appid,
                 name=game.get("name"),
-                image_path=try_get_image_path(steam_header_url(appid)),
+                image_path=try_get_image_path(
+                    "https://cdn.cloudflare.steamstatic.com/steam/apps/"
+                    f"{appid}/header.jpg"
+                ),
                 total_achievements=total,
                 current_achievements=current,
                 progress_percentage=progress,

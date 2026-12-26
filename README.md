@@ -122,7 +122,8 @@ To enable registration, change `ALLOW_REGISTRATION` to `true` in your
 ## Missing Icons
 
 Some icons cannot be retrieved from the platform APIs, notably Xbox 360
-achievement icons. Import them with an image URL or a local file:
+achievement icons. Import them with an image URL or a local file. Syncs keep
+imported icons; import again to change one.
 
 ```shell
 python -m scripts.import_icon game <game_id> <url_or_file>

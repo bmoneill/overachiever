@@ -21,9 +21,3 @@ X360_MEDIA_TYPES = {
     "Xbox360Game",
     "XboxArcadeGame"
 }
-
-
-def steam_header_url(appid: str) -> str:
-    """Return the usual address of a Steam game's header image."""
-    base = "https://cdn.cloudflare.steamstatic.com/steam/apps"
-    return f"{base}/{appid}/header.jpg"
