@@ -12,6 +12,7 @@ import queue
 import socket
 import threading
 import time
+from urllib.parse import urlsplit
 
 import requests
 from flask import url_for
@@ -19,6 +20,10 @@ from flask import url_for
 IMAGE_CACHE_DIR = os.path.join(os.path.dirname(__file__), "..", "static", "img")
 DOWNLOAD_THREADS = 4
 RETRY_AFTER = 60 * 60  # 1 hour
+# Seconds without an answer after which an immediate download gives up.
+FETCH_TIMEOUT = 5
+# How long immediate downloads avoid a server that could not be reached.
+OUTAGE_PAUSE = 5 * 60  # 5 minutes
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +33,10 @@ _lock = threading.Lock()
 # waiting, or that failed, from being requested again on every page view.
 _requested: dict[str, float] = {}
 _threads: list[threading.Thread] = []
+# When an immediate download of a path last failed.
+_failed: dict[str, float] = {}
+# When an immediate download last could not reach a server, by host.
+_unreachable: dict[str, float] = {}
 
 
 def get_image_path(image_url: str) -> str:
@@ -50,6 +59,68 @@ def get_image_path(image_url: str) -> str:
         _request_download(image_url, target_path)
 
     return url_for("static", filename=f"img/{url_hash}")
+
+
+def _target_path(image_url: str) -> str:
+    """Return the path of the file that an image is cached in."""
+    url_hash = hashlib.sha256(image_url.encode()).hexdigest()
+    return f"{IMAGE_CACHE_DIR}/{url_hash}"
+
+
+def _is_recent(moment: float | None, seconds: float) -> bool:
+    """Return whether ``moment`` is less than ``seconds`` ago."""
+    return moment is not None and time.monotonic() - moment < seconds
+
+
+def check_image(image_url: str) -> bool | None:
+    """
+    Return whether an image is available, without downloading anything.
+
+    An image that could not be downloaded, or whose server could not be
+    reached, counts as unavailable for a while.
+
+    :return: ``None`` if only a download can tell.
+    """
+    target_path = _target_path(image_url)
+    if os.path.exists(target_path):
+        return True
+
+    with _lock:
+        failed = _failed.get(target_path)
+        unreachable = _unreachable.get(urlsplit(image_url).netloc)
+    if _is_recent(failed, RETRY_AFTER) or _is_recent(unreachable, OUTAGE_PAUSE):
+        return False
+    return None
+
+
+def fetch_image(image_url: str) -> bool:
+    """
+    Cache an image now and return whether it is available.
+
+    For images that may not exist.  A failed download is not attempted again
+    for a while.  If the server cannot be reached, none of its images are.
+    """
+    # Checked again here, because the answer may have changed while the
+    # download was waiting for its turn.
+    known = check_image(image_url)
+    if known is not None:
+        return known
+
+    target_path = _target_path(image_url)
+    try:
+        _download(image_url, target_path, FETCH_TIMEOUT)
+    except (requests.ConnectionError, requests.Timeout) as exc:
+        host = urlsplit(image_url).netloc
+        log.warning("Could not reach image server %s: %s", host, exc)
+        with _lock:
+            _unreachable[host] = time.monotonic()
+        return False
+    except (OSError, requests.RequestException) as exc:
+        log.warning("Could not cache image %s: %s", image_url, exc)
+        with _lock:
+            _failed[target_path] = time.monotonic()
+        return False
+    return True
 
 
 def _request_download(image_url: str, target_path: str) -> None:
@@ -86,18 +157,20 @@ def _download_forever() -> None:
             _downloads.task_done()
 
 
-def _download(image_url: str, target_path: str) -> None:
+def _download(image_url: str, target_path: str, timeout: float = 10) -> None:
     """
     Download an image and hand it to the image compressor.
 
     The file appears under its final name only once it is complete.  A failed
     download therefore never leaves an empty or partial image in the cache.
+
+    :param timeout: How many seconds the server may take to respond.
     """
     os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
     partial_path = f"{target_path}.{os.getpid()}-{threading.get_ident()}"
 
     try:
-        with requests.get(image_url, stream=True, timeout=10) as response:
+        with requests.get(image_url, stream=True, timeout=timeout) as response:
             response.raise_for_status()
             with open(partial_path, "wb") as file:
                 for block in response.iter_content(8192):

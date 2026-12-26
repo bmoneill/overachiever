@@ -109,6 +109,19 @@ def mock_image_cache() -> Generator:
 
 
 @pytest.fixture(autouse=True)
+def _no_x360_downloads() -> Generator:
+    """Report that no Xbox 360 icon exists, without contacting Xbox.
+
+    The icons that happen to be cached on this computer are ignored as well.
+    """
+    with (
+        patch("src.helpers.x360_icons.check_image", return_value=None),
+        patch("src.helpers.x360_icons.fetch_image", return_value=False),
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _mock_mail_client() -> Generator:
     """Make sure that no test sends an actual email."""
     with patch("src.helpers.email._get_client"):

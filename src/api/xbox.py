@@ -9,6 +9,7 @@ import requests
 
 from ..helpers.image_cache import get_image_path
 from ..helpers.platform import PLATFORM_XBOX, X360_MEDIA_TYPES
+from ..helpers.x360_icons import fill_x360_icons
 from .achievement_api import (
     AchievementAPI,
     AchievementAPIError,
@@ -166,6 +167,9 @@ class XboxAchievementAPI(AchievementAPI):
         )
 
         if self.is_x360:
+            fill_x360_icons(
+                title_id, raw + title_content.get("achievements", [])
+            )
             player = [_normalize_x360_achievement(a) for a in raw]
             title = [
                 _normalize_x360_achievement(a)
