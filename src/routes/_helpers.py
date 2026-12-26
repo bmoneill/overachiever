@@ -1,21 +1,18 @@
 """Shared route helpers and constants."""
 
-import os
-
 from flask import abort, flash, redirect, url_for
 
 from .. import login_manager
+from ..config import env_flag
 from ..helpers.platform import PLATFORM_NAME_MAP
 from ..models import db
+from ..models.title import Title
 from ..models.user import User
 
-ALLOW_REGISTRATION = os.environ.get(
-    "ALLOW_REGISTRATION", "true"
-).lower() not in (
-    "false",
-    "0",
-    "no",
-)
+ALLOW_REGISTRATION: bool = env_flag("ALLOW_REGISTRATION", default=False)
+
+# The largest ID that fits into the database.
+MAX_ID: int = 2**63 - 1
 
 
 def get_platform_or_abort(platform: str, redirect_to: str = "my_games") -> int:
@@ -33,6 +30,15 @@ def get_user_or_abort(username: str, redirect_to: str = "my_games") -> User:
         flash("User not found.", "error")
         abort(redirect(url_for(redirect_to)))
     return user
+
+
+def get_title_or_abort(platform_id: int, title_id: str) -> Title:
+    """Return the title with the given platform ID, or abort if not found."""
+    title = Title.find_by_platform(platform_id, title_id)
+    if title is None:
+        flash("Game not found.", "error")
+        abort(redirect(url_for("all_games")))
+    return title
 
 
 @login_manager.user_loader

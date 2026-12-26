@@ -10,6 +10,7 @@ from ..api.steam import SteamProfileAPI
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..api.xbox import XboxProfileAPI
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.transactions import save
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.pinned_achievement import PinnedAchievement
@@ -84,7 +85,8 @@ def profile(username: str):
         ut = UserTitle.query.filter_by(
             user_id=target_user.id, title_id=pg.title_id
         ).first()
-        pg.current_achievements = ut.current_achievements if ut else 0
+        # The progress is None if the platform did not report it.
+        pg.current_achievements = (ut and ut.current_achievements) or 0
 
     recent_achievements = (
         UserAchievement.query.join(
@@ -104,6 +106,25 @@ def profile(username: str):
         .order_by(PinnedAchievement.id)
         .all()
     )
+
+    # Achievements can be pinned without having been unlocked.
+    unlocked_ids = {
+        achievement_id
+        for (achievement_id,) in UserAchievement.query.with_entities(
+            UserAchievement.achievement_id
+        ).filter(
+            UserAchievement.user_id == target_user.id,
+            UserAchievement.achievement_id.in_(
+                [pin.achievement_id for pin in pinned_achievements]
+            ),
+        )
+    }
+    for pin in pinned_achievements:
+        pin.description = (
+            pin.achievement.description
+            if pin.achievement_id in unlocked_ids
+            else pin.achievement.description_when_locked
+        )
 
     achievement_count = target_user.achievement_count or 0
 
@@ -162,15 +183,14 @@ def follow_user(username: str):
         flash("You cannot follow yourself.", "error")
         return redirect(url_for("profile", username=username))
 
-    existing = UserFollow.query.filter_by(
-        follower_id=current_user.id, followed_id=target_user.id
-    ).first()
-    if not existing:
-        follow = UserFollow(
-            follower_id=current_user.id, followed_id=target_user.id
-        )
-        db.session.add(follow)
-        db.session.commit()
+    ids = {"follower_id": current_user.id, "followed_id": target_user.id}
+
+    def write() -> None:
+        """Follow the user unless that is already the case."""
+        if UserFollow.query.filter_by(**ids).first() is None:
+            db.session.add(UserFollow(**ids))
+
+    save(write)
 
     return redirect(url_for("profile", username=username))
 

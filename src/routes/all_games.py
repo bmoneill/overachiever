@@ -4,13 +4,14 @@ Provides two public endpoints:
 
 * ``GET /games`` – lists every :class:`~src.models.title.Title` in the
   database together with guide and achievement counts.
-* ``GET /games/<int:title_id>`` – shows all achievements for a single
+* ``GET /games/title/<int:title_id>`` – shows all achievements for a single
   title, with per-achievement guide availability.
 """
 
 from typing import Union
 
 from flask import flash, redirect, render_template, url_for
+from sqlalchemy import func
 from werkzeug.wrappers import Response
 
 from .. import app
@@ -19,6 +20,7 @@ from ..helpers.platform import PLATFORM_ID_MAP, PLATFORM_XBOX
 from ..models.achievement import Achievement
 from ..models.guide import Guide
 from ..models.title import Title
+from ._helpers import MAX_ID
 
 # ---------------------------------------------------------------------------
 # GET /games  –  list every title in the database
@@ -42,33 +44,36 @@ def all_games() -> str:
         Rendered HTML string.
     """
 
-    titles: list[Title] = Title.query.all()
+    # Counted by the database, since there can be thousands of titles.
+    guide_counts: dict[tuple[int, str], int] = {
+        (platform_id, title_id): count
+        for platform_id, title_id, count in Guide.query.with_entities(
+            Guide.platform_id, Guide.title_id, func.count()
+        ).group_by(Guide.platform_id, Guide.title_id)
+    }
+    achievement_counts: dict[int, int] = {
+        title_id: count
+        for title_id, count in Achievement.query.with_entities(
+            Achievement.title_id, func.count()
+        ).group_by(Achievement.title_id)
+    }
 
-    games: list[dict[str, object]] = []
-    for title in titles:
-        guide_count: int = Guide.query.filter_by(
-            platform_id=title.platform, title_id=str(title.platform_title_id)
-        ).count()
-
-        achievement_count: int = Achievement.query.filter_by(
-            title_id=title.id
-        ).count()
-
-        platform_slug: str = PLATFORM_ID_MAP.get(title.platform, "unknown")
-
-        games.append(
-            {
-                "id": title.id,
-                "name": title.name,
-                "platform": title.platform,
-                "platform_slug": platform_slug,
-                "platform_title_id": title.platform_title_id,
-                "image_url": title.image_url,
-                "media_type": title.media_type,
-                "guide_count": guide_count,
-                "achievement_count": achievement_count,
-            }
-        )
+    games: list[dict[str, object]] = [
+        {
+            "id": title.id,
+            "name": title.name,
+            "platform": title.platform,
+            "platform_slug": PLATFORM_ID_MAP.get(title.platform, "unknown"),
+            "platform_title_id": title.platform_title_id,
+            "image_url": title.image_url,
+            "media_type": title.media_type,
+            "guide_count": guide_counts.get(
+                (title.platform, title.platform_title_id), 0
+            ),
+            "achievement_count": achievement_counts.get(title.id, 0),
+        }
+        for title in Title.query
+    ]
 
     games.sort(key=lambda g: str(g["name"] or "").lower())
 
@@ -76,11 +81,11 @@ def all_games() -> str:
 
 
 # ---------------------------------------------------------------------------
-# GET /games/<int:title_id>  –  achievements for a single title
+# GET /games/title/<int:title_id>  –  achievements for a single title
 # ---------------------------------------------------------------------------
 
 
-@app.route("/games/<int:title_id>")
+@app.route(f"/games/title/<int(max={MAX_ID}):title_id>")
 def all_game_achievements(title_id: int) -> Union[str, Response]:
     """Render all achievements for the title identified by *title_id*.
 
@@ -114,9 +119,18 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
         resolve_xbox_icon_fallbacks(achievements)
 
     # Attach per-achievement guide counts ----------------------------------
+    guide_counts: dict[int, int] = {
+        achievement_id: count
+        for achievement_id, count in Guide.query.with_entities(
+            Guide.achievement_id, func.count()
+        )
+        .join(Guide.achievement)
+        .filter(Achievement.title_id == title.id)
+        .group_by(Guide.achievement_id)
+    }
     for achievement in achievements:
-        achievement.guide_count = (  # type: ignore[attr-defined]
-            Guide.query.filter_by(achievement_id=achievement.id).count()
+        achievement.guide_count = guide_counts.get(  # type: ignore[attr-defined]
+            achievement.id, 0
         )
 
     platform_slug: str = PLATFORM_ID_MAP.get(title.platform, "unknown")

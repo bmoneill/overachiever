@@ -1,6 +1,6 @@
 /**
- * OAPagination – reusable client-side pagination, filtering, sorting,
- * and lazy image loading engine for OverAchiever.
+ * OAPagination – reusable client-side pagination, filtering, and sorting
+ * engine for OverAchiever.
  *
  * Every paginated page calls this once with a configuration object.
  * The function wires up all event listeners and performs an initial
@@ -139,20 +139,6 @@ function OAPagination(opts) {
             card.classList.remove(hiddenClass);
         } else {
             card.style.display = "";
-        }
-    }
-
-    /**
-     * Swap every ``data-src`` attribute to ``src`` inside *card* so
-     * that the browser actually downloads the image.  Once activated
-     * the ``data-src`` attribute is removed so the swap is a no-op on
-     * subsequent renders.
-     */
-    function activateImages(card) {
-        var imgs = card.querySelectorAll("img[data-src]");
-        for (var i = 0; i < imgs.length; i++) {
-            imgs[i].setAttribute("src", imgs[i].getAttribute("data-src"));
-            imgs[i].removeAttribute("data-src");
         }
     }
 
@@ -337,7 +323,6 @@ function OAPagination(opts) {
                     for (var j = 0; j < groupPage[key].length; j++) {
                         container.appendChild(groupPage[key][j]);
                         showCard(groupPage[key][j]);
-                        activateImages(groupPage[key][j]);
                     }
                 } else {
                     headerEl.style.display = "none";
@@ -364,7 +349,6 @@ function OAPagination(opts) {
 
             for (i = 0; i < pageCards.length; i++) {
                 showCard(pageCards[i]);
-                activateImages(pageCards[i]);
             }
         }
 

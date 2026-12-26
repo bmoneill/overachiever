@@ -6,7 +6,7 @@
 <header class="page-head"><h1>Log in</h1></header>
 {% endblock %}
 {% block content %}
-<form class="form-stack" method="POST" action="{{ url_for('login') }}">
+<form class="form-stack" method="POST" action="{{ url_for('login', next=next_page) }}">
     <div class="field">
         <label for="username">Username</label>
         <input

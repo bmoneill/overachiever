@@ -2,10 +2,15 @@
 
 from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .. import app
-from ..helpers.email import send_verification_email
+from ..helpers.email import (
+    reserve_verification_email,
+    send_verification_email,
+)
+from ..helpers.usernames import USERNAME_RULES, is_valid_username
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.user import User
@@ -38,6 +43,10 @@ def register():
             flash("Please fill in all fields.", "error")
             return redirect(url_for("register"))
 
+        if not is_valid_username(username):
+            flash(USERNAME_RULES, "error")
+            return redirect(url_for("register"))
+
         existing = User.query.filter(
             db.or_(User.username == username, User.email == email)
         ).first()
@@ -52,8 +61,14 @@ def register():
             email_verified=False,
         )
         db.session.add(new_user)
-        # Flush to obtain new_user.id before committing.
-        db.session.flush()
+        try:
+            # Flush to obtain new_user.id before committing.
+            db.session.flush()
+        except IntegrityError:
+            # Another request was faster, e.g. because of a double click.
+            db.session.rollback()
+            flash("Username or email is already taken.", "error")
+            return redirect(url_for("register"))
 
         token_record = EmailVerificationToken.create_for_user(new_user.id)
         db.session.commit()
@@ -62,9 +77,15 @@ def register():
             "verify_email", token=token_record.token, _external=True
         )
 
-        try:
-            send_verification_email(email, username, verify_url)
-        except Exception:
+        email_sent = False
+        if reserve_verification_email(email):
+            try:
+                send_verification_email(email, username, verify_url)
+                email_sent = True
+            except Exception:
+                app.logger.exception("Could not send verification email")
+
+        if not email_sent:
             # Don't block registration if the email send fails; the user can
             # request a resend from the holding page.
             flash(

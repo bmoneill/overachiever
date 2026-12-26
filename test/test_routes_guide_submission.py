@@ -14,6 +14,14 @@ GAME_URL = "/games/testuser/xbox/500/guides"
 ACHIEVEMENT_URL = "/games/testuser/xbox/500/achievement/1/guides"
 
 
+@pytest.fixture(autouse=True)
+def existing_achievement(db_session, make_title, make_achievement) -> None:
+    """Create the game and achievement that the URLs refer to."""
+    title = make_title(platform=1, platform_title_id="500")
+    make_achievement(title=title, achievement_id="1")
+    db_session.commit()
+
+
 @pytest.fixture()
 def mock_fetch() -> Generator[MagicMock, None, None]:
     """Replace the metadata fetch so no network request is made."""

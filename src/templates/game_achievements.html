@@ -28,7 +28,7 @@
         <div class="achievement-actions">
             <a
                 class="btn btn-small"
-                href="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=a.achievement_id, game_name=game_name, achievement_name=a.name, achievement_description=description, media_type=media_type) }}"
+                href="{{ url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=a.achievement_id) }}"
                 >{{ ui.icon("book") }} Guides</a
             >
             {% if unlocked and is_own_page %}
@@ -48,7 +48,7 @@
                 <input
                     type="hidden"
                     name="redirect_url"
-                    value="{{ request.url }}"
+                    value="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id) }}"
                 />
                 <button class="btn btn-small" type="submit">
                     {{ ui.icon("star") }} Showcase
@@ -84,7 +84,7 @@
     <div class="actions">
         <a
             class="btn"
-            href="{{ url_for('game_guides', username=username, platform=platform, title_id=title_id, game_name=game_name, media_type=media_type) }}"
+            href="{{ url_for('game_guides', username=username, platform=platform, title_id=title_id) }}"
             >{{ ui.icon("book") }} Guides</a
         >
         {% if is_own_page %} {% if game_is_pinned %}
@@ -97,7 +97,7 @@
         <form method="POST" action="{{ url_for('showcase_add_game') }}">
             <input type="hidden" name="platform_id" value="{{ platform_id }}" />
             <input type="hidden" name="title_id" value="{{ title_id }}" />
-            <input type="hidden" name="redirect_url" value="{{ request.url }}" />
+            <input type="hidden" name="redirect_url" value="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id) }}" />
             <button class="btn" type="submit">
                 {{ ui.icon("star") }} Add to showcase
             </button>

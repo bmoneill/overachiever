@@ -5,6 +5,7 @@ from datetime import datetime
 
 from flask import render_template
 from flask_login import current_user, login_required
+from sqlalchemy.orm import contains_eager
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
@@ -37,6 +38,12 @@ def timeline():
             Achievement, UserAchievement.achievement_id == Achievement.id
         )
         .join(User, UserAchievement.user_id == User.id)
+        .options(
+            contains_eager(UserAchievement.achievement).joinedload(
+                Achievement.title
+            ),
+            contains_eager(UserAchievement.user),
+        )
         .filter(UserAchievement.user_id.in_(followed_ids))
         .filter(UserAchievement.time_unlocked.isnot(None))
         .order_by(UserAchievement.time_unlocked.desc())

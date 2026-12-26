@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 import requests
-from psn_fakes import ACCOUNT_ID, TITLE_ID, FakePSN
+from psn_fakes import ACCOUNT_ID, TITLE_ID, FakePSN, connected_psn
 
 from src.api import psn, psn_client
 from src.api.achievement_api import AchievementAPIError
@@ -112,22 +112,10 @@ def _handler(path: str, query: dict[str, list[str]]) -> tuple[int, Any]:
 
 
 @pytest.fixture(autouse=True)
-def server() -> Generator[FakePSN]:
+def server(db_session) -> Generator[FakePSN]:
     """Run each test with a new client connected to a fake PSN."""
     fake = FakePSN(_handler)
-    create = psn_client._create_psnawp
-
-    def create_with_fake(npsso: str):
-        """Create the usual client, then swap its transport."""
-        psnawp = create(npsso)
-        psnawp.authenticator.request_builder.session.mount("https://", fake)
-        return psnawp
-
-    with (
-        patch.object(psn_client, "PSN_NPSSO", "token"),
-        patch.object(psn_client, "_create_psnawp", create_with_fake),
-        patch.object(psn, "psn_client", psn_client.PSNClient()),
-    ):
+    with connected_psn(fake):
         yield fake
 
 
@@ -232,6 +220,26 @@ class TestPSNProfileAPI:
         with pytest.raises(ProfileAPIError):
             PSNProfileAPI().get_user_profile(ACCOUNT_ID)
 
+    def test_about_me_is_not_cached(self, server: FakePSN) -> None:
+        """A change must be found although the profile is cached."""
+        text = "old"
+        server.handler = lambda path, query: (200, {"aboutMe": text})
+        api = PSNProfileAPI()
+
+        api.get_user_profile(ACCOUNT_ID)
+        text = "new"
+
+        assert api.get_about_me(ACCOUNT_ID) == "new"
+
+    def test_refusal_is_a_profile_error(self, server: FakePSN) -> None:
+        """Pages only expect this type, and would fail with any other."""
+        with (
+            patch.object(psn_client, "MAX_VISITOR_REQUESTS_PER_WINDOW", 0),
+            pytest.raises(ProfileAPIError, match="Too many requests"),
+        ):
+            PSNProfileAPI().get_user_profile(ACCOUNT_ID)
+        assert server.calls == []
+
 
 class TestPSNSync:
     """Tests for syncing PSN data to the database."""
@@ -290,6 +298,26 @@ class TestPSNSync:
         sync_user_games(user)
         assert title.image_url is not None
 
+    def test_sync_query_count(self, make_user, record_queries, server) -> None:
+        """Large libraries should not need a query for every game."""
+        user = make_user(psn_id=ACCOUNT_ID)
+        db.session.commit()
+        titles = [
+            _title(f"NPWR{i:05}_00", f"Game {i}", "trophy") for i in range(50)
+        ]
+
+        server.handler = lambda path, query: (
+            200,
+            {"trophyTitles": titles, "totalItemCount": 50},
+        )
+
+        assert sync_user_games(user) == []
+        with record_queries() as queries:
+            assert sync_user_games(user) == []
+
+        assert UserTitle.query.count() == 50
+        assert len(queries) <= 8
+
     def test_sync_games_reports_errors(self, make_user, server) -> None:
         """A PSN failure should be returned with its platform name."""
         server.handler = lambda path, query: (403, {})
@@ -308,9 +336,7 @@ class TestPSNSync:
         sync_user_games(user)
         server.calls.clear()
 
-        sync_title_achievements(
-            user, PLATFORM_PSN, TITLE_ID, media_type="trophy2"
-        )
+        sync_title_achievements(user, PLATFORM_PSN, TITLE_ID)
 
         assert server.calls[0][1]["npServiceName"] == ["trophy"]
         unlocked, locked = load_title_achievements(
@@ -330,6 +356,7 @@ class TestPSNSync:
         sync_title_achievements(earner, PLATFORM_PSN, TITLE_ID)
         auth_user.psn_id = ACCOUNT_ID
         db.session.commit()
+        sync_user_games(auth_user)
 
         def nothing_earned(path: str, query: dict) -> tuple[int, Any]:
             """Answer as PSN does for a user with no trophies."""

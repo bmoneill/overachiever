@@ -52,6 +52,15 @@ class Title(db.Model):
             platform=platform_id, platform_title_id=platform_title_id
         ).first()
 
+    def raise_total(self, total: int | None) -> None:
+        """Set the number of achievements, unless a larger one is known.
+
+        The platforms do not report it reliably.  Depending on the request it
+        can be missing, 0, or not include achievements added later.
+        """
+        if total and total > (self.total_achievements or 0):
+            self.total_achievements = total
+
     def __repr__(self) -> str:
         """Return a developer-friendly representation."""
         return (

@@ -25,8 +25,17 @@ MAILTRAP_INBOX_ID
 from __future__ import annotations
 
 import os
+from html import escape
 
 import mailtrap as mt
+
+from .rate_limit import allow
+
+# Verification emails allowed per hour, to one address and overall.  They go to
+# addresses that anyone can enter, so these limits are what protects strangers
+# from being flooded, and our reputation as a sender.
+MAX_EMAILS_PER_ADDRESS: int = 3
+MAX_EMAILS_TOTAL: int = 30
 
 _SENDER_EMAIL: str = os.environ.get(
     "MAILTRAP_SENDER_EMAIL", "noreply@overachiever.io"
@@ -56,6 +65,21 @@ def _get_client() -> mt.MailtrapClient:
     )
 
 
+def reserve_verification_email(to_address: str) -> bool:
+    """
+    Check that another verification email may be sent, and count it.
+
+    Call this before :func:`send_verification_email`, and before making any
+    uncommitted changes (see :func:`src.helpers.rate_limit.allow`).
+
+    :param to_address: The recipient's email address.
+    :return: ``False`` if the email must not be sent.
+    """
+    return allow(
+        f"email:{to_address.lower()}", MAX_EMAILS_PER_ADDRESS
+    ) and allow("email", MAX_EMAILS_TOTAL)
+
+
 def send_verification_email(
     to_address: str, username: str, verify_url: str
 ) -> None:
@@ -80,15 +104,17 @@ def send_verification_email(
         "— The OverAchiever Team"
     )
 
+    html_username = escape(username)
+    html_url = escape(verify_url)
     html_body = f"""<!doctype html>
 <html>
   <body style="font-family: sans-serif; max-width: 560px; margin: auto;
                padding: 2rem; color: #cdd6f4; background: #1e1e2e;">
-    <h2 style="color: #cba6f7;">Welcome to OverAchiever, {username}!</h2>
+    <h2 style="color: #cba6f7;">Welcome to OverAchiever, {html_username}!</h2>
     <p>Thanks for signing up. Click the button below to verify your
        email address and activate your account.</p>
     <p style="text-align: center; margin: 2rem 0;">
-      <a href="{verify_url}"
+      <a href="{html_url}"
          style="background: #cba6f7; color: #1e1e2e; padding: 0.75rem 1.5rem;
                 border-radius: 6px; text-decoration: none; font-weight: bold;">
         Verify my email
@@ -96,7 +122,7 @@ def send_verification_email(
     </p>
     <p style="font-size: 0.85rem; color: #a6adc8;">
       Or copy this link into your browser:<br>
-      <a href="{verify_url}" style="color: #89b4fa;">{verify_url}</a>
+      <a href="{html_url}" style="color: #89b4fa;">{html_url}</a>
     </p>
     <p style="font-size: 0.85rem; color: #a6adc8;">
       This link expires in 24 hours. If you didn't sign up, you can

@@ -3,13 +3,17 @@ name: Deploy
 on:
   workflow_dispatch:
 
+# Only connects to the server, so it needs no access to the repository.
+permissions: {}
+
 jobs:
   update:
     runs-on: ubuntu-latest
 
     steps:
+      # Pinned to a commit, because this action receives the SSH key.
       - name: Updating website.
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: overachiever.io
           username: ben

@@ -12,7 +12,10 @@ from __future__ import annotations
 from flask import flash, redirect, render_template, request, session, url_for
 
 from .. import app
-from ..helpers.email import send_verification_email
+from ..helpers.email import (
+    reserve_verification_email,
+    send_verification_email,
+)
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.user import User
@@ -101,6 +104,15 @@ def resend_verification():
     if user is None or user.email_verified:
         session.pop("pending_verification_user_id", None)
         return redirect(url_for("login"))
+
+    # Checked first, because a new token makes the previous email useless.
+    if not reserve_verification_email(user.email):
+        flash(
+            "Too many verification emails were requested. Please use the "
+            "latest one, or try again in an hour.",
+            "error",
+        )
+        return redirect(url_for("verify_email_sent"))
 
     token_record = EmailVerificationToken.create_for_user(user.id)
     db.session.commit()

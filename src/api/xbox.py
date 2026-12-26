@@ -3,6 +3,7 @@ Provides tools for interacting with the Xbox OpenXBL API.
 """
 
 import os
+from urllib.parse import quote
 
 import requests
 
@@ -15,6 +16,7 @@ from .achievement_api import (
 )
 from .api_request import make_request
 from .profile import Profile, ProfileAPI, ProfileAPIError
+from .quota import OPENXBL_HOURLY_LIMIT, spend_quota
 
 OPENXBL_API_KEY = os.environ.get("OPENXBL_API_KEY")
 OPENXBL_BASE_URL = "https://api.xbl.io"
@@ -33,9 +35,7 @@ def _normalize_x360_achievement(a: dict) -> dict:
         "description": a.get("description", ""),
         "lockedDescription": a.get("lockedDescription", ""),
         "progressState": "Achieved" if a.get("unlocked") else "NotStarted",
-        "mediaAssets": [{"url": get_image_path(image_url)}]
-        if image_url
-        else [],
+        "mediaAssets": [{"url": image_url}] if image_url else [],
         "rewards": (
             [{"value": str(gamerscore)}] if gamerscore is not None else []
         ),
@@ -52,8 +52,29 @@ def _normalize_x360_achievement(a: dict) -> dict:
     return normalized
 
 
-def xbl_get(path: str) -> dict:
+def _path_segment(value: str) -> str:
+    """Encode user input for use as a single OpenXBL path segment.
+
+    Characters that could make the value span several segments are rejected
+    rather than encoded, because the remote server may decode the path before
+    routing it.  Otherwise a value such as ``../clubs`` would reach another
+    endpoint with our API key.
+
+    Raises :class:`AchievementAPIError` if the value is not usable.
+    """
+    if (
+        value in ("", ".", "..")
+        or not value.isprintable()
+        or any(char in value for char in "/\\?%")
+    ):
+        raise AchievementAPIError("Invalid characters in Xbox request.")
+    return quote(value, safe="")
+
+
+def xbl_get(path: str, fresh: bool = False) -> dict:
     """Make an authenticated GET request to the OpenXBL API.
+
+    Responses are cached for a while.  Pass ``fresh`` to bypass the cache.
 
     Returns the unwrapped ``"content"`` payload on success.
     Raises :class:`AchievementAPIError` on failure.
@@ -69,7 +90,12 @@ def xbl_get(path: str) -> dict:
     }
 
     try:
-        resp = make_request(f"{OPENXBL_BASE_URL}{path}", headers=headers)
+        resp = make_request(
+            f"{OPENXBL_BASE_URL}{path}",
+            headers=headers,
+            before_send=lambda: spend_quota("openxbl", OPENXBL_HOURLY_LIMIT),
+            fresh=fresh,
+        )
         resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as exc:
@@ -78,7 +104,7 @@ def xbl_get(path: str) -> dict:
                 f"OpenXBL returned status {exc.response.status_code}. "
                 "Check that the XUID is correct."
             ) from exc
-        raise AchievementAPIError(f"Failed to reach OpenXBL: {exc}") from exc
+        raise AchievementAPIError("Failed to reach OpenXBL.") from exc
 
     # The OpenXBL API wraps responses in {"content": ..., "code": ...}.
     # Unwrap if present, otherwise return the raw data.
@@ -125,6 +151,7 @@ class XboxAchievementAPI(AchievementAPI):
 
     def _fetch_raw_achievements(self, xuid: str, title_id: str) -> list[dict]:
         """Fetch raw achievement dicts from the OpenXBL API."""
+        title_id = _path_segment(title_id)
         if self.is_x360:
             content = xbl_get(f"/v2/achievements/x360/{xuid}/title/{title_id}")
             title_content = xbl_get(
@@ -182,8 +209,6 @@ class XboxAchievementAPI(AchievementAPI):
         """Convert a single raw achievement dict into an ``AchievementData``."""
         media_assets = raw.get("mediaAssets") or []
         image_url = media_assets[0].get("url", "") if media_assets else ""
-        if image_url:
-            image_url = get_image_path(image_url)
 
         rewards = raw.get("rewards") or []
         try:
@@ -269,7 +294,7 @@ class XboxAchievementAPI(AchievementAPI):
                 locked_description=a.locked_description,
                 gamerscore=a.gamerscore,
                 rarity=a.rarity,
-                image_url=get_image_path(a.image_url) if a.image_url else None,
+                image_url=a.image_url,
                 unlocked=False,
                 time_unlocked=None,
             )
@@ -290,19 +315,50 @@ class XboxProfileAPI(ProfileAPI):
         """Return the XUID for the given gamertag."""
         gamertag = gamertag.strip()
         try:
-            content = xbl_get(f"/v2/search/{gamertag}")
+            content = xbl_get(f"/v2/search/{_path_segment(gamertag)}")
         except AchievementAPIError as exc:
             raise ProfileAPIError(
                 f"Failed to fetch Xbox profile for gamertag {gamertag}: {exc}"
             ) from exc
 
-        returned_profile = content["people"][0]
+        people = content.get("people") if isinstance(content, dict) else None
+        if not people:
+            raise ProfileAPIError(f"No player named {gamertag} was found.")
+
+        returned_profile = people[0]
         if returned_profile["gamertag"] != gamertag:
             raise ProfileAPIError(
                 "Exact match not found. Make sure you entered the correct "
                 "gamertag, including capitalization."
             )
         return returned_profile["xuid"]
+
+    def get_bio(self, gamertag: str, xuid: str) -> str:
+        """Return the current bio of the given player.
+
+        The gamertag is used for the lookup, and the XUID to make sure that it
+        still belongs to the same player.
+
+        Raises :class:`ProfileAPIError` if the request fails or the
+        response is not about the expected player.
+        """
+        try:
+            content = xbl_get(
+                f"/v2/friends/search?gt={_path_segment(gamertag)}", fresh=True
+            )
+        except AchievementAPIError as exc:
+            raise ProfileAPIError(str(exc)) from exc
+
+        try:
+            profile = content["profileUsers"][0]
+            settings = {s["id"]: s["value"] for s in profile["settings"]}
+            found_xuid = str(profile["id"])
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProfileAPIError("Unexpected response from OpenXBL.") from exc
+
+        if found_xuid != str(xuid):
+            raise ProfileAPIError("The gamertag belongs to another player.")
+        return settings.get("Bio") or ""
 
     def get_user_profile(self, user_id: str) -> Profile:
         """Return the Xbox profile for the given XUID.

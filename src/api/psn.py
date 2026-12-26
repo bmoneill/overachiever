@@ -172,19 +172,35 @@ class PSNProfileAPI(ProfileAPI):
         except PSNError as exc:
             raise ProfileAPIError(str(exc)) from exc
 
+    @staticmethod
+    def _fetch_profile(user_id: str, fresh: bool = False) -> dict[str, Any]:
+        """Return the raw profile, or raise :class:`ProfileAPIError`."""
+        try:
+            return psn_client.call(
+                ("profile", user_id),
+                lambda psnawp: _psn_user(psnawp, user_id).profile(),
+                fresh=fresh,
+            )
+        except PSNError as exc:
+            raise ProfileAPIError(str(exc)) from exc
+
+    def get_about_me(self, user_id: str) -> str:
+        """Return the current "About Me" text of the given account ID.
+
+        The cache is not used, so that recent changes are found.
+
+        Raises :class:`ProfileAPIError` if the request fails.
+        """
+        return str(
+            self._fetch_profile(user_id, fresh=True).get("aboutMe") or ""
+        )
+
     def get_user_profile(self, user_id: str) -> Profile:
         """Return the PSN profile for the given account ID.
 
         Raises :class:`ProfileAPIError` if the request fails.
         """
-        try:
-            data: dict[str, Any] = psn_client.call(
-                ("profile", user_id),
-                lambda psnawp: _psn_user(psnawp, user_id).profile(),
-            )
-        except PSNError as exc:
-            raise ProfileAPIError(str(exc)) from exc
-
+        data = self._fetch_profile(user_id)
         avatars: dict[str, str] = {
             avatar.get("size", ""): avatar.get("url", "")
             for avatar in data.get("avatars") or []

@@ -16,6 +16,8 @@ import requests
 from src.api.api_request import (
     API_CACHE,
     API_CACHE_EXPIRY,
+    ERROR_CACHE_EXPIRY,
+    MAX_CACHE_ENTRIES,
     TIMEOUT,
     _build_cache_key,
     make_request,
@@ -169,19 +171,77 @@ class TestMakeRequestCaching:
         assert first is not second
 
     @patch("src.api.api_request.requests.request")
-    def test_non_200_not_cached(self, mock_request: MagicMock) -> None:
-        """Responses with non-200 status codes should not be cached."""
-        bad_resp = _make_fake_response(500)
-        ok_resp = _make_fake_response(200)
-        mock_request.side_effect = [bad_resp, ok_resp]
-
+    @patch("src.api.api_request.time.time")
+    def test_errors_are_cached_briefly(
+        self, mock_time: MagicMock, mock_request: MagicMock
+    ) -> None:
+        """Regression test: every page view repeated failing requests."""
+        mock_request.side_effect = [
+            _make_fake_response(429),
+            _make_fake_response(200),
+        ]
         url = "https://api.example.com/fail"
-        first = make_request(url)
-        second = make_request(url)
 
-        assert first.status_code == 500
-        assert second.status_code == 200
-        assert mock_request.call_count == 2
+        mock_time.return_value = 1000.0
+        assert [make_request(url).status_code for _ in range(5)] == [429] * 5
+        assert mock_request.call_count == 1
+
+        mock_time.return_value += ERROR_CACHE_EXPIRY + 1
+        assert make_request(url).status_code == 200
+
+    @patch("src.api.api_request.requests.request")
+    def test_connection_errors_are_cached(
+        self, mock_request: MagicMock
+    ) -> None:
+        """Waiting for a timeout once per minute is enough."""
+        mock_request.side_effect = requests.ReadTimeout
+
+        for _ in range(3):
+            with pytest.raises(requests.RequestException):
+                make_request("https://api.example.com/down")
+
+        assert mock_request.call_count == 1
+
+    @patch("src.api.api_request.requests.request")
+    def test_cache_size_is_limited(self, mock_request: MagicMock) -> None:
+        """Regression test: entries that were not reused stayed forever."""
+        mock_request.return_value = _make_fake_response(200)
+        for i in range(MAX_CACHE_ENTRIES + 10):
+            make_request(f"https://api.example.com/{i}")
+
+        assert len(API_CACHE) == MAX_CACHE_ENTRIES
+        assert _build_cache_key("https://api.example.com/0") not in API_CACHE
+
+    @patch("src.api.api_request.requests.request")
+    def test_fresh_bypasses_and_updates_the_cache(
+        self, mock_request: MagicMock
+    ) -> None:
+        """``fresh`` fetches a new response, which is then cached."""
+        old, new = _make_fake_response(200), _make_fake_response(200)
+        mock_request.side_effect = [old, new]
+        url = "https://api.example.com/fresh"
+
+        assert make_request(url) is old
+        assert make_request(url, fresh=True) is new
+        assert make_request(url) is new
+
+    @patch("src.api.api_request.requests.request")
+    def test_before_send_only_runs_for_actual_requests(
+        self, mock_request: MagicMock
+    ) -> None:
+        """Cached responses are free, and refused requests are not sent."""
+        mock_request.return_value = _make_fake_response(200)
+        before_send = MagicMock()
+        url = "https://api.example.com/hook"
+
+        make_request(url, before_send=before_send)
+        make_request(url, before_send=before_send)
+        before_send.assert_called_once_with()
+
+        before_send.side_effect = RuntimeError
+        with pytest.raises(RuntimeError):
+            make_request(url + "2", before_send=before_send)
+        assert mock_request.call_count == 1
 
     @patch("src.api.api_request.requests.request")
     @patch("src.api.api_request.time.time")

@@ -65,6 +65,27 @@ cp .env.example .env
 docker compose up --build
 ```
 
+### Hosting Under Your Own Domain
+
+Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
+`localhost`. To use another domain, set `TRUSTED_HOSTS` in your `.env` file to a
+comma-separated list of host names. All other requests get a `400 Bad Request`.
+
+### Secret Key
+
+`SECRET_KEY` protects user sessions, so the application does not start without
+one. Generate it and add it to your `.env` file:
+
+```shell
+python3 -c 'import secrets; print(secrets.token_hex())'
+```
+
+### Serving Without HTTPS
+
+Browsers only send the session cookie over HTTPS, and to `localhost` (except
+Safari). If logging in has no effect because you serve the site over plain HTTP,
+set `SESSION_COOKIE_SECURE` to `false` in your `.env` file.
+
 ### PlayStation setup
 
 Sony has no public trophy API, so PlayStation support uses
@@ -81,10 +102,16 @@ The token grants access to the account, so treat it like a password. It lasts
 about two months. When it expires, PlayStation syncing stops and previously
 synced trophies stay visible until you replace it.
 
-Users link their account with their online ID, and must allow anyone to see
-their trophies in their PlayStation privacy settings. Each process sends at most
-100 PSN requests per 15 minutes. If you run more than two gunicorn workers,
-lower `MAX_REQUESTS_PER_WINDOW` in `src/api/psn_client.py`.
+Users link their account with their online ID, and prove that it is theirs by
+adding a one-time code to the "About Me" text of their PSN profile. They must
+allow anyone to see their profile and trophies in their PlayStation privacy
+settings.
+
+Each process sends at most 100 PSN requests per 15 minutes. If you run more than
+two gunicorn workers, lower `MAX_REQUESTS_PER_WINDOW` in
+`src/api/psn_client.py`. Every logged-in user, and all other visitors together,
+may use a third of that. Pages show previously synced trophies once the
+allowance is used up.
 
 ### Disabling User Registration
 

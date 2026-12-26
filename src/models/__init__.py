@@ -13,6 +13,7 @@ from .guide import Guide  # noqa: E402, F401
 from .guide_rating import GuideRating  # noqa: E402, F401
 from .pinned_achievement import PinnedAchievement  # noqa: E402, F401
 from .pinned_game import PinnedGame  # noqa: E402, F401
+from .rate_limit_counter import RateLimitCounter  # noqa: E402, F401
 from .title import Title  # noqa: E402, F401
 from .user import User  # noqa: E402, F401
 from .user_achievement import UserAchievement  # noqa: E402, F401

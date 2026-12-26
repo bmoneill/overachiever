@@ -19,7 +19,7 @@ RUN mkdir -p /app/src/static/img && chown -R app:app /app/src/static/img
 
 USER app
 
-EXPOSE 5000
+EXPOSE 8001
 
 ENV FLASK_APP=/app/__main__.py
 ENV DATABASE=/app/data/overachiever.db

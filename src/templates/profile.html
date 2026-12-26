@@ -7,7 +7,7 @@
 {% macro remove_button(endpoint, field, item_id, label) %}
 <form method="POST" action="{{ url_for(endpoint) }}">
     <input type="hidden" name="{{ field }}" value="{{ item_id }}" />
-    <input type="hidden" name="redirect_url" value="{{ request.url }}" />
+    <input type="hidden" name="redirect_url" value="{{ url_for('profile', username=target_user.username) }}" />
     <button
         type="submit"
         class="btn btn-icon"
@@ -19,19 +19,20 @@
 </form>
 {% endmacro %}
 
-{# Icon, name, description and game for one achievement. #}
-{% macro achievement_body(achievement, time_unlocked=none) %}
+{# Icon, name, description and game for one achievement. `description` is
+   passed in because the achievement's own one may hold a secret. #}
+{% macro achievement_body(achievement, description, time_unlocked=none) %}
 {{ ui.thumb(achievement.image_url, achievement.name) }}
 <div class="row-main">
     <div class="row-title">{{ achievement.name }}</div>
-    {% if achievement.description %}
-    <p class="row-text">{{ achievement.description }}</p>
+    {% if description %}
+    <p class="row-text">{{ description }}</p>
     {% endif %}
     <div class="row-meta">
         {% if achievement.game_name %}
         {{ ui.platform_icon(achievement.platform) }}
         <a
-            href="{{ url_for('game_achievements', username=target_user.username, platform=achievement.platform, title_id=achievement.platform_title_id, game_name=achievement.game_name) }}"
+            href="{{ url_for('game_achievements', username=target_user.username, platform=achievement.platform, title_id=achievement.platform_title_id) }}"
             >{{ achievement.game_name }}</a
         >
         {% endif %} {% if time_unlocked %}
@@ -106,7 +107,7 @@
             <div class="row-main">
                 <div class="row-title">
                     <a
-                        href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[title.platform], title_id=title.platform_title_id, game_name=title.name) }}"
+                        href="{{ url_for('game_achievements', username=target_user.username, platform=platform_slugs[title.platform], title_id=title.platform_title_id) }}"
                         >{{ title.name }}</a
                     >
                 </div>
@@ -135,7 +136,7 @@
     <ul class="rows">
         {% for pin in pinned_achievements %}
         <li class="row">
-            {{ achievement_body(pin.achievement) }} {% if is_own_profile %}
+            {{ achievement_body(pin.achievement, pin.description) }} {% if is_own_profile %}
             {{ remove_button("showcase_remove_achievement", "pinned_achievement_id", pin.id, pin.achievement.name) }}
             {% endif %}
         </li>
@@ -162,7 +163,7 @@
     <ul class="rows">
         {% for ua in recent_achievements %}
         <li class="row">
-            {{ achievement_body(ua.achievement, ua.time_unlocked) }}
+            {{ achievement_body(ua.achievement, ua.achievement.description, ua.time_unlocked) }}
         </li>
         {% endfor %}
     </ul>

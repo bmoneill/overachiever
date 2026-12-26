@@ -47,14 +47,14 @@
     <article
         class="achievement"
         data-name="{{ a.name | lower }}"
-        data-desc="{{ (a.description or '') | lower }}"
+        data-desc="{{ (a.description_when_locked or '') | lower }}"
         data-gamerscore="{{ a.gamerscore if a.gamerscore is not none else 0 }}"
         data-rarity="{{ a.rarity_percentage if a.rarity_percentage is not none else 100 }}"
     >
         {{ ui.thumb(a.image_url, a.name, lazy=true) }}
         <div class="row-main">
             <h2 class="row-title">{{ a.name }}</h2>
-            <p class="row-text">{{ a.description or "Secret achievement" }}</p>
+            <p class="row-text">{{ a.description_when_locked or "Secret achievement" }}</p>
             <div class="row-meta">
                 {{ ui.rarity(a.rarity_percentage) }}
                 <a

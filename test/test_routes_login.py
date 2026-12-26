@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from cmath import e
 
+import pytest
 from werkzeug.security import generate_password_hash
 
 # ===================================================================
@@ -114,3 +115,38 @@ class TestLoginPostSuccess:
 
         assert response.status_code == 302
         assert response.headers["Location"].endswith("/settings")
+
+    def test_login_form_keeps_next_param(self, client) -> None:
+        """Regression test: the form did not pass the address on."""
+        page = client.get("/login?next=/settings").text
+        assert 'action="/login?next=/settings"' in page
+
+    def test_failed_login_keeps_next_param(self, client, db_session) -> None:
+        """The address is still known when the user tries again."""
+        response = client.post(
+            "/login?next=/settings", data={"username": "a", "password": "b"}
+        )
+        assert response.headers["Location"] == "/login?next=/settings"
+
+    @pytest.mark.parametrize(
+        "target", ["https://evil.example/", "//evil.example", "/\\evil.example"]
+    )
+    def test_login_does_not_redirect_to_other_sites(
+        self, client, db_session, make_user, target: str
+    ) -> None:
+        """Regression test: a link to our login could end anywhere."""
+        make_user(
+            username="alice",
+            email="alice@example.com",
+            password_hash=generate_password_hash("mypass"),
+            email_verified=True,
+        )
+        db_session.commit()
+
+        response = client.post(
+            "/login",
+            query_string={"next": target},
+            data={"username": "alice", "password": "mypass"},
+        )
+
+        assert response.headers["Location"] == "/my-games"
