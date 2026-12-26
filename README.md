@@ -121,8 +121,8 @@ To enable registration, change `ALLOW_REGISTRATION` to `true` in your
 
 ## Missing Icons
 
-Some icons cannot be retrieved from the platform APIs, notably Xbox 360
-achievement icons. Import them with an image URL or a local file. Syncs keep
+Xbox 360 achievement icons are downloaded from Xbox's image server when a game is
+synced. Some icons still cannot be retrieved. Import them with an image URL or a local file. Syncs keep
 imported icons; import again to change one.
 
 ```shell

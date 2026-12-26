@@ -28,6 +28,8 @@ _lock = threading.Lock()
 # waiting, or that failed, from being requested again on every page view.
 _requested: dict[str, float] = {}
 _threads: list[threading.Thread] = []
+# When an immediate download of a path last failed.
+_failed: dict[str, float] = {}
 
 
 def get_image_path(image_url: str) -> str:
@@ -50,6 +52,33 @@ def get_image_path(image_url: str) -> str:
         _request_download(image_url, target_path)
 
     return url_for("static", filename=f"img/{url_hash}")
+
+
+def fetch_image(image_url: str) -> bool:
+    """
+    Cache an image now and return whether it is available.
+
+    For images that may not exist.  A failed download is not attempted again
+    for a while.
+    """
+    url_hash = hashlib.sha256(image_url.encode()).hexdigest()
+    target_path = f"{IMAGE_CACHE_DIR}/{url_hash}"
+    if os.path.exists(target_path):
+        return True
+
+    with _lock:
+        failed = _failed.get(target_path)
+    if failed is not None and time.monotonic() - failed < RETRY_AFTER:
+        return False
+
+    try:
+        _download(image_url, target_path)
+    except (OSError, requests.RequestException) as exc:
+        log.warning("Could not cache image %s: %s", image_url, exc)
+        with _lock:
+            _failed[target_path] = time.monotonic()
+        return False
+    return True
 
 
 def _request_download(image_url: str, target_path: str) -> None:
