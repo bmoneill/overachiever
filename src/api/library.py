@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
+from ..helpers.manual_icons import is_manual_icon
 from ..helpers.transactions import save, update_row
 from ..models import db
 from ..models.title import Title
@@ -55,10 +56,13 @@ def save_library(
                 titles[title_id] = _new_title(platform, entry)
             else:
                 # These may have been missing or wrong so far.
+                image_url = entry.image_path
+                if is_manual_icon(titles[title_id].image_url):
+                    image_url = None
                 update_row(
                     titles[title_id],
                     name=entry.name or None,
-                    image_url=entry.image_path,
+                    image_url=image_url,
                     media_type=entry.media_type or None,
                 )
                 titles[title_id].raise_total(entry.total_achievements)

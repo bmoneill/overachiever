@@ -1,14 +1,13 @@
 """
 Manual import of game and achievement icons the platforms cannot provide.
 
-An imported image is stored in the image cache under the name a later sync
-will look for, so that the sync does not undo the import.
+Imported files are marked by their name.  Syncs never replace an address that
+points at one, so an import stays until another one is made.
 """
 
 import hashlib
 import io
 import os
-import re
 from typing import Callable
 from urllib.parse import urlparse
 
@@ -18,12 +17,10 @@ from PIL import Image, UnidentifiedImageError
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
-from ..models.xbox360icon import Xbox360Icon
 from .image_cache import IMAGE_CACHE_DIR
-from .platform import PLATFORM_STEAM, PLATFORM_XBOX, steam_header_url
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-_CACHED_PATH = re.compile(r"/static/img/([0-9a-f]{64})$")
+MANUAL_PATH = "/static/img/manual-"
 
 Compressor = Callable[[str], None]
 
@@ -64,25 +61,18 @@ def read_source(source: str) -> bytes:
     return data
 
 
-def _cache_name(current_url: str | None, fallback_key: str) -> str:
-    """
-    Return the file name an image belongs under in the cache.
-
-    :param current_url: The address stored in the database, if any.
-    :param fallback_key: What to hash if there is no stored address.
-    """
-    if current_url:
-        cached = _CACHED_PATH.search(urlparse(current_url).path)
-        if cached:
-            return cached.group(1)
-    # A sync names the cached file after the platform's address.
-    return hashlib.sha256((current_url or fallback_key).encode()).hexdigest()
+def is_manual_icon(url: str | None) -> bool:
+    """Return whether ``url`` is the address of an imported icon."""
+    return url is not None and url.startswith(MANUAL_PATH)
 
 
-def _install(data: bytes, name: str, compress: Compressor | None) -> str:
+def _install(data: bytes, compress: Compressor | None) -> str:
     """Write an image into the cache and return its path on the site."""
     os.makedirs(IMAGE_CACHE_DIR, exist_ok=True)
-    target_path = os.path.join(IMAGE_CACHE_DIR, name)
+    # Named after the content, so that browsers do not keep showing an
+    # earlier import.
+    url = MANUAL_PATH + hashlib.sha256(data).hexdigest()
+    target_path = os.path.join(IMAGE_CACHE_DIR, url.rsplit("/", 1)[1])
     partial_path = f"{target_path}.{os.getpid()}-import"
     try:
         with open(partial_path, "wb") as file:
@@ -93,23 +83,7 @@ def _install(data: bytes, name: str, compress: Compressor | None) -> str:
     finally:
         if os.path.exists(partial_path):
             os.remove(partial_path)
-    return f"/static/img/{name}"
-
-
-def _store(
-    row: Title | Achievement,
-    source: str,
-    fallback_key: str,
-    compress: Compressor | None,
-) -> str:
-    """Install the image at ``source`` as the icon of ``row``."""
-    data = read_source(source)
-    name = _cache_name(row.image_url, fallback_key)
-    path = _install(data, name, compress)
-    # An address that already points at the cached file stays as it is.
-    if not (row.image_url and _CACHED_PATH.search(row.image_url)):
-        row.image_url = path
-    return row.image_url
+    return url
 
 
 def _get_title(title_id: int) -> Title:
@@ -132,14 +106,9 @@ def import_game_icon(
     :returns: The address now stored for the game.
     """
     title = _get_title(title_id)
-    fallback_key = (
-        steam_header_url(title.platform_title_id)
-        if title.platform == PLATFORM_STEAM
-        else source
-    )
-    url = _store(title, source, fallback_key, compress)
+    title.image_url = _install(read_source(source), compress)
     db.session.commit()
-    return url
+    return title.image_url
 
 
 def _find_achievement(title: Title, key: str) -> Achievement:
@@ -172,21 +141,7 @@ def import_achievement_icon(
     :param compress: Shrinks the image file in place.
     :returns: The address now stored for the achievement.
     """
-    title = _get_title(title_id)
-    row = _find_achievement(title, achievement)
-    url = _store(row, source, source, compress)
-
-    # A manually added Xbox 360 icon would replace this one on the next sync.
-    if (
-        title.platform == PLATFORM_XBOX
-        and title.platform_title_id.isdecimal()
-        and row.achievement_id.isdecimal()
-    ):
-        name = _cache_name(url, source)
-        Xbox360Icon.query.filter_by(
-            title_id=int(title.platform_title_id),
-            achievement_id=int(row.achievement_id),
-        ).update({"url": f"img/{name}"})
-
+    row = _find_achievement(_get_title(title_id), achievement)
+    row.image_url = _install(read_source(source), compress)
     db.session.commit()
-    return url
+    return row.image_url

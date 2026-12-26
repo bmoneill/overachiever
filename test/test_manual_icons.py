@@ -1,6 +1,5 @@
 """Tests for :mod:`src.helpers.manual_icons` and ``scripts.import_icon``."""
 
-import hashlib
 import io
 from unittest.mock import MagicMock, patch
 
@@ -8,23 +7,18 @@ import pytest
 from PIL import Image
 
 from scripts import import_icon
+from src.api.achievement_api import AchievementData
+from src.api.library import LibraryEntry, save_library
+from src.api.sync import _sync_achievements
 from src.helpers import manual_icons
 from src.helpers.manual_icons import (
     IconImportError,
     import_achievement_icon,
     import_game_icon,
+    is_manual_icon,
     read_source,
 )
-from src.helpers.platform import (
-    PLATFORM_STEAM,
-    PLATFORM_XBOX,
-    steam_header_url,
-)
-
-
-def _digest(text: str) -> str:
-    """Return the cache file name of an address."""
-    return hashlib.sha256(text.encode()).hexdigest()
+from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 
 
 def _png() -> bytes:
@@ -80,41 +74,68 @@ def test_read_source_downloads_urls(mock_get):
     assert read_source("https://example.com/a.png") == _png()
 
 
-def test_game_icon_replaces_remote_address(
-    db_session, make_title, source, cache_dir
+def test_game_icon_is_stored(db_session, make_title, source, cache_dir):
+    """The file is stored under a name that marks it as imported."""
+    title = make_title(image_url="https://example.com/broken.jpg")
+
+    url = import_game_icon(title.id, source)
+
+    assert title.image_url == url
+    assert is_manual_icon(url)
+    assert (cache_dir / url.rsplit("/", 1)[1]).read_bytes() == _png()
+
+
+@pytest.mark.parametrize("platform", [PLATFORM_PSN, PLATFORM_STEAM])
+def test_game_sync_keeps_import(
+    db_session, make_user, make_title, source, platform
 ):
-    """The file is named as a later sync will name it."""
-    url = steam_header_url("3595230")
-    title = make_title(
-        platform=PLATFORM_STEAM, platform_title_id="3595230", image_url=url
+    """A library sync does not replace an imported game icon."""
+    title = make_title(platform=platform, platform_title_id="10")
+    url = import_game_icon(title.id, source)
+
+    save_library(
+        make_user().id,
+        platform,
+        [LibraryEntry(platform_title_id="10", image_path="/static/img/new")],
     )
 
-    result = import_game_icon(title.id, source)
-
-    assert result == f"/static/img/{_digest(url)}"
-    assert title.image_url == result
-    assert (cache_dir / _digest(url)).read_bytes() == _png()
+    assert title.image_url == url
 
 
-def test_steam_game_without_icon(db_session, make_title, source):
-    """A Steam game without an address gets the one a sync would use."""
-    title = make_title(
-        platform=PLATFORM_STEAM, platform_title_id="10", image_url=None
-    )
-    result = import_game_icon(title.id, source)
-    assert result == f"/static/img/{_digest(steam_header_url('10'))}"
-
-
-def test_broken_cached_file_is_filled_in(
-    db_session, make_title, source, cache_dir
+@pytest.mark.parametrize(
+    "platform, is_x360",
+    [
+        (PLATFORM_PSN, False),
+        (PLATFORM_STEAM, False),
+        (PLATFORM_XBOX, False),
+        (PLATFORM_XBOX, True),
+    ],
+)
+def test_achievement_sync_keeps_import(
+    db_session,
+    make_user,
+    make_title,
+    make_achievement,
+    source,
+    platform,
+    is_x360,
 ):
-    """An address of a file that was never downloaded stays unchanged."""
-    name = "a" * 64
-    stored = f"https://overachiever.io//static/img/{name}"
-    title = make_title(image_url=stored)
+    """A sync does not replace an imported achievement icon."""
+    title = make_title(platform=platform, platform_title_id="100")
+    achievement = make_achievement(
+        title_id=title.id, achievement_id="7", image_url=None
+    )
+    url = import_achievement_icon(title.id, "7", source)
+    synced = AchievementData(
+        achievement_id="7",
+        achievement_name="First Blood",
+        image_url="/static/img/from-platform",
+    )
 
-    assert import_game_icon(title.id, source) == stored
-    assert (cache_dir / name).exists()
+    _sync_achievements(title, [synced], make_user().id, is_x360)
+    db_session.commit()
+
+    assert achievement.image_url == url
 
 
 def test_compressor_is_applied(db_session, make_title, source, cache_dir):
@@ -162,20 +183,6 @@ def test_unknown_achievement_lists_choices(
     )
     with pytest.raises(IconImportError, match="7: First Blood"):
         import_achievement_icon(title.id, "nope", source)
-
-
-def test_xbox360_icon_row_is_updated(
-    db_session, make_title, make_achievement, make_xbox360icon, source
-):
-    """A manually added Xbox 360 icon does not override the import."""
-    title = make_title(platform=PLATFORM_XBOX, platform_title_id="100")
-    make_achievement(title_id=title.id, achievement_id="7", image_url=None)
-    old = make_xbox360icon(title_id=100, achievement_id=7, url="old.png")
-
-    url = import_achievement_icon(title.id, "7", source)
-
-    db_session.refresh(old)
-    assert f"/static/{old.url}" == url
 
 
 def test_script_reports_errors(app, db_session, source):
