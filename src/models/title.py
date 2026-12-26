@@ -23,6 +23,8 @@ class Title(db.Model):
             (e.g. ``"Xbox360Game"``).  ``None`` when unknown.
         total_achievements: Total number of achievements defined for this
             title.  Populated during achievement sync.
+        no_achievements: Whether the platform reports that the game has no
+            achievements at all.  A total of 0 alone does not mean that.
         combined_into_id: The title of the same game on another platform that
             this one is shown under.  ``None`` if it is shown on its own.  It
             always refers to a title for which this is ``None``.
@@ -40,6 +42,9 @@ class Title(db.Model):
     image_url: str | None = db.Column(db.String, nullable=True)
     media_type: str | None = db.Column(db.String, default=None)
     total_achievements: int = db.Column(db.Integer, default=0)
+    no_achievements: bool = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
     combined_into_id: int | None = db.Column(
         db.Integer, db.ForeignKey("titles.id"), default=None
     )

@@ -32,6 +32,7 @@ class LibraryEntry:
     current_achievements: int | None = None
     progress_percentage: int | None = None
     last_played: str = ""
+    no_achievements: bool | None = None
 
 
 def save_library(
@@ -80,6 +81,7 @@ def save_library(
                     name=entry.name or None,
                     image_url=image_url,
                     media_type=entry.media_type or None,
+                    no_achievements=entry.no_achievements,
                 )
                 titles[title_id].raise_total(entry.total_achievements)
             if (
@@ -157,6 +159,7 @@ def _new_title(platform: int, entry: LibraryEntry) -> Title:
         image_url=entry.image_path,
         media_type=entry.media_type or None,
         total_achievements=entry.total_achievements or 0,
+        no_achievements=bool(entry.no_achievements),
     )
     db.session.add(title)
     return title

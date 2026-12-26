@@ -232,6 +232,25 @@ def _fetch_steam_achievement_counts(
 # ---------------------------------------------------------------------------
 
 
+def _xbox_has_no_achievements(ach_info: dict) -> bool | None:
+    """Return whether an Xbox game has no achievements, or ``None``.
+
+    ``totalAchievements`` is 0 for most games, including ones that have
+    achievements.  The total gamerscore is only 0 for games without any.
+
+    Args:
+        ach_info: The ``achievement`` object of a title in the game list.
+    """
+    gamerscore = ach_info.get("totalGamerscore")
+    if gamerscore is None:
+        return None
+    return not (
+        gamerscore
+        or ach_info.get("totalAchievements")
+        or ach_info.get("currentAchievements")
+    )
+
+
 def _sync_xbox_games(user: User) -> None:
     """Fetch Xbox game titles for *user* and upsert Title + UserTitle rows."""
     if not user.xuid:
@@ -260,6 +279,7 @@ def _sync_xbox_games(user: User) -> None:
                 current_achievements=ach_info.get("currentAchievements", 0),
                 progress_percentage=ach_info.get("progressPercentage", 0),
                 last_played=hist.get("lastTimePlayed", ""),
+                no_achievements=_xbox_has_no_achievements(ach_info),
             )
         )
 
