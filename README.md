@@ -49,6 +49,7 @@ for locked achievements.
 - [x] User stats
 - [x] PlayStation support
 - [x] Achievement guide ranking
+- [x] Sharing achievements and completion on X and Facebook
 - [ ] SSO support
 
 ## Building / Deploying
@@ -70,6 +71,12 @@ docker compose up --build
 Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
 `localhost`. To use another domain, set `TRUSTED_HOSTS` in your `.env` file to a
 comma-separated list of host names. All other requests get a `400 Bad Request`.
+
+### Shared Links
+
+Links shared on X and Facebook must be absolute. If they come out wrong, for
+instance with `http://` behind a proxy that handles HTTPS, set
+`PUBLIC_BASE_URL` in your `.env` file to the public address of the site.
 
 ### Secret Key
 

@@ -43,6 +43,7 @@ from ._helpers import (
     get_user_by_username,
     get_user_or_abort,
 )
+from .share import achievement_share, completion_share
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -328,6 +329,24 @@ def game_achievements(username: str, platform: str, title_id: str):
             str(row.achievement.achievement_id) for row in pinned_rows
         }
 
+    # Players can share their own progress once they have unlocked something.
+    game_share = None
+    achievement_shares = {}
+    if is_own_page and unlocked:
+        game_share = completion_share(
+            target_user.username,
+            platform,
+            db_title,
+            len(unlocked),
+            len(unlocked) + len(locked),
+        )
+        achievement_shares = {
+            a.achievement_id: achievement_share(
+                target_user.username, platform, db_title, a
+            )
+            for a in unlocked
+        }
+
     return render_template(
         "game_achievements.html",
         unlocked=unlocked,
@@ -343,6 +362,8 @@ def game_achievements(username: str, platform: str, title_id: str):
         pinned_game_count=pinned_game_count,
         pinned_achievement_ids=pinned_achievement_ids,
         pinned_achievement_count=pinned_achievement_count,
+        game_share=game_share,
+        achievement_shares=achievement_shares,
     )
 
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
+{% import "_share_buttons.html" as sharing %}
 {% block title %}{{ game_name }} — Overachiever{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 
@@ -55,6 +56,9 @@
                 </button>
             </form>
             {% endif %} {% endif %}
+            {% if unlocked and a.achievement_id in achievement_shares %}
+            {{ sharing.share_menu(achievement_shares[a.achievement_id], small=true) }}
+            {% endif %}
         </div>
     </div>
     {{ ui.score(a.gamerscore) }}
@@ -87,6 +91,9 @@
             href="{{ url_for('game_guides', username=username, platform=platform, title_id=title_id) }}"
             >{{ ui.icon("book") }} Guides</a
         >
+        {% if game_share %}
+        {{ sharing.share_menu(game_share, label="Share progress") }}
+        {% endif %}
         {% if is_own_page %} {% if game_is_pinned %}
         <button class="btn" type="button" disabled>
             {{ ui.icon("check") }} In showcase
@@ -156,6 +163,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ ui.asset('pagination.js') }}"></script>
+<script src="{{ ui.asset('js/share.js') }}"></script>
 <script>
     OAPagination({
         containerId: "achievements-container",
