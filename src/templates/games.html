@@ -19,7 +19,7 @@
         aria-label="Search games"
         autocomplete="off"
     />
-    {{ ui.platform_filter(all_games | map(attribute="platforms") | sum(start=[])) }}
+    {{ ui.platform_filter(platforms) }}
     <select id="game-sort" aria-label="Sort by">
         <option value="az">A–Z</option>
         <option value="last-played">Last played</option>

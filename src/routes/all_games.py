@@ -99,7 +99,11 @@ def all_games() -> str:
 
     games.sort(key=lambda g: str(g["name"] or "").lower())
 
-    return render_template("all_games.html", all_games=games)
+    return render_template(
+        "all_games.html",
+        all_games=games,
+        platforms=sorted({slug for g in games for slug in g["platforms"]}),
+    )
 
 
 def _count_combined_achievements() -> dict[int, int]:

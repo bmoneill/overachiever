@@ -94,7 +94,7 @@ def test_combined_into_added_to_existing_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(path) as conn:
         row = conn.execute(
-            "SELECT name, combined_into_id, combined_manually FROM titles"
+            "SELECT name, combined_into_id, matched_manually FROM titles"
         )
         assert row.fetchall() == [("Halo", None, 0)]
         indexes = conn.execute("SELECT name FROM sqlite_master").fetchall()

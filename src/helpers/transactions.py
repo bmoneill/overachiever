@@ -35,6 +35,20 @@ def save(write: Callable[[], None]) -> None:
                 raise
 
 
+def lock_database() -> None:
+    """Keep others from writing until the session is committed.
+
+    SQLite otherwise only does so from the first change on.  Use this if that
+    change depends on rows that others must not change or add in the meantime.
+    Rows have to be read again after calling this.
+    """
+    connection = db.session.connection()
+    # A transaction is only open if something was written already, in which
+    # case the database is locked.
+    if not connection.connection.driver_connection.in_transaction:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
 def update_row(row: db.Model, **values: Any) -> None:
     """Set the columns of ``row`` whose new value is known and different.
 

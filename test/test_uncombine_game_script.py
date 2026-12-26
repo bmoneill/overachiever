@@ -63,6 +63,22 @@ def test_stays_separate(ids: list[int], make_user) -> None:
     assert _stored(ids) == [None, None, ids[0]]
 
 
+def test_stays_separate_when_it_gets_a_name(make_user, make_title) -> None:
+    """Regression test: entries without a name were matched again."""
+    xbox = make_title(name="Halo", platform=PLATFORM_XBOX)
+    steam = make_title(
+        name="Unknown Title", platform=PLATFORM_STEAM, platform_title_id="7"
+    )
+    combine_titles(xbox, steam)
+    db.session.commit()
+    ids = [xbox.id, steam.id]
+    uncombine_game.main([str(steam.id)])
+    save_library(make_user().id, PLATFORM_STEAM, [LibraryEntry("7", "Halo")])
+
+    assert steam.name == "Halo"
+    assert _stored(ids) == [None, None]
+
+
 def test_dry_run(ids: list[int], capsys) -> None:
     """The result is shown but not saved."""
     uncombine_game.main([str(ids[0]), "--dry-run"])

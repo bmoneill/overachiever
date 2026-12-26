@@ -183,7 +183,11 @@ class TestSaveLibrary:
             event.remove(db.engine, "before_cursor_execute", record)
 
         assert UserTitle.query.filter_by(current_achievements=6).count() == 1200
-        reads = kinds.count("SELECT")
-        assert kinds[:reads] == ["SELECT"] * reads
-        assert reads <= 5
+        # Only the games to combine new ones with are read under the lock,
+        # using a single query.
+        locked = kinds.index("BEGIN")
+        assert kinds[:locked] == ["SELECT"] * locked
+        assert locked <= 4
+        assert kinds[locked + 1] == "SELECT"
+        assert "SELECT" not in kinds[locked + 2 :]
         assert {"INSERT", "UPDATE"} <= set(kinds)

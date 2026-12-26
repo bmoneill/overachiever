@@ -7,6 +7,7 @@ from collections import defaultdict
 from ..models.achievement import Achievement
 from ..models.title import Title
 from .names import normalize_name
+from .transactions import lock_database
 
 # Stored when a platform does not name a game.
 _PLACEHOLDER_KEYS: set[str] = {"", "unknown", "unknowntitle"}
@@ -28,11 +29,14 @@ class GameMatcher:
     The achievements of a new title are not known yet.  Once they are,
     :func:`separate_if_different` checks the match.
 
-    All titles are read once, when the matcher is created.
+    All titles are read once, when the matcher is created.  The database is
+    locked from then on until the session is committed.  Otherwise, two syncs
+    at the same time could add different editions to the same game.
     """
 
     def __init__(self, platform: int) -> None:
         """Load the games that are not on ``platform`` yet."""
+        lock_database()
         platforms: dict[int, set[int]] = defaultdict(set)
         self._games: dict[str, list[int]] = defaultdict(list)
         self._combined: set[int] = set()
@@ -58,6 +62,7 @@ class GameMatcher:
         """
         if (
             is_unnamed(title.name)
+            or title.matched_manually
             or title.combined_into_id is not None
             or title.id in self._combined
         ):
@@ -88,7 +93,7 @@ def separate_if_different(title: Title) -> None:
 
     # Every group is a list of titles, and all achievement names they have.
     groups: list[tuple[list[Title], set[str]]] = []
-    by_hand = [t for t in titles if t.combined_manually]
+    by_hand = [t for t in titles if t.matched_manually]
     for members in [by_hand, *([t] for t in titles if t not in by_hand)]:
         found = set().union(*(names[t.id] for t in members))
         for group in [g for g in groups if g[1] & found]:
@@ -120,8 +125,9 @@ def _achievement_names(titles: list[Title]) -> dict[int, set[str]]:
 def uncombine_title(title: Title) -> list[Title]:
     """Take ``title`` out of its game, so that it is shown on its own again.
 
-    The other titles of the game stay together.  The caller is responsible for
-    committing the session.
+    The other titles of the game stay together.  ``title`` is not combined
+    automatically again, even if its name was not known so far.  The caller is
+    responsible for committing the session.
 
     :return: The titles that ``title`` was combined with.
     :raises ValueError: If the title is not combined with any other.
@@ -135,7 +141,7 @@ def uncombine_title(title: Title) -> list[Title]:
         for other in others[1:]:
             other.combined_into_id = others[0].id
     title.combined_into_id = None
-    title.combined_manually = False
+    title.matched_manually = True
     return others
 
 
@@ -155,7 +161,7 @@ def combine_titles(main: Title, other: Title) -> list[Title]:
         raise ValueError("These entries already belong to the same game.")
     moved = other.game_titles()
     for title in main.game_titles() + moved:
-        title.combined_manually = True
+        title.matched_manually = True
     for title in moved:
         title.combined_into_id = main.game_id
     return moved

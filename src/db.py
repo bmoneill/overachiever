@@ -22,7 +22,7 @@ DATABASE = os.environ.get(
 # Columns of ``titles`` that databases may have been made without.
 _NEW_TITLE_COLUMNS: dict[str, str] = {
     "combined_into_id": "INTEGER REFERENCES titles (id)",
-    "combined_manually": "BOOLEAN NOT NULL DEFAULT 0",
+    "matched_manually": "BOOLEAN NOT NULL DEFAULT 0",
 }
 
 

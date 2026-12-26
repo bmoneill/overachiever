@@ -247,9 +247,11 @@ def games(username: str):
         .all()
     )
 
+    library = combine_library(user_titles)
     return render_template(
         "games.html",
-        all_games=combine_library(user_titles),
+        all_games=library,
+        platforms=sorted({slug for g in library for slug in g.platforms}),
         username=target_user.username,
     )
 
