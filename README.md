@@ -147,22 +147,19 @@ python -m scripts.uncombine_game 34 --dry-run  # preview only
 python -m scripts.uncombine_game 34
 ```
 
-## XBox 360 Achievement Icons
+## Missing Icons
 
-Unfortunately, I have found no easy way to grab XBox 360 achievement icons
-through any third-party API. As a result, icons may need to be manually added
-using the following steps:
-
-1. Download the icon to `static/`
-2. Run `./helpers/add_360_icon.py <db_path> <title_id> <achievement_id> <url>`
-
-Title IDs and Achievement IDs can be figured out by running the following
-query:
+Some icons cannot be retrieved from the platform APIs, notably Xbox 360
+achievement icons. Import them with an image URL or a local file. Syncs keep
+imported icons; import again to change one.
 
 ```shell
-curl 'https://api.xbl.io/v2/achievements/x360/{target_user.xuid}/title/{title_id}' \
-    --header 'X-Authorization: YOUR_API_KEY'
+python -m scripts.import_icon game <game_id> <url_or_file>
+python -m scripts.import_icon achievement <game_id> <achievement_id_or_name> <url_or_file>
 ```
+
+`<game_id>` is the number in the game's `/games/title/<game_id>` address. With
+Docker, prefix the commands with `docker compose exec web`.
 
 Overachiever will attempt to use the Steam achievement icons for Xbox 360 achievements
 where possible.

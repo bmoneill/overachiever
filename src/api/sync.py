@@ -25,6 +25,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from ..helpers.game_matching import GameMatcher, separate_if_different
 from ..helpers.image_cache import try_get_image_path
+from ..helpers.manual_icons import is_manual_icon
 from ..helpers.names import normalize_name
 from ..helpers.platform import (
     PLATFORM_PSN,
@@ -140,7 +141,9 @@ def _sync_achievements(
                 locked_description=ach.locked_description or None,
                 gamerscore=ach.gamerscore,
                 rarity=ach.rarity,
-                image_url=image_url,
+                image_url=(
+                    None if is_manual_icon(db_ach.image_url) else image_url
+                ),
             )
 
         user_ach = unlocks.get(db_ach.id)

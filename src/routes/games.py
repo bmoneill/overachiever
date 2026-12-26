@@ -31,6 +31,7 @@ from ..helpers.combined_achievements import (
 )
 from ..helpers.combined_games import guides_of, platform_slugs
 from ..helpers.library_games import combine_library
+from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.safe_fetch import fetch_public_text
 from ..helpers.url_validation import is_http_url
@@ -357,7 +358,7 @@ def game_achievements(username: str, platform: str, title_id: str):
         platform=platform,
         platform_id=platform_id,
         platforms=platform_slugs(title.platform for title in titles),
-        game_image_url=next((t.image_url for t in titles if t.image_url), ""),
+        game_image_url=preferred_icon(t.image_url for t in titles) or "",
         is_own_page=is_own_page,
         game_is_pinned=game_is_pinned,
         pinned_game_count=pinned_game_count,

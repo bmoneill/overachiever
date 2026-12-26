@@ -27,6 +27,7 @@ from ..helpers.combined_achievements import (
     load_achievements,
 )
 from ..helpers.combined_games import platform_slugs
+from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..models import db
 from ..models.achievement import Achievement
@@ -86,9 +87,7 @@ def all_games() -> str:
             "id": game_id,
             "name": titles[0].name,
             "platforms": platform_slugs(t.platform for t in titles),
-            "image_url": next(
-                (t.image_url for t in titles if t.image_url), None
-            ),
+            "image_url": preferred_icon(t.image_url for t in titles),
             "guide_count": sum(
                 guide_counts.get((t.platform, t.platform_title_id), 0)
                 for t in titles
@@ -183,5 +182,5 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
         platform=PLATFORM_ID_MAP.get(main_title.platform, "unknown"),
         platform_title_id=main_title.platform_title_id,
         platforms=platform_slugs(t.platform for t in titles),
-        game_image_url=next((t.image_url for t in titles if t.image_url), None),
+        game_image_url=preferred_icon(t.image_url for t in titles),
     )

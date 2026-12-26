@@ -9,6 +9,7 @@ from typing import Any, Iterable
 from ..models.achievement import Achievement
 from ..models.title import Title
 from .combined_games import platform_slugs
+from .manual_icons import preferred_icon
 from .names import normalize_name
 from .platform import SECRET_WHEN_LOCKED
 from .time_format import EARLIEST_REAL_UNLOCK
@@ -110,8 +111,8 @@ class CombinedAchievement:
 
     @property
     def image_url(self) -> str | None:
-        """The first icon that is known."""
-        return next((m.image_url for m in self.members if m.image_url), None)
+        """The icon of any platform."""
+        return preferred_icon(m.image_url for m in self.members)
 
     @property
     def rarities(self) -> list[tuple[str, float]]:

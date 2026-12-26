@@ -6,6 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from ..models.user_title import UserTitle
+from .manual_icons import preferred_icon
 
 
 @dataclass
@@ -30,8 +31,8 @@ class LibraryGame:
 
     @property
     def image_url(self) -> str | None:
-        """The first cover that is known."""
-        return next((e.image_url for e in self.entries if e.image_url), None)
+        """The cover of any platform."""
+        return preferred_icon(e.image_url for e in self.entries)
 
     @property
     def platforms(self) -> list[str]:
