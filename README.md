@@ -121,9 +121,9 @@ To enable registration, change `ALLOW_REGISTRATION` to `true` in your
 
 ## Missing Icons
 
-Xbox 360 achievement icons are downloaded from Xbox's image server when a game is
-synced. Some icons still cannot be retrieved. Import them with an image URL or a local file. Syncs keep
-imported icons; import again to change one.
+Some icons may not be retrieved automatically. Import them with an
+image URL or a local file. Syncs keep imported icons; import again to
+change one.
 
 ```shell
 python -m scripts.import_icon game <game_id> <url_or_file>
@@ -132,9 +132,6 @@ python -m scripts.import_icon achievement <game_id> <achievement_id_or_name> <ur
 
 `<game_id>` is the number in the game's `/games/title/<game_id>` address. With
 Docker, prefix the commands with `docker compose exec web`.
-
-Overachiever will attempt to use the Steam achievement icons for Xbox 360 achievements
-where possible.
 
 ## Bugs
 
