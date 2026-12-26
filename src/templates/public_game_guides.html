@@ -10,8 +10,8 @@
 <header class="page-head">
     <h1>{{ game_name }}</h1>
     <p class="lede">
-        {{ ui.platform_icon(platform) }} Guides for
-        {{ ui.platform_name(platform) }}
+        {{ ui.platform_icons(platforms) }} Guides for
+        {{ ui.platform_names(platforms) }}
     </p>
 </header>
 {% endblock %}
@@ -32,7 +32,7 @@
     {% for group in achievement_groups %}
     <div class="guide-group">
         <h3>
-            {{ group.achievement_name }}
+            {{ group.achievement_name }} {{ ui.platform_icons(group.platforms) }}
             <span class="count">({{ group.guides | length }})</span>
         </h3>
         {% if group.achievement_description %}

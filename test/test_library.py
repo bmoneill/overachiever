@@ -185,5 +185,5 @@ class TestSaveLibrary:
         assert UserTitle.query.filter_by(current_achievements=6).count() == 1200
         reads = kinds.count("SELECT")
         assert kinds[:reads] == ["SELECT"] * reads
-        assert reads <= 4
+        assert reads <= 5
         assert {"INSERT", "UPDATE"} <= set(kinds)

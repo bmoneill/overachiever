@@ -75,3 +75,25 @@ def test_unique_psn_id_added_to_existing_database(tmp_path: Path) -> None:
         assert conn.execute("SELECT count(*) FROM users").fetchone() == (3,)
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(insert, ("d", "d@example.com", "1"))
+
+
+def test_combined_into_added_to_existing_database(tmp_path: Path) -> None:
+    """Databases made before games could be combined keep their titles."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE titles (id INTEGER PRIMARY KEY, name VARCHAR,"
+            " platform INTEGER, platform_title_id VARCHAR)"
+        )
+        conn.execute("INSERT INTO titles VALUES (1, 'Halo', 1, '7')")
+
+    for _ in range(2):
+        app = Flask(__name__)
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+        db.init_app(app)
+
+    with sqlite3.connect(path) as conn:
+        row = conn.execute("SELECT name, combined_into_id FROM titles")
+        assert row.fetchall() == [("Halo", None)]
+        indexes = conn.execute("SELECT name FROM sqlite_master").fetchall()
+    assert ("ix_titles_combined_into_id",) in indexes

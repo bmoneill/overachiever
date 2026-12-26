@@ -9,6 +9,9 @@ _HOUR = 60 * _MINUTE
 _DAY = 24 * _HOUR
 _MAX_RELATIVE_DAYS = 30
 
+# Platforms report unknown unlock times as dates such as 0001-01-01.
+EARLIEST_REAL_UNLOCK = "1970-01-02"
+
 
 def _plural(count: int, unit: str) -> str:
     """Return *count* and *unit* as an "ago" phrase (``"2 days ago"``)."""

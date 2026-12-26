@@ -2,12 +2,16 @@
 
 Provides two public endpoints:
 
-* ``GET /games`` – lists every :class:`~src.models.title.Title` in the
-  database together with guide and achievement counts.
+* ``GET /games`` – lists every game in the database together with guide and
+  achievement counts.
 * ``GET /games/title/<int:title_id>`` – shows all achievements for a single
-  title, with per-achievement guide availability.
+  game, with per-achievement guide availability.
+
+A game consists of one or more :class:`~src.models.title.Title` rows, one for
+each platform it was combined from.
 """
 
+from collections import defaultdict
 from typing import Union
 
 from flask import flash, redirect, render_template, url_for
@@ -16,7 +20,15 @@ from werkzeug.wrappers import Response
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
-from ..helpers.platform import PLATFORM_ID_MAP, PLATFORM_XBOX
+from ..helpers.combined_achievements import (
+    CombinedAchievement,
+    combine_achievements,
+    group_by_name,
+    load_achievements,
+)
+from ..helpers.combined_games import platform_slugs
+from ..helpers.platform import PLATFORM_ID_MAP
+from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
 from ..models.title import Title
@@ -29,13 +41,15 @@ from ._helpers import MAX_ID
 
 @app.route("/games")
 def all_games() -> str:
-    """Render a page listing every game title in the database.
+    """Render a page listing every game in the database.
 
-    For each :class:`Title` the response includes:
+    For each game the response includes:
 
-    * The number of :class:`Guide` rows associated with the title
+    * The platforms it is on.
+    * The number of :class:`Guide` rows associated with its titles
       (matched on ``platform_id`` and ``title_id``).
-    * The number of :class:`Achievement` rows associated with the title.
+    * The number of its achievements.  Those that exist on several platforms
+      are counted once.
 
     The resulting list is sorted alphabetically by game name and passed
     to the ``all_games.html`` template.
@@ -58,21 +72,30 @@ def all_games() -> str:
         ).group_by(Achievement.title_id)
     }
 
+    titles_by_game: dict[int, list[Title]] = defaultdict(list)
+    # The main title of each game comes first.
+    for title in Title.query.order_by(
+        Title.combined_into_id.isnot(None), Title.id
+    ):
+        titles_by_game[title.game_id].append(title)
+    if len(titles_by_game) < sum(map(len, titles_by_game.values())):
+        achievement_counts.update(_count_combined_achievements())
+
     games: list[dict[str, object]] = [
         {
-            "id": title.id,
-            "name": title.name,
-            "platform": title.platform,
-            "platform_slug": PLATFORM_ID_MAP.get(title.platform, "unknown"),
-            "platform_title_id": title.platform_title_id,
-            "image_url": title.image_url,
-            "media_type": title.media_type,
-            "guide_count": guide_counts.get(
-                (title.platform, title.platform_title_id), 0
+            "id": game_id,
+            "name": titles[0].name,
+            "platforms": platform_slugs(t.platform for t in titles),
+            "image_url": next(
+                (t.image_url for t in titles if t.image_url), None
             ),
-            "achievement_count": achievement_counts.get(title.id, 0),
+            "guide_count": sum(
+                guide_counts.get((t.platform, t.platform_title_id), 0)
+                for t in titles
+            ),
+            "achievement_count": achievement_counts.get(game_id, 0),
         }
-        for title in Title.query
+        for game_id, titles in titles_by_game.items()
     ]
 
     games.sort(key=lambda g: str(g["name"] or "").lower())
@@ -80,25 +103,47 @@ def all_games() -> str:
     return render_template("all_games.html", all_games=games)
 
 
+def _count_combined_achievements() -> dict[int, int]:
+    """Return the number of achievements of games with several titles."""
+    combined_ids = (
+        db.select(Title.combined_into_id)
+        .where(Title.combined_into_id.isnot(None))
+        .scalar_subquery()
+    )
+    rows = (
+        Achievement.query.join(Achievement.title)
+        .with_entities(
+            Title.game_id, Achievement.title_id, Achievement.achievement_name
+        )
+        .filter(Title.game_id.in_(combined_ids))
+        .order_by(Achievement.id)
+    )
+    achievements: dict[int, list] = defaultdict(list)
+    for row in rows:
+        achievements[row.game_id].append(row)
+    return {
+        game_id: len(group_by_name(found))
+        for game_id, found in achievements.items()
+    }
+
+
 # ---------------------------------------------------------------------------
-# GET /games/title/<int:title_id>  –  achievements for a single title
+# GET /games/title/<int:title_id>  –  achievements for a single game
 # ---------------------------------------------------------------------------
 
 
 @app.route(f"/games/title/<int(max={MAX_ID}):title_id>")
 def all_game_achievements(title_id: int) -> Union[str, Response]:
-    """Render all achievements for the title identified by *title_id*.
+    """Render all achievements for the game that *title_id* belongs to.
 
     If the :class:`Title` does not exist an error is flashed and the
     user is redirected to :func:`all_games`.
 
-    For every :class:`Achievement` an ad-hoc ``guide_count`` attribute is
-    attached so the template can indicate whether guides are available.
-    When the title belongs to Xbox the standard icon-fallback logic is
-    applied via :func:`resolve_xbox_icon_fallbacks`.
+    Achievements that exist on several platforms are listed once.  Missing
+    Xbox icons are filled in by :func:`resolve_xbox_icon_fallbacks`.
 
     Args:
-        title_id: Primary-key ``id`` of the :class:`Title` to display.
+        title_id: Primary-key ``id`` of any :class:`Title` of the game.
 
     Returns:
         Rendered HTML string, or a redirect response on error.
@@ -110,13 +155,11 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
         flash("Game not found.", "error")
         return redirect(url_for("all_games"))
 
-    achievements: list[Achievement] = Achievement.query.filter_by(
-        title_id=title.id
-    ).all()
-
-    # Xbox icon fallback ---------------------------------------------------
-    if title.platform == PLATFORM_XBOX:
-        resolve_xbox_icon_fallbacks(achievements)
+    titles = title.game_titles()
+    main_title = titles[0]
+    achievements = load_achievements(titles)
+    resolve_xbox_icon_fallbacks(achievements)
+    combined: list[CombinedAchievement] = combine_achievements(achievements)
 
     # Attach per-achievement guide counts ----------------------------------
     guide_counts: dict[int, int] = {
@@ -125,24 +168,20 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
             Guide.achievement_id, func.count()
         )
         .join(Guide.achievement)
-        .filter(Achievement.title_id == title.id)
+        .filter(Achievement.title_id.in_([t.id for t in titles]))
         .group_by(Guide.achievement_id)
     }
-    for achievement in achievements:
-        achievement.guide_count = guide_counts.get(  # type: ignore[attr-defined]
-            achievement.id, 0
+    for achievement in combined:
+        achievement.guide_count = sum(
+            guide_counts.get(member_id, 0) for member_id in achievement.ids
         )
-
-    platform_slug: str = PLATFORM_ID_MAP.get(title.platform, "unknown")
 
     return render_template(
         "all_game_achievements.html",
-        achievements=achievements,
-        game_name=title.name,
-        title_id=title.id,
-        platform_title_id=title.platform_title_id,
-        platform=platform_slug,
-        platform_id=title.platform,
-        media_type=title.media_type,
-        game_image_url=title.image_url,
+        achievements=combined,
+        game_name=main_title.name,
+        platform=PLATFORM_ID_MAP.get(main_title.platform, "unknown"),
+        platform_title_id=main_title.platform_title_id,
+        platforms=platform_slugs(t.platform for t in titles),
+        game_image_url=next((t.image_url for t in titles if t.image_url), None),
     )

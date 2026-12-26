@@ -10,7 +10,6 @@ layer:
 * ``sync_user_games`` — top-level game-sync orchestrator
 * ``sync_title_achievements`` — per-title achievement sync
 * ``load_title_achievements`` — DB loading helper
-* ``_normalize_name`` — fuzzy name normalisation
 * ``_build_steam_icon_lookup`` — Steam icon index builder
 * ``resolve_xbox_icon_fallbacks`` — Xbox icon fallback resolver
 
@@ -29,7 +28,6 @@ from src.api.achievement_api import AchievementAPIError, AchievementData
 from src.api.sync import (
     _build_steam_icon_lookup,
     _fetch_steam_achievement_counts,
-    _normalize_name,
     _sync_achievements,
     _sync_steam_games,
     _sync_xbox_games,
@@ -39,6 +37,7 @@ from src.api.sync import (
     sync_title_achievements,
     sync_user_games,
 )
+from src.helpers.names import normalize_name
 from src.helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX
 from src.models import db as _db
 from src.models.achievement import Achievement
@@ -116,47 +115,6 @@ def _create_achievement(
     db_session.add(ach)
     db_session.flush()
     return ach
-
-
-# ===================================================================
-# _normalize_name
-# ===================================================================
-
-
-class TestNormalizeName:
-    """Tests for :func:`_normalize_name`."""
-
-    def test_lowercases(self) -> None:
-        """Should lowercase the string."""
-        assert _normalize_name("AbCdE") == "abcde"
-
-    def test_strips_non_alnum(self) -> None:
-        """Should strip everything that is not a-z or 0-9."""
-        assert _normalize_name("Hello, World!") == "helloworld"
-
-    def test_preserves_digits(self) -> None:
-        """Digits should be preserved."""
-        assert _normalize_name("Ach123") == "ach123"
-
-    def test_empty_string(self) -> None:
-        """An empty string should return an empty string."""
-        assert _normalize_name("") == ""
-
-    def test_all_special_characters(self) -> None:
-        """A string with only special characters should return empty."""
-        assert _normalize_name("!@#$%^&*()") == ""
-
-    def test_spaces_removed(self) -> None:
-        """Spaces should be stripped."""
-        assert _normalize_name("First Blood") == "firstblood"
-
-    def test_hyphens_and_underscores_removed(self) -> None:
-        """Hyphens and underscores should be stripped."""
-        assert _normalize_name("well-done_mate") == "welldonemate"
-
-    def test_unicode_stripped(self) -> None:
-        """Non-ASCII characters should be stripped."""
-        assert _normalize_name("Über Cool™") == "bercool"
 
 
 # ===================================================================
@@ -1167,11 +1125,11 @@ class TestBuildSteamIconLookup:
         lookup = _build_steam_icon_lookup()
 
         assert (
-            lookup[_normalize_name("First Blood")]
+            lookup[normalize_name("First Blood")]
             == "/static/img/first_blood.png"
         )
         assert (
-            lookup[_normalize_name("Head Shot")] == "/static/img/head_shot.png"
+            lookup[normalize_name("Head Shot")] == "/static/img/head_shot.png"
         )
 
     def test_ignores_xbox_achievements(self, db_session) -> None:
@@ -1193,7 +1151,7 @@ class TestBuildSteamIconLookup:
 
         lookup = _build_steam_icon_lookup()
 
-        assert _normalize_name("Xbox Only") not in lookup
+        assert normalize_name("Xbox Only") not in lookup
 
     def test_ignores_achievements_without_image(self, db_session) -> None:
         """Achievements with ``None`` or empty image_url should be excluded."""
@@ -1220,8 +1178,8 @@ class TestBuildSteamIconLookup:
 
         lookup = _build_steam_icon_lookup()
 
-        assert _normalize_name("No Image") not in lookup
-        assert _normalize_name("Empty Image") not in lookup
+        assert normalize_name("No Image") not in lookup
+        assert normalize_name("Empty Image") not in lookup
 
     def test_first_occurrence_wins(self, db_session) -> None:
         """When multiple Steam achievements share the same normalized name,
@@ -1249,7 +1207,7 @@ class TestBuildSteamIconLookup:
 
         lookup = _build_steam_icon_lookup()
 
-        assert lookup[_normalize_name("Winner")] == "/static/img/first.png"
+        assert lookup[normalize_name("Winner")] == "/static/img/first.png"
 
     def test_empty_database(self, db_session) -> None:
         """An empty database should return an empty lookup."""

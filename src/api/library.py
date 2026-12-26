@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
+from ..helpers.game_matching import GameMatcher, is_unnamed
 from ..helpers.transactions import save, update_row
 from ..models import db
 from ..models.title import Title
@@ -37,6 +38,9 @@ def save_library(
     """
     Create or update the :class:`Title` and :class:`UserTitle` of every entry.
 
+    Titles that are new, or had no name so far, are combined with the same
+    game on other platforms.
+
     All existing rows are loaded before the first change.  The database is
     therefore only locked for as long as it takes to write the changes.
 
@@ -49,6 +53,13 @@ def save_library(
         """Look up the existing rows, then create or update them."""
         titles = _load_titles(platform, entries)
         user_titles = _load_user_titles(user_id, platform)
+        unmatched = {
+            entry.platform_title_id
+            for entry in entries
+            if entry.platform_title_id not in titles
+            or is_unnamed(titles[entry.platform_title_id].name)
+        }
+        matcher = GameMatcher(platform) if unmatched else None
         for entry in entries:
             title_id = entry.platform_title_id
             if title_id not in titles:
@@ -62,6 +73,8 @@ def save_library(
                     media_type=entry.media_type or None,
                 )
                 titles[title_id].raise_total(entry.total_achievements)
+            if matcher and title_id in unmatched:
+                matcher.combine(titles[title_id])
 
             if title_id not in user_titles:
                 user_titles[title_id] = _new_user_title(

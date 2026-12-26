@@ -17,7 +17,7 @@
         aria-label="Search games"
         autocomplete="off"
     />
-    {{ ui.platform_filter(all_games | map(attribute="platform_slug")) }}
+    {{ ui.platform_filter(all_games | map(attribute="platforms") | sum(start=[])) }}
     <select id="game-sort" aria-label="Sort by">
         <option value="az">A–Z</option>
         <option value="achievements">Most achievements</option>
@@ -26,19 +26,19 @@
 
 <div class="games-grid achievement-list" id="games-grid">
     {% for game in all_games %}
-    {% if not (game.platform_slug == 'steam' and game.achievement_count == 0) %}
+    {% if not (game.platforms == ['steam'] and game.achievement_count == 0) %}
     <a
         class="game-card"
         href="{{ url_for('all_game_achievements', title_id=game.id) }}"
         data-name="{{ game.name | lower }}"
         data-achievements="{{ game.achievement_count }}"
-        data-platform="{{ game.platform_slug }}"
+        data-platform="{{ game.platforms | join(' ') }}"
     >
         {{ ui.thumb(game.image_url, game.name, lazy=true) }}
         <div class="game-info">
             <div class="game-name">{{ game.name or "Unknown Title" }}</div>
             <div class="game-meta">
-                {{ ui.platform_icon(game.platform_slug) }}
+                {{ ui.platform_icons(game.platforms) }}
                 <span>{{ game.achievement_count }} achievements</span>
                 {% if game.guide_count > 0 %}
                 <span>· {{ game.guide_count }} guide{{ 's' if game.guide_count != 1 }}</span>
