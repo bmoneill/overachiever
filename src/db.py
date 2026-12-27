@@ -5,6 +5,7 @@ Initializes the database.
 import os
 
 from sqlalchemy import Connection, inspect
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateIndex
 
 from .models import db
@@ -68,3 +69,11 @@ def init_app(app):
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         connection.commit()
+
+    # With "gunicorn --preload" this runs before the workers are forked.  SQLite
+    # connections must not be used by several processes, so none may be left
+    # open for them to inherit.  An in-memory database only exists as long as
+    # its single connection, which StaticPool holds, so that one is kept.
+    with app.app_context():
+        if not isinstance(db.engine.pool, StaticPool):
+            db.engine.dispose()

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 from flask.testing import FlaskClient
+from http_fakes import make_response
 
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -178,17 +179,15 @@ class TestMediaTypeIsNotTakenFromTheUrl:
         db_session.add(UserTitle(user_id=user.id, title_id=title.id))
         db_session.commit()
 
-        def fake_request(_method: str, url: str, **_kwargs) -> MagicMock:
+        def fake_request(_method: str, url: str, **_kwargs) -> requests.Response:
             achievements = [
                 {"id": "1", "name": "A", "progressState": "Achieved"}
             ]
             if "/x360/" in url:
                 achievements = []
-            response = MagicMock(status_code=200)
-            response.json.return_value = {
-                "content": {"achievements": achievements}
-            }
-            return response
+            return make_response(
+                200, {"content": {"achievements": achievements}}
+            )
 
         with patch("requests.request", side_effect=fake_request):
             for query in ("", "?media_type=Xbox360Game"):

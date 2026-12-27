@@ -27,7 +27,6 @@ os.environ["SECRET_KEY"] = "testing-secret-key"
 os.environ["ALLOW_REGISTRATION"] = "true"
 
 from src.api import sync
-from src.api.api_request import API_CACHE
 from src.helpers import login_sessions
 from src.models import db as _db
 from src.models.achievement import Achievement
@@ -130,12 +129,13 @@ def _mock_mail_client() -> Generator:
 
 
 @pytest.fixture(autouse=True)
-def _clear_api_cache() -> Generator:
-    """Keep cached data from leaking into other tests."""
-    API_CACHE.clear()
+def _clear_icon_lookup() -> Generator:
+    """Keep cached data from leaking into other tests.
+
+    Cached API responses are in the database, which every test starts anew.
+    """
     sync._icon_lookup.clear()
     yield
-    API_CACHE.clear()
     sync._icon_lookup.clear()
 
 
@@ -233,8 +233,10 @@ def switch_user() -> Callable[[FlaskClient, User], None]:
     """
 
     def _switch(client: FlaskClient, user: User) -> None:
+        token = login_sessions.create(user.id)
+        _db.session.commit()
         with client.session_transaction() as session:
-            session["_user_id"] = login_sessions.create(user.id)
+            session["_user_id"] = token
             session["_fresh"] = True
         g.pop("_login_user", None)
 

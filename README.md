@@ -122,6 +122,13 @@ two gunicorn workers, lower `MAX_REQUESTS_PER_WINDOW` in
 may use a third of that. Pages show previously synced trophies once the
 allowance is used up.
 
+### API response cache
+
+Responses of OpenXBL and Steam are cached in the database for an hour, and
+failures for a minute. All worker processes share this cache, so their number
+does not affect how many requests are sent. To clear it, delete all rows of the
+`cached_responses` table.
+
 ### Disabling User Registration
 
 User registration is disabled by default to protect API rate limits.
