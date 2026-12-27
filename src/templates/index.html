@@ -11,7 +11,14 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
 {% endmacro %}
 
 {% block content %}
-<section class="hero">
+{# Logged-in users get no introduction, only the newest unlocks. #}
+{% set visitor = not current_user.is_authenticated %}
+{% if not visitor %}
+<h1 class="visually-hidden">Home</h1>
+{% endif %}
+{% if visitor or recent_unlocks %}
+<section class="hero{% if not visitor %} hero-feed-only{% endif %}">
+    {% if visitor %}
     <div class="hero-text">
         <h1>Every achievement you've earned, in one place</h1>
         <p>
@@ -30,6 +37,7 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
             {% endif %}
         </div>
     </div>
+    {% endif %}
     {% if recent_unlocks %}
     {% set newest = recent_unlocks[0] %}
     <div class="unlock-feed">
@@ -74,6 +82,7 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
     />
     {% endif %}
 </section>
+{% endif %}
 
 {% if stats.achievements %}
 <dl class="stats">

@@ -1,8 +1,8 @@
 """Tests for :mod:`src.routes.index`.
 
 Covers the index (``/``) route, verifying that unauthenticated visitors
-receive a rendered landing page and authenticated users are redirected
-to their timeline.
+receive a rendered landing page and authenticated users receive it without
+the introduction.
 """
 
 from __future__ import annotations
@@ -24,14 +24,34 @@ class TestIndexRoute:
 
         assert response.status_code == 200
 
-    def test_index_authenticated_redirects_to_timeline(
+    def test_index_authenticated_has_no_introduction(
         self, auth_client: FlaskClient
     ) -> None:
-        """An authenticated GET / should redirect (302) to /timeline."""
+        """Logged-in users get the full navbar, but no hero text or buttons."""
         response = auth_client.get("/")
+        html = response.get_data(as_text=True)
 
-        assert response.status_code == 302
-        assert "/timeline" in response.headers["Location"]
+        assert response.status_code == 200
+        for text in ("Timeline", "My games", "Settings", "Recent guides"):
+            assert text in html
+        for text in ("hero-text", "hero-trophy", "Create an account", "Log in"):
+            assert text not in html
+        assert 'href="/register"' not in html
+
+    def test_index_authenticated_keeps_newest_unlocks(
+        self,
+        auth_client: FlaskClient,
+        make_user_achievement,
+        db_session,
+    ) -> None:
+        """The feed next to the introduction is still shown."""
+        make_user_achievement(time_unlocked="2025-01-01T00:00:00Z")
+        db_session.commit()
+
+        html = auth_client.get("/").get_data(as_text=True)
+
+        assert "Just unlocked" in html
+        assert "hero-feed-only" in html
 
 
 class TestIndexRecentGuides:
