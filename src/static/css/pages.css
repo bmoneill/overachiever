@@ -136,6 +136,38 @@
     }
 }
 
+/* ---------- Stats ---------- */
+.periods {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: 0.6rem;
+    list-style: none;
+}
+.period {
+    display: block;
+    height: 100%;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius-sm);
+    color: var(--oa-fg-muted);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+}
+.period:hover {
+    border-color: var(--oa-fg-dim);
+}
+.period[aria-current="page"] {
+    border-color: var(--oa-earned);
+}
+.period strong {
+    display: block;
+    color: var(--oa-fg);
+}
+.period span {
+    display: block;
+    font-size: 0.92rem;
+}
+
 /* ---------- Profile ---------- */
 .profile-head {
     display: flex;

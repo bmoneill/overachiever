@@ -6,63 +6,20 @@ from typing import Any
 
 from flask import render_template
 from flask_login import current_user
-from sqlalchemy import and_, func
-from sqlalchemy.orm import aliased, contains_eager, joinedload
+from sqlalchemy import and_
+from sqlalchemy.orm import contains_eager, joinedload
 
 from .. import app
 from ..helpers.combined_achievements import (
     combine_achievements,
     load_achievements,
 )
-from ..helpers.combined_games import (
-    guides_of,
-    platform_slugs,
-    platforms_by_game,
-)
-from ..helpers.platform import PLATFORM_ID_MAP
-from ..models import db
+from ..helpers.combined_games import guides_of, platform_slugs
 from ..models.achievement import Achievement
 from ..models.guide import Guide
 from ..models.guide_rating import GuideRating
 from ..models.title import Title
 from ._helpers import get_platform_or_abort
-
-
-@app.route("/guides")
-def public_guides_index():
-    """Public guides index."""
-    main_title = aliased(Title)
-    rows = (
-        db.session.query(main_title, func.count())
-        .join(Title, Title.game_id == main_title.id)
-        .join(
-            Guide,
-            and_(
-                Title.platform == Guide.platform_id,
-                Title.platform_title_id == Guide.title_id,
-            ),
-        )
-        .group_by(main_title.id)
-        .order_by(main_title.name)
-        .all()
-    )
-    platforms = platforms_by_game([title for title, _ in rows])
-    games = [
-        {
-            "platform_id": title.platform,
-            "title_id": title.platform_title_id,
-            "game_name": title.name,
-            "platforms": platforms[title.id],
-            "guide_count": count,
-        }
-        for title, count in rows
-    ]
-
-    return render_template(
-        "public_guides_index.html",
-        games=games,
-        platform_slugs=PLATFORM_ID_MAP,
-    )
 
 
 def _build_guide_ratings(

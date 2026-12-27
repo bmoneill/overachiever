@@ -32,6 +32,7 @@ from . import (  # noqa: F401
     showcase_order,
     showcase_remove,
     static,
+    stats,
     timeline,
     verify_email,
 )

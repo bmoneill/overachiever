@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% import "_share_buttons.html" as sharing %}
+{% set heading = target_user.username ~ "’s stats" %}
+{% block title %}{{ heading }} — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{# X and Facebook build the preview of a shared link from these. #}
+{% block meta %}
+<meta name="description" content="{{ summary }}" />
+<meta property="og:site_name" content="Overachiever" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{{ page_url }}" />
+<meta property="og:title" content="{{ heading }}" />
+<meta property="og:description" content="{{ summary }}" />
+<meta property="og:image" content="{{ card_url }}" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+{% endblock %}
+
+{% block before_messages %}
+{% if not is_own_page %}
+<a class="breadcrumb" href="{{ url_for('profile', username=target_user.username) }}"
+    >{{ ui.icon("back") }} {{ target_user.username }}</a
+>
+{% endif %}
+<header class="page-head">
+    <h1>{{ "Your stats" if is_own_page else heading }}</h1>
+    <p class="lede">Achievements unlocked and games 100% completed.</p>
+</header>
+{% endblock %}
+
+{% block content %}
+<p class="section-note">
+    Counts achievements loaded from each game's page, by date in UTC.
+    {% if is_partial %}
+    Some games have more that are not loaded yet, so these numbers may be too low.
+    {% endif %}
+    {% if is_own_page %}Missing some? Open the game's page to refresh it.{% endif %}
+</p>
+<nav aria-label="Period">
+    <ul class="periods">
+        {% for period in periods %}
+        <li>
+            <a
+                class="period"
+                href="{{ url_for('stats', username=target_user.username, **period.url_args) }}"
+                {% if period is sameas selected %}aria-current="page"{% endif %}
+            >
+                <strong>{{ period.label }}</strong>
+                <span>{{ "{:,}".format(period.unlocks | length) }} unlocked</span>
+                <span>{{ "{:,}".format(period.completions | length) }} completed</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+
+{% if share %}
+<section class="section">
+    <div class="actions">{{ sharing.share_menu(share, label="Share stats") }}</div>
+</section>
+{% endif %}
+
+<section class="section">
+    <h2 class="section-header">
+        100% completed <span class="count">{{ "{:,}".format(games | length) }}</span>
+    </h2>
+    {% if games %}
+    <ul class="rows">
+        {% for title, time in games %}
+        {% set slug = platform_slugs[title.platform] %}
+        <li class="row">
+            {{ ui.thumb(title.image_url, title.name, lazy=true) }}
+            <div class="row-main">
+                <div class="row-title">
+                    <a href="{{ url_for('game_achievements', username=target_user.username, platform=slug, title_id=title.platform_title_id) }}">{{ title.name }}</a>
+                </div>
+                <div class="row-meta">
+                    {{ ui.platform_icon(slug) }}
+                    <span>Completed {{ time.strftime("%Y-%m-%d") }}</span>
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="no-results">No games completed in this period.</p>
+    {% endif %}
+</section>
+
+<section class="section">
+    <h2 class="section-header">
+        Unlocked <span class="count">{{ "{:,}".format(unlocks | length) }}</span>
+    </h2>
+    {% if unlocks %}
+    <ul class="rows" id="unlocks">
+        {% for achievement, time in unlocks %}
+        <li class="row">
+            {{ ui.thumb(achievement.image_url, achievement.name, lazy=true) }}
+            <div class="row-main">
+                <div class="row-title">{{ achievement.name }}</div>
+                <div class="row-meta">
+                    {{ ui.platform_icon(achievement.platform) }}
+                    <span>{{ achievement.game_name }}</span>
+                    <span>{{ time.strftime("%Y-%m-%d") }}</span>
+                </div>
+            </div>
+            {{ ui.score(achievement.gamerscore) }}
+        </li>
+        {% endfor %}
+    </ul>
+    {% include "_pagination.html" %}
+    {% else %}
+    <p class="no-results">Nothing unlocked in this period.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ ui.asset('pagination.js') }}"></script>
+<script>
+    OAPagination({ containerId: "unlocks", cardSelector: ".row", pageSize: 50 });
+</script>
+<script src="{{ ui.asset('js/share.js') }}"></script>
+{% endblock %}
