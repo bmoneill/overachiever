@@ -1,0 +1,15 @@
+<section class="cookie-notice" aria-label="Cookie notice">
+    <div class="cookie-notice-inner">
+        <p>
+            We only use cookies that the site needs, or that you ask for: to
+            keep you logged in (for {{ remember_days }} days if you tick
+            &ldquo;Remember me&rdquo;) and to close this notice. No tracking or
+            advertising cookies.
+            <a href="{{ url_for('privacy_policy') }}">Privacy Policy</a>
+        </p>
+        <form method="POST" action="{{ url_for('dismiss_cookie_notice') }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}" />
+            <button class="btn btn-small" type="submit">Got it</button>
+        </form>
+    </div>
+</section>

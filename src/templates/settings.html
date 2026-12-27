@@ -110,4 +110,16 @@
     </p>
     {% endif %}
 </section>
+
+<section class="card">
+    <h2 class="card-header">Logins</h2>
+    <p>
+        Log out on every device and browser, for example after using a shared
+        computer.
+    </p>
+    <form method="POST" action="{{ url_for('logout_everywhere') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-danger">Log out everywhere</button>
+    </form>
+</section>
 {% endblock %}

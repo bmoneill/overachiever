@@ -28,6 +28,7 @@ os.environ["ALLOW_REGISTRATION"] = "true"
 
 from src.api import sync
 from src.api.api_request import API_CACHE
+from src.helpers import login_sessions
 from src.models import db as _db
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -233,7 +234,7 @@ def switch_user() -> Callable[[FlaskClient, User], None]:
 
     def _switch(client: FlaskClient, user: User) -> None:
         with client.session_transaction() as session:
-            session["_user_id"] = str(user.id)
+            session["_user_id"] = login_sessions.create(user.id)
             session["_fresh"] = True
         g.pop("_login_user", None)
 
@@ -858,13 +859,16 @@ def route_app(app) -> Flask:
     from flask_login import LoginManager
 
     from src import app as src_app
-    from src.helpers import csrf
+    from src.helpers import cookie_notice, csrf, persistent_login
 
     # Templates & static files live under src/
     app.template_folder = os.path.join(_SRC_DIR, "templates")
     app.static_folder = os.path.join(_SRC_DIR, "static")
 
     csrf.init_app(app)
+    app.config["SESSION_COOKIE_SECURE"] = False
+    persistent_login.init_app(app)
+    cookie_notice.init_app(app)
 
     # Flask-Login
     lm = LoginManager()
@@ -875,8 +879,8 @@ def route_app(app) -> Flask:
     lm.session_protection = None  # disable for test convenience
 
     @lm.user_loader
-    def _load_user(user_id: int):
-        return _db.session.get(User, int(user_id))
+    def _load_user(token: str):
+        return login_sessions.load(token)
 
     # Copy view functions from the real app to the test app.
     for rule in src_app.url_map.iter_rules():
@@ -921,8 +925,10 @@ def auth_user(db_session, make_user) -> User:
 def auth_client(route_app: Flask, db_session, auth_user):
     """Flask test client whose session belongs to :func:`auth_user`."""
     with route_app.test_client() as c:
+        token = login_sessions.create(auth_user.id)
+        db_session.commit()
         with c.session_transaction() as sess:
-            sess["_user_id"] = str(auth_user.id)
+            sess["_user_id"] = token
             sess["_fresh"] = True
         # Stash the user for convenient access in tests.
         c._user = auth_user  # type: ignore[attr-defined]

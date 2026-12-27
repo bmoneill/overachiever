@@ -105,9 +105,11 @@ class TestUserMixin:
         assert user.is_anonymous is False
 
     def test_get_id(self, make_user):
-        """``get_id()`` should return the string representation of the PK."""
+        """``get_id()`` should return the login token, never the PK."""
         user = make_user()
-        assert user.get_id() == str(user.id)
+        assert user.get_id() == ""
+        user.login_token = "token"
+        assert user.get_id() == "token"
 
 
 class TestUserUniqueness:

@@ -5,7 +5,9 @@ from flask_login import current_user, login_user
 from werkzeug.security import check_password_hash
 
 from .. import app
+from ..helpers import login_sessions
 from ..helpers.redirects import local_path_or
+from ..models import db
 from ._helpers import ALLOW_REGISTRATION, get_user_by_username
 
 
@@ -46,7 +48,9 @@ def login():
             )
             return redirect(url_for("verify_email_sent"))
 
-        login_user(user)
+        user.login_token = login_sessions.create(user.id)
+        db.session.commit()
+        login_user(user, remember=request.form.get("remember") == "on")
         return redirect(local_path_or(next_page, url_for("my_games")))
 
     return render_template(

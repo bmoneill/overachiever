@@ -14,6 +14,10 @@ class User(UserMixin, db.Model):
 
     __tablename__ = "users"
 
+    # Token of the login that loaded this user, see helpers/login_sessions.py.
+    # Not a column, since a user can be logged in several times.
+    login_token = None
+
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String, unique=True, nullable=False)
     email = db.Column(db.String, unique=True, nullable=False)
@@ -29,6 +33,15 @@ class User(UserMixin, db.Model):
     # which version.  Empty for accounts made before this was recorded.
     terms_accepted_at = db.Column(db.DateTime, default=None)
     terms_version = db.Column(db.String, default=None)
+
+    def get_id(self) -> str:
+        """
+        Return what Flask-Login stores in the cookies.
+
+        This is the token of the login, not the user's ID, so that the server
+        can revoke it.  Without a token, the result logs nobody in.
+        """
+        return self.login_token or ""
 
 
 # An index, unlike a column constraint, can be added to an existing SQLite

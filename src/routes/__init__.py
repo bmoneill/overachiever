@@ -4,6 +4,7 @@
 from . import (  # noqa: F401
     _helpers,
     all_games,
+    cookie_notice,
     favicon,
     games,
     guide_rating_routes,
@@ -15,6 +16,7 @@ from . import (  # noqa: F401
     link_xbox,
     login,
     logout,
+    logout_everywhere,
     my_games,
     profile,
     register,
