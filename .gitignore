@@ -18,3 +18,8 @@ pyrightconfig.json
 scripts/migrate*
 .DS_Store
 .claude
+
+# platform icons
+src/static/psn.svg
+src/static/steam.svg
+src/static/xbox.svg

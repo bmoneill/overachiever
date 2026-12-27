@@ -5,6 +5,7 @@
 - [API keys](#api-keys)
 - [PlayStation setup](#playstation-setup)
 - [Setting up your .env](#setting-up-your-env)
+- [Platform icons](#platform-icons)
 - [Launching](#launching)
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
@@ -144,6 +145,11 @@ delivering them. Set this to `false` to send emails to your users.
 
 MailTrap inbox ID for OverAchiever mail. Required in sandbox mode. Leave it
 empty if `MAILTRAP_USE_SANDBOX` is `false`, or no emails can be sent.
+
+## Platform icons
+
+SVG platform icons for Steam, Xbox, and PlayStation should be placed in
+`src/static/[steam|psn|xbox].svg` respectively.
 
 ## Launching
 
