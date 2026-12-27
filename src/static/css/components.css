@@ -152,6 +152,39 @@
     color: var(--oa-fg-muted);
 }
 
+/* ---------- Reordering ---------- */
+/* Without "touch-action", dragging with a finger would scroll the page. */
+.drag-handle {
+    flex: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.rows.reordering,
+.rows.reordering .drag-handle {
+    cursor: grabbing;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.drag-handle .icon {
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+.row.dragging {
+    position: relative;
+    z-index: 1;
+    background: var(--oa-surface-hover);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+}
+/* Stays in view below the site header while the showcase is. */
+.reorder-error {
+    position: sticky;
+    top: calc(var(--oa-header) + 1rem);
+    z-index: 2;
+}
+
 /* ---------- Images ---------- */
 .thumb {
     display: grid;

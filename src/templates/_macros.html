@@ -2,7 +2,7 @@
 
 {# Bump when a file under static/ changes: static files are cached for 14
    days, and a new query string makes browsers fetch the new version. #}
-{% set ASSET_VERSION = "7" %}
+{% set ASSET_VERSION = "8" %}
 
 {% set PLATFORM_NAMES = {"xbox": "Xbox", "steam": "Steam", "psn": "PlayStation"} %}
 
@@ -30,6 +30,8 @@
     <path d="M12 15V4m-4 4 4-4 4 4M5 12v7.5h14V12" />
     {% elif name == "check" %}
     <path d="m5 12.5 4.5 4.5L19 7.5" />
+    {% elif name == "grip" %}
+    <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
     {% elif name == "close" %}
     <path d="m6 6 12 12M18 6 6 18" />
     {% elif name == "up" %}

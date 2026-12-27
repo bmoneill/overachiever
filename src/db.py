@@ -36,6 +36,12 @@ _NEW_USER_COLUMNS: dict[str, str] = {
 }
 
 
+# And for both tables of pinned items.
+_NEW_PIN_COLUMNS: dict[str, str] = {
+    "position": "INTEGER",
+}
+
+
 def _add_columns(
     connection: Connection, table: str, columns: dict[str, str]
 ) -> None:
@@ -67,6 +73,8 @@ def init_app(app):
         # already exist.
         _add_columns(connection, "titles", _NEW_TITLE_COLUMNS)
         _add_columns(connection, "users", _NEW_USER_COLUMNS)
+        _add_columns(connection, "pinned_games", _NEW_PIN_COLUMNS)
+        _add_columns(connection, "pinned_achievements", _NEW_PIN_COLUMNS)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         connection.commit()

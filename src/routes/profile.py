@@ -14,6 +14,7 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
 )
 from ..helpers.platform_profiles import get_profile
+from ..helpers.showcase_order import showcase_order
 from ..helpers.transactions import save
 from ..models import db
 from ..models.achievement import Achievement
@@ -60,7 +61,7 @@ def profile(username: str):
 
     pinned_games = (
         PinnedGame.query.filter_by(user_id=target_user.id)
-        .order_by(PinnedGame.id)
+        .order_by(*showcase_order(PinnedGame))
         .all()
     )
 
@@ -89,7 +90,7 @@ def profile(username: str):
 
     pinned_achievements = (
         PinnedAchievement.query.filter_by(user_id=target_user.id)
-        .order_by(PinnedAchievement.id)
+        .order_by(*showcase_order(PinnedAchievement))
         .all()
     )
 

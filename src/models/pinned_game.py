@@ -15,6 +15,8 @@ class PinnedGame(db.Model):
         id: Primary key.
         user_id: Foreign key to ``users.id``.
         title_id: Foreign key to ``titles.id``.
+        position: Place in the showcase list, or ``None`` if pinned after
+            the list was last reordered.
     """
 
     __tablename__ = "pinned_games"
@@ -26,6 +28,7 @@ class PinnedGame(db.Model):
     title_id: int = db.Column(
         db.Integer, db.ForeignKey("titles.id"), nullable=False
     )
+    position: int | None = db.Column(db.Integer)
 
     user = db.relationship(
         "User", backref=db.backref("pinned_games", lazy="dynamic")
