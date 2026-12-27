@@ -24,6 +24,8 @@ RETRY_AFTER = 60 * 60  # 1 hour
 FETCH_TIMEOUT = 5
 # How long immediate downloads avoid a server that could not be reached.
 OUTAGE_PAUSE = 5 * 60  # 5 minutes
+# Used if COMPRESSOR_PORT is not set.
+DEFAULT_COMPRESSOR_PORT = 9800
 
 log = logging.getLogger(__name__)
 
@@ -186,9 +188,10 @@ def _download(image_url: str, target_path: str, timeout: float = 10) -> None:
 def _notify_compressor(path: str) -> None:
     """Ask the compressor to shrink the image, which works without it too."""
     try:
-        with socket.create_connection(("localhost", 9800), 5) as connection:
+        port = int(os.environ.get("COMPRESSOR_PORT") or DEFAULT_COMPRESSOR_PORT)
+        with socket.create_connection(("localhost", port), 5) as connection:
             connection.sendall(f"{path}\n".encode())
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         log.warning("Image compressor is not reachable: %s", exc)
 
 
