@@ -1,6 +1,6 @@
 # Overachiever Privacy Policy
 
-Last Updated: December 26, 2026
+Last Updated: December 27, 2026
 
 ## 1. Introduction
 
@@ -11,7 +11,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 ### a. Information You Provide
 
 * Username, email address and password (we store only a hash of the password)
-* Profile bio and display settings
+* Profile bio, display settings and which platform's picture you use as your profile picture
 * When you agreed to the Terms of Service and this policy, and which version
 * Accounts you link (Steam ID, Xbox user ID and gamertag, PSN online ID and account ID)
 * Guides you submit (links and notes) and your ratings of guides
@@ -40,7 +40,7 @@ Anyone, with or without an account, can see:
 * How many users you follow and how many follow you
 * Guides you submit, with your username and the date, and the total ratings of each guide
 
-Your platform profile names and avatars are shown on your profile only if you turn on that setting. Your email address and password hash are not shown to other users.
+Your platform profile names and avatars are shown on your profile only if you turn on that setting. The exception is a platform avatar that you choose as your profile picture: anyone can see it, on your profile and in player search, whether or not that setting is on. Your email address and password hash are not shown to other users.
 
 ## 4. How We Use Your Information
 
@@ -75,6 +75,8 @@ We do not sell your personal information or share it for advertising. The Servic
 ## 7. Data Retention
 
 We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You can delete your account in your settings at any time, or ask us to do it.
+
+To avoid asking a platform for your profile more than once a day, we keep its name and picture address for 24 hours, also if you unlink the account in that time. Copies of platform avatars are deleted once nothing uses them.
 
 Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows and guide ratings from our database. Guides you submitted remain available without your username. If you want them removed as well, contact us before you delete your account, since we cannot tell afterwards which guides were yours.
 

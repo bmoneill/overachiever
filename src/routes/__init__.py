@@ -4,6 +4,7 @@
 from . import (  # noqa: F401
     _helpers,
     all_games,
+    avatar,
     cookie_notice,
     delete_account,
     favicon,

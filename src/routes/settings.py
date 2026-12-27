@@ -4,6 +4,7 @@ from flask import flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
 from .. import app
+from ..helpers.avatar_files import remove_unused
 from ..helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 from ..helpers.platform_profiles import delete_profile, get_profile
 from ..models import db
@@ -34,8 +35,9 @@ def settings():
 def xbox_unlink():
     """Unlink the user's Xbox account (set XUID to NULL)."""
     current_user.xuid = None
-    delete_profile(current_user, PLATFORM_XBOX)
+    avatar_url = delete_profile(current_user, PLATFORM_XBOX)
     db.session.commit()
+    remove_unused([avatar_url])
     flash("Xbox account unlinked.", "success")
     return redirect(url_for("settings"))
 
@@ -45,7 +47,8 @@ def xbox_unlink():
 def steam_unlink():
     """Unlink the user's Steam account (set steam_id to NULL)."""
     current_user.steam_id = None
-    delete_profile(current_user, PLATFORM_STEAM)
+    avatar_url = delete_profile(current_user, PLATFORM_STEAM)
     db.session.commit()
+    remove_unused([avatar_url])
     flash("Steam account unlinked.", "success")
     return redirect(url_for("settings"))

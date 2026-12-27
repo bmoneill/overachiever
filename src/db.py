@@ -32,6 +32,7 @@ _NEW_TITLE_COLUMNS: dict[str, str] = {
 _NEW_USER_COLUMNS: dict[str, str] = {
     "terms_accepted_at": "DATETIME",
     "terms_version": "VARCHAR",
+    "avatar_platform": "INTEGER",
 }
 
 

@@ -45,7 +45,7 @@
 
 {% block content %}
 <header class="profile-head">
-    {{ ui.thumb(none, target_user.username, class="avatar") }}
+    {{ ui.thumb(avatar_url, target_user.username, class="avatar") }}
     <div class="profile-main">
         <h1>{{ target_user.username }}</h1>
         <ul class="profile-stats">

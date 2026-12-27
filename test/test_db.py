@@ -121,3 +121,24 @@ def test_terms_columns_added_to_existing_database(tmp_path: Path) -> None:
             "SELECT username, terms_accepted_at, terms_version FROM users"
         ).fetchone()
     assert row == ("old", None, None)
+
+
+def test_avatar_column_added_to_existing_database(tmp_path: Path) -> None:
+    """Users made before profile pictures have none."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR,"
+            " psn_id VARCHAR)"
+        )
+        conn.execute("INSERT INTO users VALUES (1, 'old', NULL)")
+
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+    db.init_app(app)
+
+    with sqlite3.connect(path) as conn:
+        row = conn.execute(
+            "SELECT username, avatar_platform FROM users"
+        ).fetchone()
+    assert row == ("old", None)
