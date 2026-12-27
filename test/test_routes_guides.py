@@ -1,8 +1,7 @@
 """Tests for :mod:`src.routes.guides`.
 
-Covers the public guides index (``/guides``) and the per-game guides
-page (``/guides/<platform>/<title_id>``), including empty-state
-rendering and invalid-platform handling.
+Covers the per-game guides page (``/guides/<platform>/<title_id>``),
+including invalid-platform handling.
 """
 
 from __future__ import annotations
@@ -12,46 +11,9 @@ from typing import Callable
 from flask.testing import FlaskClient
 
 
-class TestPublicGuidesIndex:
-    """Tests for the ``GET /guides`` endpoint."""
-
-    def test_guides_index_empty_returns_200(self, client: FlaskClient) -> None:
-        """An empty database should still render the guides index with 200."""
-        response = client.get("/guides")
-
-        assert response.status_code == 200
-
-    def test_guides_index_with_guides_returns_200(
-        self,
-        client: FlaskClient,
-        db_session,
-        make_title,
-        make_user,
-        make_achievement,
-        make_guide,
-    ) -> None:
-        """The guides index should return 200 when guides exist.
-
-        Creates a title and a guide whose ``platform_id`` and
-        ``title_id`` match the title's ``platform`` and
-        ``platform_title_id`` so that the route's
-        ``Title.find_by_platform`` lookup succeeds.
-        """
-        title = make_title(platform=1, platform_title_id="200")
-        achievement = make_achievement(title=title)
-        user = make_user()
-        make_guide(
-            user=user,
-            achievement=achievement,
-            platform_id=title.platform,
-            title_id=title.platform_title_id,
-        )
-        db_session.commit()
-
-        response = client.get("/guides")
-
-        assert response.status_code == 200
-        assert title.name.encode() in response.data
+def test_guides_index_is_gone(client: FlaskClient) -> None:
+    """The list of all guides was removed."""
+    assert client.get("/guides").status_code == 404
 
 
 class TestPublicGameGuides:
@@ -92,7 +54,7 @@ class TestPublicGameGuides:
 
 
 class TestQueryCount:
-    """Regression tests: the pages ran a query for each guide or game."""
+    """Regression tests: the pages ran a query for each guide."""
 
     def test_guides(
         self,
@@ -115,8 +77,7 @@ class TestQueryCount:
             make_guide(achievement=achievement, title_id="19", user=make_user())
         db_session.commit()
 
-        for path in ("/guides", "/guides/xbox/19"):
-            db_session.expire_all()
-            with record_queries() as queries:
-                assert client.get(path).status_code == 200
-            assert len(queries) <= 6, path
+        db_session.expire_all()
+        with record_queries() as queries:
+            assert client.get("/guides/xbox/19").status_code == 200
+        assert len(queries) <= 6

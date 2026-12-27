@@ -51,6 +51,21 @@ class TestAllGames:
         assert b"Halo Infinite" in response.data
         assert b"Portal 2" in response.data
 
+    def test_steam_games_without_achievements(
+        self, client: FlaskClient, make_title, make_guide, db_session
+    ) -> None:
+        """They are only listed if they have guides, which are linked there."""
+        make_title(name="Empty", platform=2, platform_title_id="300")
+        make_title(name="Guided", platform=2, platform_title_id="400")
+        make_guide(platform_id=2, title_id="400", achievement_id=None)
+        db_session.commit()
+
+        page = client.get("/games").text
+
+        assert "Empty" not in page
+        assert "Guided" in page
+        assert "1 guide<" in page
+
     def test_sorting_ignores_surrounding_whitespace(
         self, client: FlaskClient, make_title, db_session
     ) -> None:

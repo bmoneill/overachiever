@@ -85,19 +85,6 @@ class TestDirectory:
         assert "3 achievements" in card
         assert "1 guide<" in card
 
-    def test_guides_index(
-        self, client: FlaskClient, db_session, game, make_guide
-    ) -> None:
-        """Guides of both platforms are counted together."""
-        for platform_id, title_id in ((1, "7"), (2, "8")):
-            make_guide(platform_id=platform_id, title_id=title_id)
-        db_session.commit()
-
-        card = _part(client.get("/guides").text, "Skyrim", tag="a")
-
-        assert _icons(card) == ["Steam", "Xbox"]
-        assert "2 guides" in card
-
     def test_home_page(
         self, client, game, make_user, make_user_title, make_user_achievement
     ) -> None:
@@ -385,7 +372,6 @@ class TestChangesMeanwhile:
         assert interfered
         assert response.status_code == 200
 
-    @pytest.mark.parametrize("path", ["/", "/guides"])
     def test_combined_between_queries(
         self,
         client: FlaskClient,
@@ -395,7 +381,6 @@ class TestChangesMeanwhile:
         make_user_title,
         make_guide,
         run_before_query,
-        path: str,
     ) -> None:
         """Regression test: the platforms of the game were missing."""
         psn = make_title(name="Unknown Title", platform=0)
@@ -406,7 +391,7 @@ class TestChangesMeanwhile:
             "coalesce(titles.combined_into_id, titles.id) IN",
             f"UPDATE titles SET combined_into_id = 1 WHERE id = {psn.id}",
         )
-        response = client.get(path)
+        response = client.get("/")
 
         assert interfered
         assert response.status_code == 200

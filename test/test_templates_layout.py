@@ -12,7 +12,7 @@ _SRC = os.path.join(os.path.dirname(__file__), "..", "src")
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/login", "/games", "/guides", "/search"]
+    "path", ["/", "/login", "/games", "/search"]
 )
 def test_public_pages_share_layout(client: FlaskClient, path: str) -> None:
     """Every public page has the viewport tag, navigation and main region."""

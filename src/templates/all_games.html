@@ -26,7 +26,7 @@
 
 <div class="games-grid achievement-list" id="games-grid">
     {% for game in all_games %}
-    {% if not (game.platforms == ['steam'] and game.achievement_count == 0) %}
+    {% if game.platforms != ['steam'] or game.achievement_count or game.guide_count %}
     <a
         class="game-card"
         href="{{ url_for('all_game_achievements', title_id=game.id) }}"

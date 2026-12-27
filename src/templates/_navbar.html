@@ -30,7 +30,9 @@
                 {{ link("My games", "games", own, username=current_user.username) }}
                 {% endif %}
                 {{ link("All games" if current_user.is_authenticated else "Games", "all_games") }}
-                {{ link("Guides", "public_guides_index") }}
+                {% if current_user.is_authenticated %}
+                {{ link("Stats", "stats", own, username=current_user.username) }}
+                {% endif %}
                 {% if current_user.is_authenticated %}
                 {{ link("Profile", "profile", own, username=current_user.username) }}
                 {{ link("Settings", "settings") }}

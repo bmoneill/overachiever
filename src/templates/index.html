@@ -182,11 +182,6 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
 <section class="section">
     <h2 class="section-header">
         Recent guides
-        <a
-            class="section-link count"
-            href="{{ url_for('public_guides_index') }}"
-            >See all guides</a
-        >
     </h2>
     <div class="guides-grid">
     {% for guide in recent_guides %}

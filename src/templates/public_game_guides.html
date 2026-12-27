@@ -4,8 +4,8 @@
 {% block page_class %}page-narrow{% endblock %}
 {% set no_votes = {"up": 0, "down": 0, "user_vote": none} %}
 {% block before_messages %}
-<a class="breadcrumb" href="{{ url_for('public_guides_index') }}"
-    >{{ ui.icon("back") }} All guides</a
+<a class="breadcrumb" href="{{ url_for('all_games') }}"
+    >{{ ui.icon("back") }} All games</a
 >
 <header class="page-head">
     <h1>{{ game_name }}</h1>
