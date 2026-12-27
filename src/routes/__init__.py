@@ -27,6 +27,7 @@ from . import (  # noqa: F401
     settings_psn,
     share,
     showcase,
+    showcase_order,
     static,
     timeline,
     verify_email,

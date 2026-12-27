@@ -19,6 +19,20 @@
 </form>
 {% endmacro %}
 
+{# Dragged to reorder a showcase list. Shown by the script that does it. #}
+{% macro drag_handle(label) %}
+<button
+    type="button"
+    class="btn btn-icon drag-handle"
+    title="Drag to reorder"
+    aria-label="Reorder {{ label }}. Use the up and down arrow keys."
+    data-drag-handle
+    hidden
+>
+    {{ ui.icon("grip") }}
+</button>
+{% endmacro %}
+
 {# Icon, name, description and game for one achievement. `description` is
    passed in because the achievement's own one may hold a secret. #}
 {% macro achievement_body(achievement, description, time_unlocked=none) %}
@@ -98,11 +112,17 @@
 {% if pinned_games or pinned_achievements or is_own_profile %}
 <section class="section">
     <h2 class="section-header">Showcase</h2>
+    {% if is_own_profile %}
+    <p class="visually-hidden" role="status" data-reorder-status></p>
+    {% endif %}
     {% if pinned_games %}
-    <ul class="rows">
+    <ul class="rows" data-reorder="games" data-url="{{ url_for('showcase_reorder') }}">
         {% for game in pinned_games %}
         {% set title = game.title %}
-        <li class="row">
+        <li class="row" data-id="{{ game.id }}">
+            {% if is_own_profile and pinned_games | length > 1 %}
+            {{ drag_handle(title.name) }}
+            {% endif %}
             {{ ui.thumb(title.image_url, title.name) }}
             <div class="row-main">
                 <div class="row-title">
@@ -133,9 +153,12 @@
         {% endfor %}
     </ul>
     {% endif %} {% if pinned_achievements %}
-    <ul class="rows">
+    <ul class="rows" data-reorder="achievements" data-url="{{ url_for('showcase_reorder') }}">
         {% for pin in pinned_achievements %}
-        <li class="row">
+        <li class="row" data-id="{{ pin.id }}">
+            {% if is_own_profile and pinned_achievements | length > 1 %}
+            {{ drag_handle(pin.achievement.name) }}
+            {% endif %}
             {{ achievement_body(pin.achievement, pin.description) }} {% if is_own_profile %}
             {{ remove_button("showcase_remove_achievement", "pinned_achievement_id", pin.id, pin.achievement.name) }}
             {% endif %}
@@ -194,5 +217,11 @@
     <p class="no-results">No linked accounts to display.</p>
     {% endif %}
 </section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if is_own_profile %}
+<script src="{{ ui.asset('js/showcase-order.js') }}"></script>
 {% endif %}
 {% endblock %}

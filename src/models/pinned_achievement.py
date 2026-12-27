@@ -15,6 +15,8 @@ class PinnedAchievement(db.Model):
         id: Primary key.
         user_id: Foreign key to ``users.id``.
         achievement_id: Foreign key to ``achievements.id``.
+        position: Place in the showcase list, or ``None`` if pinned after
+            the list was last reordered.
     """
 
     __tablename__ = "pinned_achievements"
@@ -26,6 +28,7 @@ class PinnedAchievement(db.Model):
     achievement_id: int = db.Column(
         db.Integer, db.ForeignKey("achievements.id"), nullable=False
     )
+    position: int | None = db.Column(db.Integer)
 
     user = db.relationship(
         "User", backref=db.backref("pinned_achievements", lazy="dynamic")
