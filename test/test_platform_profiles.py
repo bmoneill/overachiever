@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from flask.testing import FlaskClient
+from http_fakes import make_response
 
 from src.api.profile import ProfileAPIError
 from src.api.steam import SteamProfileAPI
@@ -260,12 +261,10 @@ def test_fresh_fetch_skips_the_cache(
     mock_openxbl_api_key,
 ) -> None:
     """Regression test: a relink stored what was cached before it."""
-    response = MagicMock(status_code=200)
+    response = make_response(200, body("Old"))
     with patch("requests.request", return_value=response):
-        response.json.return_value = body("Old")
         assert api().fetch_profile("1")[0] == "Old"
-        response = MagicMock(status_code=200)
-        response.json.return_value = body("New")
+        response = make_response(200, body("New"))
         with patch("requests.request", return_value=response):
             assert api().fetch_profile("1")[0] == "Old"
             assert api().fetch_profile("1", fresh=True)[0] == "New"

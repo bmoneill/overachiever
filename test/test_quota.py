@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask.testing import FlaskClient
 from flask_login import login_user
+from http_fakes import make_response
 from psn_fakes import ACCOUNT_ID, FakePSN, connected_psn
 
 from src.api import quota
@@ -89,8 +90,7 @@ def xbox_api(
     mock_openxbl_api_key: None,
 ) -> Generator[MagicMock, None, None]:
     """Stand in for OpenXBL, with a limit of 30 requests per hour."""
-    response = MagicMock(status_code=200)
-    response.json.return_value = {"content": {"achievements": []}}
+    response = make_response(200, {"content": {"achievements": []}})
     with (
         patch("src.api.xbox.OPENXBL_HOURLY_LIMIT", 30),
         patch("requests.request", return_value=response) as request,

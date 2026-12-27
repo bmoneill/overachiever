@@ -68,3 +68,9 @@ def init_app(app):
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         connection.commit()
+
+    # With "gunicorn --preload" this runs before the workers are forked.  SQLite
+    # connections must not be used by several processes, so none may be left
+    # open for them to inherit.
+    with app.app_context():
+        db.engine.dispose()
