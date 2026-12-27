@@ -7,6 +7,10 @@
 - [Setting up your .env](#setting-up-your-env)
 - [Platform icons](#platform-icons)
 - [Launching](#launching)
+  - [With Docker](#with-docker)
+  - [Without Docker](#without-docker)
+  - [The start script](#the-start-script)
+- [Image compressor](#image-compressor)
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
   - [Missing icons](#missing-icons)
@@ -153,7 +157,89 @@ SVG platform icons for Steam, Xbox, and PlayStation should be placed in
 
 ## Launching
 
-Create your `.env`, then run `docker compose up --build` to start the server.
+Create your `.env`, then start the server in one of the following ways.
+
+### With Docker
+
+Run `docker compose up --build`. The container runs
+[the start script](#the-start-script), and the site is only reachable from the
+machine itself, at <http://localhost:8001>.
+
+### Without Docker
+
+Install the requirements into a virtual environment in `.venv` (the Docker image
+uses Python 3.14), then run the start script:
+
+```shell
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+GUNICORN_BIND=127.0.0.1:8001 ./start.sh
+```
+
+`GUNICORN_BIND` keeps other machines from reaching gunicorn directly. They should
+go through a reverse proxy which handles HTTPS.
+
+### The start script
+
+`start.sh` starts the [image compressor](#image-compressor) in the background,
+then serves the site with gunicorn. It activates `.venv` if there is one, and can
+be run from any directory.
+
+These environment variables change how it runs. Set them in the shell or service
+that runs the script. It does not read them from `.env`. With Docker, they do
+reach the script from `.env`, but leave `GUNICORN_BIND` alone there, as the
+published port expects the default.
+
+| Variable             | Default        | Meaning                              |
+| -------------------- | -------------- | ------------------------------------ |
+| `GUNICORN_BIND`      | `0.0.0.0:8001` | Address and port gunicorn listens on |
+| `GUNICORN_WORKERS`   | `2`            | Worker processes                     |
+| `GUNICORN_THREADS`   | `4`            | Threads per worker process           |
+| `COMPRESSOR_PORT`    | `9800`         | Port of the image compressor         |
+| `COMPRESSOR_WORKERS` | `4`            | Images compressed at the same time   |
+
+Before raising `GUNICORN_WORKERS`, see [PlayStation setup](#playstation-setup).
+
+## Image compressor
+
+`scripts/image_compressor.py` is a small service which shrinks the images that
+the site downloads, such as game covers, achievement icons and avatars. Each one
+is replaced by a JPEG 128 pixels high, with the same aspect ratio, in
+`src/static/img`.
+
+The start script runs it for you. To run it on its own:
+
+```shell
+python -m scripts.image_compressor
+```
+
+It listens on TCP port 9800 by default. After a download, the site sends it the
+path of the file, one path per line. It answers `QUEUED <path>`, or `ERROR <message>` if
+there is no such file.
+
+The compressor reads these from the environment, not from `.env`:
+
+| Variable             | Default     | Meaning                            |
+| -------------------- | ----------- | ---------------------------------- |
+| `COMPRESSOR_HOST`    | `127.0.0.1` | Address to listen on               |
+| `COMPRESSOR_PORT`    | `9800`      | Port to listen on                  |
+| `COMPRESSOR_WORKERS` | `4`         | Images compressed at the same time |
+
+The site also reads `COMPRESSOR_PORT`, to know where to connect. To change the
+port of both, set it when you run the start script:
+
+```shell
+COMPRESSOR_PORT=9801 ./start.sh
+```
+
+The site always connects to `localhost`, so if you change `COMPRESSOR_HOST` to
+an address that `localhost` does not reach, it no longer reaches the compressor.
+Never make the compressor reachable from other machines: it
+has no authentication, and overwrites any image it is given the path of.
+
+The site works without the compressor, but keeps images at their original size
+and logs `Image compressor is not reachable`. Those images are not compressed
+later, and neither are images still waiting when the compressor stops.
 
 ## Troubleshooting
 

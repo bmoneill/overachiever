@@ -269,14 +269,33 @@ class TestServerOutage:
 class TestNotifyCompressor:
     """The compressor is told about new images, but not required."""
 
-    def test_sends_path(self) -> None:
+    def test_sends_path(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The path is sent as a line of text to port 9800."""
+        monkeypatch.delenv("COMPRESSOR_PORT", raising=False)
         with patch("socket.create_connection") as connect:
             image_cache._notify_compressor("/some/path")
 
         assert connect.call_args.args[0] == ("localhost", 9800)
         sock = connect.return_value.__enter__.return_value
         sock.sendall.assert_called_once_with(b"/some/path\n")
+
+    @pytest.mark.parametrize("value, port", [("9801", 9801), ("", 9800)])
+    def test_port_is_configurable(
+        self, monkeypatch: pytest.MonkeyPatch, value: str, port: int
+    ) -> None:
+        """COMPRESSOR_PORT changes the port, unless it is empty."""
+        monkeypatch.setenv("COMPRESSOR_PORT", value)
+        with patch("socket.create_connection") as connect:
+            image_cache._notify_compressor("/some/path")
+
+        assert connect.call_args.args[0] == ("localhost", port)
+
+    def test_invalid_port_is_ignored(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A mistake in the setting must not break pages."""
+        monkeypatch.setenv("COMPRESSOR_PORT", "not-a-port")
+        image_cache._notify_compressor("/some/path")
 
     def test_unreachable_compressor_is_ignored(self) -> None:
         """Regression test: images failed while the compressor was down."""
