@@ -57,6 +57,12 @@
 {% endif %}
 {% endmacro %}
 
+{# The start of a user's bio, on one line of a list. The rest is left out rather
+   than only hidden, since bios from before the limit can be of any length. #}
+{% macro bio_line(bio) %}
+<p class="row-text one-line">{{ bio | truncate(200, true) if bio else "No bio yet" }}</p>
+{% endmacro %}
+
 {% macro platform_icon(slug, locked=false) %}
 <img
     class="platform-icon{% if locked %} platform-icon-locked{% endif %}"
