@@ -10,8 +10,8 @@ from ..models import db
 from ..models.platform_profile import PlatformProfile
 from ..models.user import User
 from . import image_cache
+from .account_deletion import abort_if_deleted
 from .platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
-from .transactions import lock_database
 
 # The column of ``users`` that holds the linked account of each platform.
 ACCOUNT_COLUMNS: dict[int, str] = {
@@ -50,7 +50,8 @@ def save_profile(user: User, platform: int, fallback_name: str = "") -> bool:
         name, avatar_url = fallback_name, ""
 
     # Another user may have claimed the account while it was being fetched.
-    lock_database()
+    # This locks the database, so that nobody can do so from now on.
+    abort_if_deleted(user.id)
     db.session.refresh(user)
     if getattr(user, ACCOUNT_COLUMNS[platform]) != account_id:
         db.session.commit()

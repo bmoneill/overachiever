@@ -5,6 +5,7 @@ from flask_login import current_user, login_required
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.platform import (
     PLATFORM_ID_MAP,
     PLATFORM_PSN,
@@ -173,6 +174,7 @@ def follow_user(username: str):
         """Follow the user unless that is already the case."""
         if UserFollow.query.filter_by(**ids).first() is None:
             db.session.add(UserFollow(**ids))
+            abort_if_deleted(*ids.values())
 
     save(write)
 

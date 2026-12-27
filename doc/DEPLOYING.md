@@ -9,6 +9,7 @@
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
   - [Missing icons](#missing-icons)
+  - [API response cache](#api-response-cache)
 
 
 ## API keys
@@ -198,3 +199,9 @@ python -m scripts.import_icon achievement <game_id> <achievement_id_or_name> <ur
 `<game_id>` is the number in the game's `/games/title/<game_id>` address. With
 Docker, prefix the commands with `docker compose exec web`.
 
+### API response cache
+
+Responses of OpenXBL and Steam are cached in the database for an hour, and
+failures for a minute. All worker processes share this cache, so their number
+does not affect how many requests are sent. To clear it, delete all rows of the
+`cached_responses` table.

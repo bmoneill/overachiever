@@ -239,6 +239,14 @@
 }
 
 /* A button below the text that explains it. */
-.card > p + form {
+.card > p + :is(form, .btn) {
     margin-top: 1rem;
+}
+
+/* ---------- Delete account ---------- */
+.delete-account > :is(p, ul) + :is(p, ul) {
+    margin-top: 0.75rem;
+}
+.delete-account > ul {
+    padding-left: 1.25rem;
 }

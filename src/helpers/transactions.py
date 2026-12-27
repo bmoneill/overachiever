@@ -49,6 +49,12 @@ def lock_database() -> None:
         connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
+def has_changes() -> bool:
+    """Return whether the session contains anything that is not flushed yet."""
+    session = db.session
+    return bool(session.new or session.dirty or session.deleted)
+
+
 def update_row(row: db.Model, **values: Any) -> None:
     """Set the columns of ``row`` whose new value is known and different.
 

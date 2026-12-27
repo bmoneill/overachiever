@@ -25,6 +25,7 @@ from ..api.sync import (
     sync_title_achievements,
     sync_user_games,
 )
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.combined_achievements import (
     combine_achievements,
     find_combined,
@@ -456,6 +457,7 @@ def game_guides(username: str, platform: str, title_id: str):
                 user_id=current_user.id,
             )
             db.session.add(guide)
+            abort_if_deleted(current_user.id)
             db.session.commit()
             flash("Guide submitted!", "success")
         return redirect(
@@ -567,6 +569,7 @@ def achievement_guides(
                     user_id=current_user.id,
                 )
                 db.session.add(guide)
+                abort_if_deleted(current_user.id)
                 db.session.commit()
                 flash("Guide submitted!", "success")
 

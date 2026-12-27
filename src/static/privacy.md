@@ -74,7 +74,9 @@ We do not sell your personal information or share it for advertising. The Servic
 
 ## 7. Data Retention
 
-We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You may request deletion at any time by contacting us.
+We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You can delete your account in your settings at any time, or ask us to do it.
+
+Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows and guide ratings from our database. Guides you submitted remain available without your username. If you want them removed as well, contact us before you delete your account, since we cannot tell afterwards which guides were yours.
 
 ## 8. Cookies
 
@@ -88,7 +90,7 @@ You can block or delete cookies in your browser. Logging in does not work withou
 
 ## 9. Account Linking and Control
 
-You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account. Games and achievements already collected remain, and may stay visible, until you ask us to delete them.
+You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account. Games and achievements already collected remain, and may stay visible, until you delete your account or ask us to delete them.
 
 ## 10. Your Rights
 

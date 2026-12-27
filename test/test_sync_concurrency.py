@@ -16,7 +16,10 @@ import pytest
 import requests
 from flask import Flask
 from sqlalchemy import event
+from werkzeug.exceptions import NotFound
 
+from src.api.achievement_api import AchievementAPIError, AchievementData
+from src.api.library import LibraryEntry, save_library
 from src.api.sync import sync_title_achievements, sync_user_games
 from src.helpers import image_cache
 from src.helpers.game_matching import combine_titles
@@ -25,10 +28,14 @@ from src.models import db
 from src.models.achievement import Achievement
 from src.models.title import Title
 from src.models.user import User
+from src.models.user_achievement import UserAchievement
 from src.models.user_title import UserTitle
 
 # Tests replace the reference to this function in other modules.
 _get_image_path = image_cache.get_image_path
+
+# Until one of these is run, others can still change the user's rows.
+LOCK_OR_UPDATE = ("BEGIN IMMEDIATE", "UPDATE user")
 
 
 @pytest.fixture()
@@ -62,7 +69,9 @@ def _steam_library(path: str, params: dict | None = None) -> dict:
     return {"games": []}
 
 
-def _once_before(prefix: str, db_path: Path, statement: str) -> list[str]:
+def _once_before(
+    prefix: str | tuple[str, ...], db_path: Path, statement: str
+) -> list[str]:
     """Run ``statement`` on another connection before the next given query.
 
     This is what happens when two requests both find a row missing.  Returns
@@ -107,36 +116,59 @@ class TestLibrarySync:
         assert threading.current_thread() not in threads
 
     @pytest.mark.parametrize(
-        ("prefix", "statement"),
+        "statement",
         [
-            (
-                # New titles are only looked up and added under a lock.
-                "BEGIN IMMEDIATE",
-                "INSERT INTO titles (name, platform, platform_title_id)"
-                " VALUES ('G1', 2, '1')",
-            ),
-            (
-                "INSERT INTO user_titles ",
-                "INSERT INTO user_titles (user_id, title_id) VALUES (1, 1)",
-            ),
+            "INSERT INTO titles (name, platform, platform_title_id)"
+            " VALUES ('G1', 2, '1')",
+            "INSERT INTO user_titles (user_id, title_id) VALUES ({user_id}, 1)",
         ],
     )
     def test_simultaneous_first_syncs(
-        self, user: User, db_path: Path, prefix: str, statement: str
+        self, user: User, db_path: Path, statement: str
     ) -> None:
         """Rows created by another request in the meantime are no error."""
-        if "user_titles" in prefix:
+        if "user_titles" in statement:
             # Only the user's own rows are missing.
             sync_user_games(user)
             UserTitle.query.delete()
             db.session.commit()
-        interfered = _once_before(prefix, db_path, statement)
+        interfered = _once_before(
+            # Rows are only added under a lock.
+            "BEGIN IMMEDIATE",
+            db_path,
+            statement.format(user_id=user.id),
+        )
 
         assert sync_user_games(user) == []
 
         assert interfered
         assert Title.query.count() == 3
         assert UserTitle.query.filter_by(user_id=user.id).count() == 3
+        assert UserTitle.query.count() == 3
+
+    @pytest.mark.parametrize(
+        "prefix", ["SELECT users.achievement_count", "BEGIN IMMEDIATE"]
+    )
+    def test_newer_count_is_kept(
+        self, user: User, db_path: Path, prefix: str
+    ) -> None:
+        """Regression test: the count was replaced with an outdated total."""
+        sync_user_games(user)
+        user.achievement_count = 3
+        db.session.commit()
+        interfered = [
+            _once_before(prefix, db_path, statement)
+            for statement in (
+                "UPDATE user_titles SET current_achievements = 5"
+                " WHERE title_id = 1",
+                "UPDATE users SET achievement_count = 5",
+            )
+        ]
+
+        sync_user_games(user)
+
+        assert all(interfered)
+        assert user.achievement_count == 5
 
     @pytest.mark.parametrize(
         ("platform", "combined_into", "expected"),
@@ -337,3 +369,144 @@ class TestTitleSync:
 
         assert interfered
         assert Achievement.query.one().achievement_name == "First"
+
+
+class TestDeletedAccounts:
+    """Users can delete their account while a platform is still answering.
+
+    Rows saved for them afterwards would belong to nobody, and the home page
+    could not show who unlocked an achievement.
+    """
+
+    @staticmethod
+    def _delete_user(db_path: Path) -> None:
+        """Delete the user, as another request does."""
+        with sqlite3.connect(db_path, timeout=0) as other:
+            other.execute("DELETE FROM users")
+
+    def test_library_is_not_saved(self, user: User, db_path: Path) -> None:
+        """No games are added to a deleted user."""
+
+        def answer(path: str, params: dict | None = None) -> dict:
+            """Answer after the user was deleted."""
+            self._delete_user(db_path)
+            return _steam_library(path, params)
+
+        with (
+            patch("src.api.sync.steam_get", answer),
+            pytest.raises(NotFound),
+        ):
+            sync_user_games(user)
+
+        assert UserTitle.query.count() == 0
+
+    def test_unlocks_are_not_saved(self, user: User, db_path: Path) -> None:
+        """No achievements are added to a deleted user."""
+
+        def answer(*_args: str) -> list[AchievementData]:
+            """Answer after the user was deleted."""
+            self._delete_user(db_path)
+            return [
+                AchievementData(
+                    achievement_id="A",
+                    achievement_name="First",
+                    unlocked=True,
+                    time_unlocked="2024-06-01T00:00:00Z",
+                )
+            ]
+
+        with (
+            patch(
+                "src.api.sync.SteamAchievementAPI"
+                ".get_user_achievements_for_title",
+                side_effect=answer,
+            ),
+            pytest.raises(NotFound),
+        ):
+            sync_title_achievements(user, PLATFORM_STEAM, "1")
+
+        assert UserAchievement.query.count() == 0
+
+    @pytest.mark.parametrize("new_game", [False, True])
+    def test_loaded_library_is_not_updated(
+        self, user: User, db_path: Path, new_game: bool
+    ) -> None:
+        """Rows that were deleted after they were loaded are no error."""
+        with patch("src.api.sync.steam_get", _steam_library):
+            sync_user_games(user)
+        UserTitle.query.update({"last_played": "2000-01-01T00:00:00Z"})
+        db.session.commit()
+        entries = [LibraryEntry("1", last_played="2024-06-01T00:00:00Z")]
+        if new_game:
+            # Matching it with other games locks the database earlier.
+            entries.append(LibraryEntry("4", name="G4"))
+        user_id = user.id
+        interfered = [
+            _once_before(LOCK_OR_UPDATE, db_path, f"DELETE FROM {table}")
+            for table in ("user_titles", "users")
+        ]
+
+        with pytest.raises(NotFound):
+            save_library(user_id, PLATFORM_STEAM, entries)
+
+        assert all(interfered)
+        assert UserTitle.query.count() == 0
+        assert Title.query.count() == 3
+
+    def test_loaded_unlocks_are_not_updated(
+        self, user: User, db_path: Path
+    ) -> None:
+        """The same applies to achievements."""
+        unlock = AchievementData(
+            achievement_id="A", achievement_name="First", unlocked=True
+        )
+        with patch(
+            "src.api.sync.SteamAchievementAPI.get_user_achievements_for_title",
+            return_value=[unlock],
+        ):
+            sync_title_achievements(user, PLATFORM_STEAM, "1")
+            assert UserAchievement.query.count() == 1
+            unlock.time_unlocked = "2024-06-01T00:00:00Z"
+            interfered = [
+                _once_before(LOCK_OR_UPDATE, db_path, f"DELETE FROM {table}")
+                for table in ("user_achievements", "users")
+            ]
+
+            with pytest.raises(NotFound):
+                sync_title_achievements(user, PLATFORM_STEAM, "1")
+
+        assert all(interfered)
+        assert UserAchievement.query.count() == 0
+
+    def test_count_is_not_updated(self, user: User, db_path: Path) -> None:
+        """The number of achievements is saved after the library."""
+        with patch("src.api.sync.steam_get", _steam_library):
+            sync_user_games(user)
+            user.achievement_count = 5
+            db.session.commit()
+            interfered = _once_before(
+                LOCK_OR_UPDATE, db_path, "DELETE FROM users"
+            )
+
+            with pytest.raises(NotFound):
+                sync_user_games(user)
+
+        assert interfered
+
+    def test_deleted_during_failed_request(
+        self, user: User, db_path: Path
+    ) -> None:
+        """No library is saved then, but the count still is."""
+        user.achievement_count = 5
+        db.session.commit()
+
+        def fail(*_args: object, **_kwargs: object) -> None:
+            """Fail after the user was deleted."""
+            self._delete_user(db_path)
+            raise AchievementAPIError("down")
+
+        with (
+            patch("src.api.sync.steam_get", fail),
+            pytest.raises(NotFound),
+        ):
+            sync_user_games(user)

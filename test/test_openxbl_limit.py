@@ -79,7 +79,7 @@ class TestRateLimitedRequests:
         with pytest.raises(AchievementAPIError, match="rate limit"):
             xbl_get("/v2/titles/1")
 
-    @patch("src.api.api_request.time.time")
+    @patch("src.api.response_cache.time.time")
     def test_cached_briefly(
         self, mock_time: MagicMock, mock_request: MagicMock
     ) -> None:

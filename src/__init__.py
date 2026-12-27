@@ -7,7 +7,13 @@ from flask import Flask
 from flask_login import LoginManager
 
 from .config import configure
-from .helpers import cookie_notice, cross_site, csrf, persistent_login
+from .helpers import (
+    cookie_notice,
+    cross_site,
+    csrf,
+    deleted_rows,
+    persistent_login,
+)
 
 load_dotenv()
 
@@ -17,6 +23,7 @@ cross_site.init_app(app)
 csrf.init_app(app)
 persistent_login.init_app(app)
 cookie_notice.init_app(app)
+deleted_rows.init_app(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)

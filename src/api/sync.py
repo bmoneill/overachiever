@@ -18,11 +18,13 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 from threading import Lock
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from flask import url_for
+from sqlalchemy import func
 from sqlalchemy.orm.attributes import set_committed_value
 
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher
 from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.image_cache import try_get_image_path
@@ -34,10 +36,11 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
 )
-from ..helpers.transactions import save, update_row
+from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
+from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
@@ -46,9 +49,6 @@ from .library import LibraryEntry, save_library
 from .psn import PSNAchievementAPI, fetch_trophy_titles
 from .steam import SteamAchievementAPI, steam_get
 from .xbox import XboxAchievementAPI, xbl_get
-
-if TYPE_CHECKING:
-    from ..models.user import User
 
 ICON_LOOKUP_EXPIRY = 10 * 60  # 10 minutes
 
@@ -425,15 +425,32 @@ def sync_user_games(user: User) -> list[str]:
         except AchievementAPIError as exc:
             errors.append(f"PSN: {exc}")
 
-    # Recompute aggregate achievement count from UserTitle rows.
-    total = sum(
-        ut.current_achievements or 0
-        for ut in UserTitle.query.filter_by(user_id=user.id).all()
-    )
-    user.achievement_count = total
-    db.session.commit()
-
+    _update_achievement_count(user.id)
     return errors
+
+
+def _count_achievements(user_id: int) -> int:
+    """Return how many achievements a user has in all of their games."""
+    return (
+        UserTitle.query.filter_by(user_id=user_id)
+        .with_entities(
+            func.coalesce(func.sum(UserTitle.current_achievements), 0)
+        )
+        .scalar()
+    )
+
+
+def _update_achievement_count(user_id: int) -> None:
+    """Save the number of achievements of a user if it has changed."""
+    user = User.query.filter_by(id=user_id)
+    # This is None if the user was deleted.
+    saved = user.with_entities(User.achievement_count).scalar()
+    if saved != _count_achievements(user_id):
+        abort_if_deleted(user_id)
+        # Counted again now that the database is locked, since another sync may
+        # have saved newer progress in the meantime.
+        user.update({"achievement_count": _count_achievements(user_id)})
+    db.session.commit()
 
 
 def sync_title_achievements(
@@ -516,6 +533,8 @@ def sync_title_achievements(
         is_first_sync = db_title.achievements.first() is None
         _sync_achievements(db_title, achievements, user_id, is_x360)
         db_title.raise_total(total)
+        if has_changes():
+            abort_if_deleted(user_id)
         if is_first_sync:
             regroup_by_achievements(db_title)
 
