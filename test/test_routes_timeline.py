@@ -1,14 +1,15 @@
 """Tests for :mod:`src.routes.timeline`.
 
 Covers the ``/timeline`` route (unauthenticated redirect, empty follow list,
-populated follow list) and the ``_parse_day`` helper that converts stored
-timestamps into display-friendly date strings.
+populated follow list, own unlocks, unfollowed users) and the ``_parse_day``
+helper that converts stored timestamps into display-friendly date strings.
 """
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from flask.testing import FlaskClient
 
 from src.routes.timeline import _parse_day
@@ -74,6 +75,66 @@ class TestTimelineRoute:
 
         assert response.status_code == 200
         mock_resolve.assert_called_once()
+
+    @pytest.mark.parametrize("follows_someone", [False, True])
+    @patch("src.routes.timeline.resolve_xbox_icon_fallbacks")
+    def test_timeline_shows_own_unlocks(
+        self,
+        mock_resolve: object,
+        follows_someone: bool,
+        auth_client: FlaskClient,
+        db_session,
+        make_user,
+        make_user_follow,
+        make_achievement,
+        make_user_achievement,
+    ) -> None:
+        """The user's own unlocks appear, whether or not they follow anyone."""
+        auth_user = auth_client._user  # type: ignore[attr-defined]
+        if follows_someone:
+            followed = make_user(
+                username="followed",
+                email="followed@example.com",
+                password_hash="hash",
+            )
+            make_user_follow(follower=auth_user, followed=followed)
+        make_user_achievement(
+            user=auth_user,
+            achievement=make_achievement(name="My Own Unlock"),
+            time_unlocked="2024-01-15T10:30:00Z",
+        )
+        db_session.commit()
+
+        response = auth_client.get("/timeline")
+
+        assert "My Own Unlock" in response.get_data(as_text=True)
+
+    @patch("src.routes.timeline.resolve_xbox_icon_fallbacks")
+    def test_timeline_hides_unfollowed_users(
+        self,
+        mock_resolve: object,
+        auth_client: FlaskClient,
+        db_session,
+        make_user,
+        make_achievement,
+        make_user_achievement,
+    ) -> None:
+        """Unlocks of users who are not followed are left out."""
+        stranger = make_user(
+            username="stranger",
+            email="stranger@example.com",
+            password_hash="hash",
+        )
+        make_user_achievement(
+            user=stranger,
+            achievement=make_achievement(name="Stranger Unlock"),
+            time_unlocked="2024-01-15T10:30:00Z",
+        )
+        db_session.commit()
+
+        response = auth_client.get("/timeline")
+
+        assert "Stranger Unlock" not in response.get_data(as_text=True)
 
 
 # ===================================================================
