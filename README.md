@@ -78,17 +78,6 @@ Links shared on X and Facebook must be absolute. If they come out wrong, for
 instance with `http://` behind a proxy that handles HTTPS, set
 `PUBLIC_BASE_URL` in your `.env` file to the public address of the site.
 
-### Hidden Steam Achievements
-
-Achievements synced by earlier versions may not be marked as hidden, so their
-descriptions can be shown to players who have not unlocked them. Mark them once
-after updating:
-
-```shell
-python -m scripts.backfill_hidden_achievements --dry-run  # preview only
-python -m scripts.backfill_hidden_achievements
-```
-
 ### Secret Key
 
 `SECRET_KEY` protects user sessions, so the application does not start without
