@@ -40,7 +40,7 @@ Anyone, with or without an account, can see:
 * How many users you follow and how many follow you
 * Guides you submit, with your username and the date, and the total ratings of each guide
 
-Your platform profile names and avatars are shown on your profile only if you turn on that setting. The exception is a platform avatar that you choose as your profile picture: anyone can see it, on your profile and in player search, whether or not that setting is on. Your email address and password hash are not shown to other users.
+Your platform profile names and avatars are shown on your profile only if you turn on that setting. The exception is a platform avatar that you choose as your profile picture: anyone can see it, on your profile and in player search, whether or not that setting is on. While it is on, the names link to your profiles on those platforms, and the link to your Steam profile contains your Steam ID. Your email address and password hash are not shown to other users.
 
 ## 4. How We Use Your Information
 

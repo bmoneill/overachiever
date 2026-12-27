@@ -11,10 +11,13 @@ class Profile:
         platform_id: int,
         name: str,
         image_url: str = "",
+        url: str = "",
     ):
         self.platform_id = platform_id
         self.name = name
         self.image_url = image_url
+        # The account's profile page on the platform.
+        self.url = url
 
 
 class ProfileAPIError(Exception):
