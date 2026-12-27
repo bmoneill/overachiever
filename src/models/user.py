@@ -28,6 +28,8 @@ class User(UserMixin, db.Model):
     steam_id = db.Column(db.String, default=None)
     psn_id = db.Column(db.String, default=None)
     display_gamertags = db.Column(db.Boolean, default=False)
+    # The platform whose picture is the profile picture, see helpers/avatars.py.
+    avatar_platform = db.Column(db.Integer, default=None)
     achievement_count = db.Column(db.Integer, default=0)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
     # When the user agreed to the Terms and Privacy Policy, in UTC, and to

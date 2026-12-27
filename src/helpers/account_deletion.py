@@ -16,6 +16,7 @@ from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_follow import UserFollow
 from ..models.user_title import UserTitle
+from . import profile_fetches
 from .transactions import lock_database
 
 # Models whose rows belong to the user in their ``user_id`` column.  SQLite does
@@ -33,7 +34,7 @@ _OWNED_MODELS: tuple[type[db.Model], ...] = (
 )
 
 
-def delete_account(user_id: int) -> None:
+def delete_account(user_id: int) -> list[str]:
     """
     Delete a user and their data, and end all of their logins.
 
@@ -43,7 +44,15 @@ def delete_account(user_id: int) -> None:
     The caller is responsible for committing.
 
     :param user_id: The user to delete.
+    :return: The URLs of their platform pictures, to pass to
+        :func:`~.avatar_files.remove_unused` after committing.
     """
+    avatar_urls: list[str] = []
+    for profile in PlatformProfile.query.filter_by(user_id=user_id):
+        avatar_urls.append(profile.avatar_url)
+        avatar_urls.append(
+            profile_fetches.forget(profile.platform, profile.account_id)
+        )
     for model in _OWNED_MODELS:
         model.query.filter_by(user_id=user_id).delete()
     UserFollow.query.filter(
@@ -54,6 +63,7 @@ def delete_account(user_id: int) -> None:
     ).delete()
     Guide.query.filter_by(user_id=user_id).update({"user_id": None})
     User.query.filter_by(id=user_id).delete()
+    return avatar_urls
 
 
 def abort_if_deleted(*user_ids: int) -> None:

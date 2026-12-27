@@ -6,6 +6,7 @@ from flask_login import current_user, login_required
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..helpers.account_deletion import abort_if_deleted
+from ..helpers.avatars import get_avatar_choices, get_avatar_url
 from ..helpers.platform import (
     PLATFORM_ID_MAP,
     PLATFORM_PSN,
@@ -116,6 +117,7 @@ def profile(username: str):
     return render_template(
         "profile.html",
         target_user=target_user,
+        avatar_url=get_avatar_url(target_user),
         xbox_profile=xbox_profile,
         steam_profile=steam_profile,
         psn_profile=psn_profile,
@@ -155,6 +157,8 @@ def profile_edit(username: str):
     return render_template(
         "profile_edit.html",
         target_user=target_user,
+        avatar_choices=get_avatar_choices(current_user),
+        platform_slugs=PLATFORM_ID_MAP,
     )
 
 

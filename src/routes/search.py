@@ -3,6 +3,7 @@
 from flask import render_template, request
 
 from .. import app
+from ..helpers.avatars import get_avatar_urls
 from ..models.user import User
 
 
@@ -18,4 +19,9 @@ def user_search():
             .limit(20)
             .all()
         )
-    return render_template("search_results.html", query=q, results=results)
+    return render_template(
+        "search_results.html",
+        query=q,
+        results=results,
+        avatar_urls=get_avatar_urls(results),
+    )

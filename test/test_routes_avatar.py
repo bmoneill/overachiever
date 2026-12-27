@@ -1,0 +1,104 @@
+"""Tests for choosing and showing the profile picture through the pages."""
+
+from __future__ import annotations
+
+from typing import Iterator
+from unittest.mock import MagicMock, patch
+
+import pytest
+from flask.testing import FlaskClient
+
+from src.helpers.platform import PLATFORM_STEAM
+from src.helpers.platform_profiles import save_profile
+
+AVATAR = "https://images.example.com/avatar.png"
+
+
+@pytest.fixture(autouse=True)
+def steam_profile() -> Iterator[MagicMock]:
+    """Replace Steam's profile lookup and the picture download."""
+    with (
+        patch(
+            "src.api.steam.SteamProfileAPI.fetch_profile",
+            return_value=("Ben", AVATAR),
+        ) as fetch,
+        patch("src.helpers.image_cache.refresh_image"),
+    ):
+        yield fetch
+
+
+def _token(client: FlaskClient) -> str:
+    """Return the CSRF token of the profile editing page."""
+    html = client.get("/profile/testuser/edit").text
+    return html.split('name="csrf_token" value="')[1].split('"')[0]
+
+
+@pytest.fixture()
+def linked(auth_client: FlaskClient, db_session) -> FlaskClient:
+    """Log in a user with a linked Steam account."""
+    auth_client._user.steam_id = "1"
+    db_session.commit()
+    return auth_client
+
+
+class TestProfilePicture:
+    """Tests for ``/profile-picture``."""
+
+    def _choose(self, client: FlaskClient, platform: str, token: str):
+        """Send the form."""
+        return client.post(
+            "/profile-picture",
+            data={"platform": platform, "csrf_token": token},
+            follow_redirects=True,
+        )
+
+    def test_choose_show_and_remove(self, linked, db_session) -> None:
+        """The picture appears on the profile and in search, until removed."""
+        save_profile(linked._user, PLATFORM_STEAM)
+
+        response = self._choose(linked, "steam", _token(linked))
+
+        assert "Profile picture updated!" in response.text
+        assert linked._user.avatar_platform == PLATFORM_STEAM
+        for page in ("/profile/testuser", "/search?q=testuser"):
+            assert "/static/img/" in linked.get(page).text
+
+        self._choose(linked, "", _token(linked))
+
+        assert linked._user.avatar_platform is None
+        for page in ("/profile/testuser", "/search?q=testuser"):
+            assert "/static/img/" not in linked.get(page).text
+
+    def test_picture_is_public_with_accounts_hidden(
+        self, linked, client, db_session
+    ) -> None:
+        """Choosing a picture shows it, whatever else is hidden."""
+        save_profile(linked._user, PLATFORM_STEAM)
+        linked._user.avatar_platform = PLATFORM_STEAM
+        linked._user.display_gamertags = False
+        db_session.commit()
+
+        assert "/static/img/" in client.get("/profile/testuser").text
+
+    @pytest.mark.parametrize("platform", ["upload", "xbox"])
+    def test_rejects_other_values(self, linked, db_session, platform) -> None:
+        """Only linked platforms can be chosen."""
+        save_profile(linked._user, PLATFORM_STEAM)
+
+        self._choose(linked, platform, _token(linked))
+
+        assert linked._user.avatar_platform is None
+
+    def test_requires_csrf_token(self, linked) -> None:
+        """A forged request changes nothing."""
+        response = self._choose(linked, "steam", "wrong")
+
+        assert "This form has expired" in response.text
+        assert linked._user.avatar_platform is None
+
+    def test_requires_login(self, client) -> None:
+        """Anonymous visitors are sent to the login page."""
+        response = client.post("/profile-picture", data={"platform": "steam"})
+
+        assert response.status_code == 302
+        assert "/login" in response.location

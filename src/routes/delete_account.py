@@ -9,6 +9,7 @@ from werkzeug.wrappers import Response
 
 from .. import app
 from ..helpers import account_deletion
+from ..helpers.avatar_files import remove_unused
 from ..helpers.csrf import csrf_required
 from ..models import db
 
@@ -31,8 +32,9 @@ def delete_account() -> str | Response:
         flash("Wrong password. Your account was not deleted.", "error")
         return redirect(url_for("delete_account"))
 
-    account_deletion.delete_account(current_user.id)
+    avatar_urls = account_deletion.delete_account(current_user.id)
     db.session.commit()
+    remove_unused(avatar_urls)
     # Forget steps in progress, such as linking an account.  This must come
     # first: logging out leaves a note here to remove the "Remember me" cookie.
     session.clear()

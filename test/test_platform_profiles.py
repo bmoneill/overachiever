@@ -41,9 +41,9 @@ def apis() -> Iterator[dict[int, MagicMock]]:
 
 
 @pytest.fixture(autouse=True)
-def fetch_image() -> Iterator[MagicMock]:
+def refresh_image() -> Iterator[MagicMock]:
     """Keep pictures from being downloaded."""
-    with patch("src.helpers.image_cache.fetch_image") as mock:
+    with patch("src.helpers.image_cache.refresh_image") as mock:
         yield mock
 
 
@@ -56,7 +56,7 @@ class TestSaveAndGet:
         app,
         make_user,
         apis: dict[int, MagicMock],
-        fetch_image: MagicMock,
+        refresh_image: MagicMock,
         platform: int,
         column: str,
         _api: str,
@@ -71,7 +71,7 @@ class TestSaveAndGet:
         assert profile.name == "Ben"
         assert profile.image_url.startswith("/static/img/")
         apis[platform].assert_called_once_with("1", fresh=True)
-        fetch_image.assert_called_once_with(AVATAR)
+        refresh_image.assert_called_once_with(AVATAR)
 
     def test_profile_of_other_account_is_ignored(
         self,
@@ -92,7 +92,7 @@ class TestSaveAndGet:
         self,
         make_user,
         apis: dict[int, MagicMock],
-        fetch_image: MagicMock,
+        refresh_image: MagicMock,
         platform: int,
         column: str,
         _api: str,
@@ -105,11 +105,11 @@ class TestSaveAndGet:
 
         assert get_profile(user, platform).name == "Ben"
         assert get_profile(user, platform).image_url == ""
-        fetch_image.assert_not_called()
+        refresh_image.assert_not_called()
 
 
 def test_profile_without_name_counts_as_failure(
-    make_user, apis: dict[int, MagicMock], fetch_image: MagicMock
+    make_user, apis: dict[int, MagicMock], refresh_image: MagicMock
 ) -> None:
     """Regression test: it was reported as saved, but nothing was stored."""
     apis[PLATFORM_PSN].return_value = ("", AVATAR)
@@ -120,7 +120,7 @@ def test_profile_without_name_counts_as_failure(
     assert (result.saved, result.failed) == (0, 1)
     assert not save_profile(user, PLATFORM_PSN, "Ben")
     assert get_profile(user, PLATFORM_PSN).name == "Ben"
-    fetch_image.assert_not_called()
+    refresh_image.assert_not_called()
 
 
 def test_account_unlinked_during_fetch_is_not_saved(
@@ -224,7 +224,7 @@ def test_account_claimed_during_fetch_is_left_alone(
         apis[PLATFORM_XBOX].side_effect = None
         slow.xuid = None
         owner.xuid = account_id
-        save_profile(owner, PLATFORM_XBOX)
+        save_profile(owner, PLATFORM_XBOX, "Ben")
         return "Stale", AVATAR
 
     apis[PLATFORM_XBOX].side_effect = claimed_meanwhile

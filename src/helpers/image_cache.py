@@ -125,6 +125,50 @@ def fetch_image(image_url: str) -> bool:
     return True
 
 
+def file_name(image_url: str) -> str:
+    """Return the name of the file that an image is cached in."""
+    return os.path.basename(_target_path(image_url))
+
+
+def refresh_image(image_url: str) -> bool:
+    """
+    Download an image now, even if it is cached.
+
+    For images that can change without changing their URL.  A cached copy is
+    kept if the download fails.
+
+    :return: Whether the image was downloaded.
+    """
+    try:
+        _download(image_url, _target_path(image_url), FETCH_TIMEOUT)
+    except (OSError, requests.RequestException) as exc:
+        log.warning("Could not cache image %s: %s", image_url, exc)
+        return False
+    return True
+
+
+def remove_image(image_url: str) -> None:
+    """Delete the cached copy of an image, if there is one."""
+    try:
+        os.remove(_target_path(image_url))
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        log.warning("Could not delete a cached image: %s", exc)
+
+
+def image_version(image_url: str) -> int | None:
+    """
+    Return a number that changes when the cached image is downloaded again.
+
+    :return: ``None`` if the image is not cached.
+    """
+    try:
+        return int(os.path.getmtime(_target_path(image_url)))
+    except OSError:
+        return None
+
+
 def _request_download(image_url: str, target_path: str) -> None:
     """Queue a download unless it was already requested recently."""
     now = time.monotonic()
