@@ -1,16 +1,16 @@
 /**
- * Runs showcase-order.js on a stand-in for the profile page.
+ * Runs the showcase scripts on a stand-in for the edit profile page.
  *
- * Usage: node showcase_order_page.js SCRIPT STEPS
+ * Usage: node showcase_order_page.js STEPS SCRIPT...
  *
  * STEPS is a JSON list of what happens on the page, see `actions` below.
- * Prints the requests that were made and the message that is shown, as JSON.
+ * Prints the requests that were made and what the page shows then, as JSON.
  */
 "use strict";
 
 const path = require("node:path");
 
-/** The few parts of a DOM element that the script uses. */
+/** The few parts of a DOM element that the scripts use. */
 class FakeElement {
     constructor(dataset = {}, children = []) {
         this.dataset = dataset;
@@ -18,8 +18,12 @@ class FakeElement {
         this.parentElement = null;
         this.className = "";
         this.textContent = "";
+        this.hidden = false;
+        this.style = {};
         this.classList = {
             contains: (name) => this.className.split(" ").includes(name),
+            add() {},
+            remove() {},
         };
         children.forEach((child) => {
             child.parentElement = this;
@@ -43,23 +47,63 @@ class FakeElement {
         return this.sibling(1);
     }
 
+    /** Rows are 10 pixels high. */
+    getBoundingClientRect() {
+        const index = this.parentElement.children.indexOf(this);
+        return { top: index * 10, height: 10 };
+    }
+
+    remove() {
+        if (this.parentElement) {
+            const all = this.parentElement.children;
+            all.splice(all.indexOf(this), 1);
+            this.parentElement = null;
+        }
+        this.removed = true;
+    }
+
+    appendChild(node) {
+        this.insertBefore(node, null);
+    }
+
     insertBefore(node, reference) {
-        this.children.splice(this.children.indexOf(node), 1);
+        // Not there if the node was removed before.
+        if (this.children.includes(node)) {
+            this.children.splice(this.children.indexOf(node), 1);
+        }
+        node.parentElement = this;
         const index = reference
             ? this.children.indexOf(reference)
             : this.children.length;
         this.children.splice(index, 0, node);
     }
 
-    /** Every row stands in for its own handle. */
+    /** Every row stands in for its own handle, form and button. */
     closest() {
         return this;
+    }
+
+    querySelector() {
+        return this.children[0] || this;
+    }
+
+    contains(element) {
+        return element === this;
+    }
+
+    focus() {
+        document.activeElement = this;
     }
 }
 
 function makeList(kind) {
-    const rows = ["1", "2", "3", "4"].map((id) => new FakeElement({ id }));
-    return new FakeElement({ reorder: kind, url: "/reorder" }, rows);
+    const rows = ["1", "2", "3", "4"].map(
+        (id) => new FakeElement({ id, removeName: `Item ${id}` }),
+    );
+    return new FakeElement(
+        { reorder: kind, url: "/reorder", removeUrl: "/remove" },
+        rows,
+    );
 }
 
 const lists = {
@@ -67,6 +111,9 @@ const lists = {
     achievements: makeList("achievements"),
 };
 const status = new FakeElement();
+const removeStatus = new FakeElement();
+const empty = new FakeElement({ id: "empty" });
+empty.hidden = true;
 const listeners = {};
 const requests = [];
 const waiting = [];
@@ -75,15 +122,35 @@ function addEventListener(type, listener) {
     listeners[type] = listener;
 }
 
+/** Returns the rows that are still on the page. */
+function allRows() {
+    return Object.values(lists).flatMap((list) => list.children);
+}
+
+const found = {
+    "[data-reorder-status]": () => status,
+    "[data-remove-status]": () => removeStatus,
+    "[data-showcase-empty]": () => empty,
+    "[data-reorder]": () =>
+        Object.values(lists).find((list) => !list.removed) || null,
+    "[data-remove-name] button, [data-showcase-empty] a": () =>
+        allRows()[0] || empty,
+};
+
 globalThis.document = {
-    querySelector: () => status,
+    activeElement: null,
+    querySelector: (selector) => found[selector](),
     querySelectorAll: () => [],
     addEventListener,
 };
-globalThis.window = { addEventListener };
+globalThis.window = { addEventListener, innerHeight: 1000 };
+globalThis.requestAnimationFrame = () => 0;
+globalThis.cancelAnimationFrame = () => {};
 globalThis.fetch = (url, options) => {
     requests.push({
+        url,
         kind: options.body.get("kind"),
+        id: options.body.get("id"),
         order: options.body.getAll("order"),
         keepalive: options.keepalive,
     });
@@ -101,6 +168,40 @@ const actions = {
     press(kind, id, key) {
         const target = findRow(kind, id);
         listeners.keydown({ key, target, preventDefault() {} });
+    },
+    /** Presses the remove button of a row with the keyboard. */
+    remove(kind, id) {
+        const target = findRow(kind, id);
+        target.focus();
+        listeners.submit({ target, preventDefault() {} });
+    },
+    /** Moves the focus to another part of the page. */
+    focusElsewhere() {
+        document.activeElement = null;
+    },
+    /** Takes hold of the handle of a row. */
+    grab(kind, id) {
+        const target = findRow(kind, id);
+        const clientY = target.getBoundingClientRect().top + 5;
+        listeners.pointerdown({
+            target,
+            clientY,
+            button: 0,
+            pointerId: 1,
+            preventDefault() {},
+        });
+    },
+    /** Moves the pointer to the middle of a place in the list. */
+    dragTo(place) {
+        listeners.pointermove({ pointerId: 1, clientY: place * 10 - 5 });
+    },
+    /** Lets go of the row. */
+    release() {
+        listeners.pointerup({ pointerId: 1 });
+    },
+    /** Gives up on the drag. */
+    escape() {
+        listeners.keydown({ key: "Escape" });
     },
     /** Puts a row last without letting go of it, as a drag does. */
     dragToEnd(kind, id) {
@@ -121,14 +222,41 @@ const actions = {
 };
 
 async function main() {
-    require(path.resolve(process.argv[2]));
-    for (const [name, ...args] of JSON.parse(process.argv[3])) {
+    const [steps, ...scripts] = process.argv.slice(2);
+    scripts.forEach((script) => require(path.resolve(script)));
+    for (const [name, ...args] of JSON.parse(steps)) {
         actions[name](...args);
         // Lets the promises of the script settle.
         await new Promise((resolve) => setImmediate(resolve));
     }
-    const message = { text: status.textContent, classes: status.className };
-    console.log(JSON.stringify({ requests, message }));
+    const focus = document.activeElement;
+    console.log(
+        JSON.stringify({
+            requests,
+            message: read(status),
+            removeMessage: read(removeStatus),
+            // The IDs of the rows, or null for a list that was taken away.
+            lists: Object.fromEntries(
+                Object.entries(lists).map(([kind, list]) => [
+                    kind,
+                    list.removed ? null : list.children.map(rowId).join(""),
+                ]),
+            ),
+            withoutHandle: allRows()
+                .filter((row) => row.hidden)
+                .map(rowId),
+            emptyShown: !empty.hidden,
+            focus: focus && focus.dataset.id,
+        }),
+    );
+}
+
+function read(element) {
+    return { text: element.textContent, classes: element.className };
+}
+
+function rowId(row) {
+    return row.dataset.id;
 }
 
 main();

@@ -29,6 +29,7 @@ from . import (  # noqa: F401
     share,
     showcase,
     showcase_order,
+    showcase_remove,
     static,
     timeline,
     verify_email,

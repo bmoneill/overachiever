@@ -1,22 +1,16 @@
 """
 Tests for ``src/static/js/showcase-order.js``.
 
-They run the script in Node.js, on the stand-in for the profile page in
+They run the script in Node.js, on the stand-in for the edit profile page in
 ``showcase_order_page.js``.  Its lists hold the pins 1 to 4.
 """
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
-from nodejs_wheel import node
-
-_TEST_DIR = Path(__file__).parent
-_PAGE = _TEST_DIR / "showcase_order_page.js"
-_SCRIPT = _TEST_DIR.parent / "src" / "static" / "js" / "showcase-order.js"
+from page_scripts import run_scripts
 
 # Moves the first game down by one place, and then to the end.
 ONE_MOVE = [["press", "games", "1", "ArrowDown"]]
@@ -25,15 +19,7 @@ THREE_MOVES = ONE_MOVE * 3
 
 def run(steps: list[list]) -> dict[str, Any]:
     """Return the requests and the message that ``steps`` lead to."""
-    result = node(
-        [str(_PAGE), str(_SCRIPT), json.dumps(steps)],
-        return_completed_process=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
+    return run_scripts("showcase_order_page.js", steps, "showcase-order.js")
 
 
 def orders(steps: list[list]) -> list[tuple[str, str]]:
