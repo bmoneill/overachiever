@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% set heading = "Followers" if kind == "followers" else "Following" %}
+{% block title %}{{ heading }} · {{ target_user.username }} — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{% block before_messages %}
+<header class="page-head">
+    <h1>{{ heading }}</h1>
+    <p>
+        <a href="{{ url_for('profile', username=target_user.username) }}"
+            >Back to {{ target_user.username }}'s profile</a
+        >
+    </p>
+</header>
+{% endblock %}
+
+{% block content %}
+{% if pagination.items %}
+<ul class="rows">
+    {% for user in pagination.items %}
+    <li class="row">
+        {{ ui.thumb(avatar_urls[user.id], user.username, lazy=true, class="avatar") }}
+        <div class="row-main">
+            <div class="row-title">
+                <a href="{{ url_for('profile', username=user.username) }}"
+                    >{{ user.username }}</a
+                >
+            </div>
+            <p class="row-text one-line">{{ user.bio or "No bio yet" }}</p>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% elif pagination.total %}
+<p class="no-results">There is nobody on this page.</p>
+{% elif kind == "followers" %}
+<p class="no-results">{{ target_user.username }} has no followers yet.</p>
+{% else %}
+<p class="no-results">{{ target_user.username }} isn't following anyone yet.</p>
+{% endif %}
+
+{% if pagination.pages > 1 %}
+<nav class="pagination" aria-label="Pages">
+    {% if pagination.has_prev %}
+    <a
+        class="btn"
+        href="{{ url_for(kind, username=target_user.username, page=[pagination.prev_num, pagination.pages] | min) }}"
+        >Previous</a
+    >
+    {% endif %}
+    <span class="pagination-info">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}
+    <a
+        class="btn"
+        href="{{ url_for(kind, username=target_user.username, page=pagination.next_num) }}"
+        >Next</a
+    >
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}
