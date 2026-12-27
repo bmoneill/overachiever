@@ -17,6 +17,7 @@ import pytest
 from werkzeug.exceptions import HTTPException
 
 from src import login_manager
+from src.helpers import login_sessions
 from src.routes._helpers import (
     ALLOW_REGISTRATION,
     get_platform_or_abort,
@@ -63,8 +64,8 @@ class TestGetUserByUsername:
 class TestLoadUser:
     """Tests for the Flask-Login :func:`load_user` callback."""
 
-    def test_returns_user_for_valid_id(self, db_session, make_user) -> None:
-        """Should return the :class:`User` whose PK matches *user_id*."""
+    def test_returns_user_for_valid_token(self, db_session, make_user) -> None:
+        """Should return the :class:`User` who the login belongs to."""
         user = make_user(
             username="bob",
             email="bob@example.com",
@@ -72,15 +73,15 @@ class TestLoadUser:
         )
         db_session.commit()
 
-        result = load_user(user.id)
+        result = load_user(login_sessions.create(user.id))
 
         assert result is not None
         assert result.id == user.id
         assert result.username == "bob"
 
-    def test_returns_none_for_nonexistent_id(self, db_session) -> None:
-        """Should return ``None`` when no user has the given PK."""
-        result = load_user(99999)
+    def test_returns_none_for_unknown_token(self, db_session) -> None:
+        """Should return ``None`` when no login has the given token."""
+        result = load_user("unknown")
 
         assert result is None
 

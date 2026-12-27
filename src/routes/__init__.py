@@ -16,6 +16,7 @@ from . import (  # noqa: F401
     link_xbox,
     login,
     logout,
+    logout_everywhere,
     my_games,
     profile,
     register,

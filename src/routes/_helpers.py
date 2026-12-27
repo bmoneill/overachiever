@@ -4,8 +4,8 @@ from flask import abort, flash, redirect, url_for
 
 from .. import login_manager
 from ..config import env_flag
+from ..helpers import login_sessions
 from ..helpers.platform import PLATFORM_NAME_MAP
-from ..models import db
 from ..models.title import Title
 from ..models.user import User
 
@@ -42,9 +42,9 @@ def get_title_or_abort(platform_id: int, title_id: str) -> Title:
 
 
 @login_manager.user_loader
-def load_user(user_id: int):
-    """Load a user by primary key for Flask-Login."""
-    return db.session.get(User, int(user_id))
+def load_user(token: str) -> User | None:
+    """Load the user of a login that is still valid, for Flask-Login."""
+    return login_sessions.load(token)
 
 
 def get_user_by_username(username: str) -> User | None:

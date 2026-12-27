@@ -110,3 +110,74 @@ def test_logout_removes_remember_cookie(
 
     assert client.get_cookie("remember_token") is None
     assert not _is_logged_in(client)
+
+
+def _copied_client(client: FlaskClient, app: Flask) -> FlaskClient:
+    """Return another browser holding a copy of the remember cookie."""
+    cookie = client.get_cookie("remember_token")
+    assert cookie is not None
+    other = app.test_client()
+    other.set_cookie("remember_token", cookie.value)
+    return other
+
+
+def test_logout_revokes_copied_cookies(
+    client: FlaskClient, route_app: Flask, verified_user: User
+) -> None:
+    """A copy of the cookie stops working on logout."""
+    _log_in(client, remember="on")
+    thief = _copied_client(client, route_app)
+    assert _is_logged_in(thief)
+
+    g.pop("_login_user", None)
+    client.get("/logout")
+
+    thief.delete_cookie("session")
+    assert not _is_logged_in(thief)
+
+
+def test_logout_keeps_other_devices_logged_in(
+    client: FlaskClient, route_app: Flask, verified_user: User
+) -> None:
+    """Each login is revoked on its own."""
+    other = route_app.test_client()
+    _log_in(client, remember="on")
+    g.pop("_login_user", None)
+    _log_in(other, remember="on")
+
+    g.pop("_login_user", None)
+    client.get("/logout")
+
+    assert _is_logged_in(other)
+
+
+def test_log_out_everywhere(
+    client: FlaskClient, route_app: Flask, verified_user: User
+) -> None:
+    """All logins of the user end, with and without "Remember me"."""
+    other = route_app.test_client()
+    _log_in(client, remember="on")
+    g.pop("_login_user", None)
+    _log_in(other)
+    g.pop("_login_user", None)
+    page = client.get("/settings").get_data(as_text=True)
+    token = page.split('name="csrf_token" value="')[-1].split('"')[0]
+
+    g.pop("_login_user", None)
+    response = client.post("/logout-everywhere", data={"csrf_token": token})
+
+    assert response.location == "/login"
+    assert client.get_cookie("remember_token") is None
+    assert not _is_logged_in(client)
+    assert not _is_logged_in(other)
+
+
+def test_log_out_everywhere_needs_csrf_token(
+    client: FlaskClient, verified_user: User
+) -> None:
+    """A forged form changes nothing."""
+    _log_in(client)
+    g.pop("_login_user", None)
+    client.post("/logout-everywhere")
+
+    assert _is_logged_in(client)

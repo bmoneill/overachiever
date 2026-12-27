@@ -21,6 +21,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 
 * Server logs, including IP address, browser type, pages requested and timestamps
 * Counters used to limit how often actions can be repeated, which may include your account number or email address
+* A record of each login and when it expires, so that it can be ended
 * Cookies (see section 8)
 
 ### c. Data From Third-Party Platforms
@@ -79,8 +80,8 @@ We keep data as long as needed to provide the Service, comply with law, or resol
 
 We use only cookies that the Service needs or that you ask for. We use no analytics, advertising or tracking cookies.
 
-* **Session cookie.** Keeps you logged in, protects forms against forgery, shows status messages, and remembers steps in progress such as email verification or account linking. It normally expires when your browser session ends.
-* **Remember me cookie** (`remember_token`). Set only if you tick “Remember me” when logging in. It contains your account number, signed so that it cannot be altered, and keeps you logged in for 30 days from that login, also after you close your browser. Logging out removes it. Do not tick the box on a shared device.
+* **Session cookie.** Keeps you logged in, protects forms against forgery, shows status messages, and remembers steps in progress such as email verification or account linking. It normally expires when your browser session ends, and a login in it ends after 30 days at the latest.
+* **Remember me cookie** (`remember_token`). Set only if you tick “Remember me” when logging in. It contains a random login ID, signed so that it cannot be altered, and keeps you logged in for 30 days from that login, also after you close your browser. Logging out removes it and ends that login on our server, so that copies of the cookie stop working. “Log out everywhere” in your settings ends all your logins. Do not tick the box on a shared device.
 * **Cookie notice cookie** (`cookie_notice`). Set when you close the cookie notice, so that it stays closed. It lasts 180 days.
 
 You can block or delete cookies in your browser. Logging in does not work without the session cookie.

@@ -237,3 +237,8 @@
     color: var(--oa-fg-dim);
     font-size: 0.9rem;
 }
+
+/* A button below the text that explains it. */
+.card > p + form {
+    margin-top: 1rem;
+}
