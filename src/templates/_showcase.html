@@ -34,11 +34,21 @@
 {% endmacro %}
 
 {# Icon, name, description and game for one achievement. `description` is
-   passed in because the achievement's own one may hold a secret. #}
-{% macro achievement_body(user, achievement, description, time_unlocked=none) %}
+   passed in because the achievement's own one may hold a secret. With
+   link_guides=true, the name links to the achievement's guides, and covers
+   the surrounding element, which needs the class "has-card-link". #}
+{% macro achievement_body(user, achievement, description, time_unlocked=none, link_guides=false) %}
 {{ ui.thumb(achievement.image_url, achievement.name) }}
 <div class="row-main">
-    <div class="row-title">{{ achievement.name }}</div>
+    <div class="row-title">
+        {% if link_guides %}
+        <a
+            class="card-link"
+            href="{{ url_for('achievement_guides', username=user.username, platform=achievement.platform, title_id=achievement.platform_title_id, achievement_id=achievement.achievement_id) }}"
+            >{{ achievement.name }}</a
+        >
+        {% else %} {{ achievement.name }} {% endif %}
+    </div>
     {% if description %}
     <p class="row-text">{{ description }}</p>
     {% endif %}
@@ -102,11 +112,11 @@
 {% if pinned_achievements %}
 <ul class="rows"{% if editable %} data-reorder="achievements" data-url="{{ url_for('showcase_reorder') }}" data-remove-url="{{ url_for('showcase_remove') }}"{% endif %}>
     {% for pin in pinned_achievements %}
-    <li class="row" data-id="{{ pin.id }}">
+    <li class="row{% if not editable %} has-card-link{% endif %}" data-id="{{ pin.id }}">
         {% if editable and pinned_achievements | length > 1 %}
         {{ _drag_handle(pin.achievement.name) }}
         {% endif %}
-        {{ achievement_body(user, pin.achievement, pin.description) }}
+        {{ achievement_body(user, pin.achievement, pin.description, link_guides=not editable) }}
         {% if editable %}
         {{ _remove_button("showcase_remove_achievement", "pinned_achievement_id", pin.id, pin.achievement.name, edit_url) }}
         {% endif %}

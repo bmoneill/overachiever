@@ -22,6 +22,7 @@ from . import (  # noqa: F401
     logout_everywhere,
     my_games,
     profile,
+    public_achievement_guides,
     register,
     search,
     settings,

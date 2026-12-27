@@ -218,4 +218,4 @@ class TestQueryCount:
             page = client.get(path).text
 
         assert len(queries) <= 6
-        assert "Guides (3)" in page
+        assert "3 guides" in page

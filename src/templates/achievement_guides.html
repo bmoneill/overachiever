@@ -5,7 +5,7 @@
 {% block before_messages %}
 <a
     class="breadcrumb"
-    href="{{ url_for('game_achievements', username=username, platform=platform, title_id=title_id) }}"
+    href="{{ back_url }}"
     >{{ ui.icon("back") }} {{ game_name }}</a
 >
 <header class="page-head">
@@ -39,7 +39,7 @@
                 <input type="checkbox" />
                 {% if entry.achievement %}
                 <a
-                    href="{{ url_for('achievement_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, achievement_id=entry.achievement.achievement_id) }}"
+                    href="{{ url_for(endpoint, username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id, achievement_id=entry.achievement.achievement_id) }}"
                     target="_blank"
                     rel="noopener noreferrer"
                     >{{ entry.achievement.achievement_name }} in
@@ -49,7 +49,7 @@
                 {% else %}
                 <span>
                     <a
-                        href="{{ url_for('game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id) }}"
+                        href="{{ url_for('game_guides' if username else 'public_game_guides', username=username, platform=entry.platform_slug, title_id=entry.title.platform_title_id) }}"
                         target="_blank"
                         rel="noopener noreferrer"
                         >{{ entry.title.name }}
@@ -67,7 +67,7 @@
     </ul>
 </section>
 {% endif %}
-{{ ui.guide_form(url_for('achievement_guides', username=username, platform=platform, title_id=title_id, achievement_id=achievement_id)) }}
+{{ ui.guide_form(url_for(endpoint, username=username, platform=platform, title_id=title_id, achievement_id=achievement_id)) }}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if is_authenticated %}
