@@ -18,10 +18,11 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 from threading import Lock
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
+from sqlalchemy.orm.exc import ObjectDeletedError
 
 from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher
@@ -39,6 +40,7 @@ from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
+from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
@@ -47,9 +49,6 @@ from .library import LibraryEntry, save_library
 from .psn import PSNAchievementAPI, fetch_trophy_titles
 from .steam import SteamAchievementAPI, steam_get
 from .xbox import XboxAchievementAPI, xbl_get
-
-if TYPE_CHECKING:
-    from ..models.user import User
 
 ICON_LOOKUP_EXPIRY = 10 * 60  # 10 minutes
 
@@ -406,6 +405,19 @@ def sync_user_games(user: User) -> list[str]:
     Returns a list of human-readable error strings (one per failed
     platform).  An empty list means everything succeeded.
     """
+    user_id = user.id
+    try:
+        errors = _sync_libraries(user)
+    except ObjectDeletedError:
+        # The account was deleted after the games of a platform were saved.
+        abort_if_deleted(user_id)
+        raise
+    _update_achievement_count(user_id)
+    return errors
+
+
+def _sync_libraries(user: User) -> list[str]:
+    """Sync the games of every linked platform, and return the errors."""
     errors: list[str] = []
 
     if user.xuid:
@@ -426,15 +438,21 @@ def sync_user_games(user: User) -> list[str]:
         except AchievementAPIError as exc:
             errors.append(f"PSN: {exc}")
 
-    # Recompute aggregate achievement count from UserTitle rows.
+    return errors
+
+
+def _update_achievement_count(user_id: int) -> None:
+    """Recompute a user's ``achievement_count`` from the UserTitle rows."""
     total = sum(
         ut.current_achievements or 0
-        for ut in UserTitle.query.filter_by(user_id=user.id).all()
+        for ut in UserTitle.query.filter_by(user_id=user_id).all()
     )
-    user.achievement_count = total
+    user = User.query.filter_by(id=user_id)
+    # This is None if the user was deleted.
+    if user.with_entities(User.achievement_count).scalar() != total:
+        abort_if_deleted(user_id)
+        user.update({"achievement_count": total})
     db.session.commit()
-
-    return errors
 
 
 def sync_title_achievements(

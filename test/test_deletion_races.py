@@ -11,7 +11,11 @@ from unittest.mock import patch
 
 import pytest
 from flask.testing import FlaskClient
+from werkzeug.exceptions import NotFound
 
+from src.helpers.account_link import claim_account
+from src.helpers.platform import PLATFORM_STEAM
+from src.helpers.platform_profiles import save_profile
 from src.models import db
 from src.models.achievement import Achievement
 from src.models.guide import Guide
@@ -19,6 +23,7 @@ from src.models.guide_rating import GuideRating
 from src.models.login_session import LoginSession
 from src.models.pinned_achievement import PinnedAchievement
 from src.models.pinned_game import PinnedGame
+from src.models.platform_profile import PlatformProfile
 from src.models.title import Title
 from src.models.user import User
 from src.models.user_follow import UserFollow
@@ -166,3 +171,38 @@ def test_rating_is_not_saved(
     assert done
     assert response.status_code == 404
     assert GuideRating.query.count() == 0
+
+
+def test_profile_of_linked_account_is_not_saved(db_session, make_user) -> None:
+    """The platform is asked for the profile after the account is linked."""
+    user = make_user(steam_id="1")
+    db_session.commit()
+    user_id = user.id
+
+    def fetch(_account_id: str, fresh: bool = False) -> tuple[str, str]:
+        """Return the profile after the user was deleted."""
+        assert fresh
+        _delete_in_database(user_id)
+        return "Player", ""
+
+    with (
+        patch("src.api.steam.SteamProfileAPI.fetch_profile", side_effect=fetch),
+        pytest.raises(NotFound),
+    ):
+        save_profile(user, PLATFORM_STEAM)
+
+    assert PlatformProfile.query.count() == 0
+
+
+def test_account_is_not_linked(db_session, make_user) -> None:
+    """The previous owner only loses the link if somebody else gets it."""
+    user, previous = make_user(), make_user(steam_id="1")
+    db_session.commit()
+    # Loaded before the deletion, as by the request that verifies the account.
+    assert user.steam_id is None
+    _delete_in_database(user.id)
+
+    with pytest.raises(NotFound):
+        claim_account(user, "steam_id", "1")
+
+    assert previous.steam_id == "1"

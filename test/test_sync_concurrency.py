@@ -18,7 +18,7 @@ from flask import Flask
 from sqlalchemy import event
 from werkzeug.exceptions import NotFound
 
-from src.api.achievement_api import AchievementData
+from src.api.achievement_api import AchievementAPIError, AchievementData
 from src.api.library import LibraryEntry, save_library
 from src.api.sync import sync_title_achievements, sync_user_games
 from src.helpers import image_cache
@@ -35,7 +35,7 @@ from src.models.user_title import UserTitle
 _get_image_path = image_cache.get_image_path
 
 # Until one of these is run, others can still change the user's rows.
-LOCK_OR_UPDATE = ("BEGIN IMMEDIATE", "UPDATE user_")
+LOCK_OR_UPDATE = ("BEGIN IMMEDIATE", "UPDATE user")
 
 
 @pytest.fixture()
@@ -453,3 +453,53 @@ class TestDeletedAccounts:
 
         assert all(interfered)
         assert UserAchievement.query.count() == 0
+
+    def test_count_is_not_updated(self, user: User, db_path: Path) -> None:
+        """The number of achievements is saved after the library."""
+        with patch("src.api.sync.steam_get", _steam_library):
+            sync_user_games(user)
+            user.achievement_count = 5
+            db.session.commit()
+            interfered = _once_before(
+                LOCK_OR_UPDATE, db_path, "DELETE FROM users"
+            )
+
+            with pytest.raises(NotFound):
+                sync_user_games(user)
+
+        assert interfered
+
+    def test_deleted_between_library_and_count(
+        self, user: User, db_path: Path
+    ) -> None:
+        """Saving the library makes the session forget the user's columns."""
+
+        def save_then_delete(*args: object) -> None:
+            """Save the library, after which the user is deleted."""
+            save_library(*args)
+            self._delete_user(db_path)
+
+        with (
+            patch("src.api.sync.steam_get", _steam_library),
+            patch("src.api.sync.save_library", save_then_delete),
+            pytest.raises(NotFound),
+        ):
+            sync_user_games(user)
+
+    def test_deleted_during_failed_request(
+        self, user: User, db_path: Path
+    ) -> None:
+        """No library is saved then, but the count still is."""
+        user.achievement_count = 5
+        db.session.commit()
+
+        def fail(*_args: object, **_kwargs: object) -> None:
+            """Fail after the user was deleted."""
+            self._delete_user(db_path)
+            raise AchievementAPIError("down")
+
+        with (
+            patch("src.api.sync.steam_get", fail),
+            pytest.raises(NotFound),
+        ):
+            sync_user_games(user)
