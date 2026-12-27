@@ -180,7 +180,9 @@
         <li class="row">
             {{ ui.thumb(account.image_url, account.name, class="avatar") }}
             <div class="row-main">
-                <div class="row-title">{{ account.name }}</div>
+                <div class="row-title">
+                    <a href="{{ account.url }}">{{ account.name }}</a>
+                </div>
                 <div class="row-meta">
                     {{ ui.platform_icon(slug) }} {{ ui.platform_name(slug) }}
                 </div>

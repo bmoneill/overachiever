@@ -15,6 +15,7 @@ from . import image_cache, profile_fetches
 from .account_deletion import abort_if_deleted
 from .avatar_files import remove_unused
 from .platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
+from .platform_links import profile_url
 
 # The column of ``users`` that holds the linked account of each platform.
 ACCOUNT_COLUMNS: dict[int, str] = {
@@ -205,6 +206,7 @@ def get_profile(user: User, platform: int) -> Profile | None:
         platform_id=platform,
         name=stored.name,
         image_url=_image_path(stored.avatar_url),
+        url=profile_url(platform, account_id, stored.name),
     )
 
 
