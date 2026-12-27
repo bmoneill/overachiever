@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher, is_unnamed
 from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.manual_icons import is_manual_icon
@@ -107,6 +108,7 @@ def save_library(
                     progress_percentage=entry.progress_percentage,
                     last_played=entry.last_played or None,
                 )
+        abort_if_deleted(user_id)
 
     save(write)
 

@@ -122,4 +122,12 @@
         <button type="submit" class="btn btn-danger">Log out everywhere</button>
     </form>
 </section>
+
+<section class="card">
+    <h2 class="card-header">Delete account</h2>
+    <p>Permanently delete your account and the data that belongs to it.</p>
+    <a class="btn btn-danger" href="{{ url_for('delete_account') }}"
+        >Delete account…</a
+    >
+</section>
 {% endblock %}

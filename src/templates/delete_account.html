@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Delete account — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block before_messages %}
+<a class="breadcrumb" href="{{ url_for('settings') }}"
+    >{{ ui.icon("back") }} Settings</a
+>
+<header class="page-head"><h1>Delete account</h1></header>
+{% endblock %}
+{% block content %}
+<section class="card delete-account">
+    <h2 class="card-header">Are you sure?</h2>
+    <p>
+        This permanently deletes your account
+        <strong>{{ current_user.username }}</strong>.
+        <strong>It cannot be undone.</strong> You will lose:
+    </p>
+    <ul>
+        <li>Your profile and the links to your platform accounts</li>
+        <li>Your games, unlocked achievements and showcase</li>
+        <li>Your followers, the players you follow and your guide ratings</li>
+    </ul>
+    <p>
+        Guides you submitted stay available, but no longer show your name. Your
+        Xbox, Steam and PlayStation accounts are not affected.
+    </p>
+    <form method="POST" action="{{ url_for('delete_account') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="field">
+            <label for="password">Enter your password to confirm</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                required
+            />
+        </div>
+        <div class="actions form-actions">
+            <button type="submit" class="btn btn-danger">
+                Delete my account
+            </button>
+            <a class="btn" href="{{ url_for('settings') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

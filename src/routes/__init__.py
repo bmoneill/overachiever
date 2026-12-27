@@ -5,6 +5,7 @@ from . import (  # noqa: F401
     _helpers,
     all_games,
     cookie_notice,
+    delete_account,
     favicon,
     games,
     guide_rating_routes,

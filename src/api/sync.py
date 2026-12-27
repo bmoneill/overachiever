@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
 
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher
 from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.image_cache import try_get_image_path
@@ -518,6 +519,7 @@ def sync_title_achievements(
         db_title.raise_total(total)
         if is_first_sync:
             regroup_by_achievements(db_title)
+        abort_if_deleted(user_id)
 
     save(write)
 

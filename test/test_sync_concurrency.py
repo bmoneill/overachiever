@@ -16,7 +16,9 @@ import pytest
 import requests
 from flask import Flask
 from sqlalchemy import event
+from werkzeug.exceptions import NotFound
 
+from src.api.achievement_api import AchievementData
 from src.api.sync import sync_title_achievements, sync_user_games
 from src.helpers import image_cache
 from src.helpers.game_matching import combine_titles
@@ -25,6 +27,7 @@ from src.models import db
 from src.models.achievement import Achievement
 from src.models.title import Title
 from src.models.user import User
+from src.models.user_achievement import UserAchievement
 from src.models.user_title import UserTitle
 
 # Tests replace the reference to this function in other modules.
@@ -337,3 +340,60 @@ class TestTitleSync:
 
         assert interfered
         assert Achievement.query.one().achievement_name == "First"
+
+
+class TestDeletedAccounts:
+    """Users can delete their account while a platform is still answering.
+
+    Rows saved for them afterwards would belong to nobody, and the home page
+    could not show who unlocked an achievement.
+    """
+
+    @staticmethod
+    def _delete_user(db_path: Path) -> None:
+        """Delete the user, as another request does."""
+        with sqlite3.connect(db_path, timeout=0) as other:
+            other.execute("DELETE FROM users")
+
+    def test_library_is_not_saved(self, user: User, db_path: Path) -> None:
+        """No games are added to a deleted user."""
+
+        def answer(path: str, params: dict | None = None) -> dict:
+            """Answer after the user was deleted."""
+            self._delete_user(db_path)
+            return _steam_library(path, params)
+
+        with (
+            patch("src.api.sync.steam_get", answer),
+            pytest.raises(NotFound),
+        ):
+            sync_user_games(user)
+
+        assert UserTitle.query.count() == 0
+
+    def test_unlocks_are_not_saved(self, user: User, db_path: Path) -> None:
+        """No achievements are added to a deleted user."""
+
+        def answer(*_args: str) -> list[AchievementData]:
+            """Answer after the user was deleted."""
+            self._delete_user(db_path)
+            return [
+                AchievementData(
+                    achievement_id="A",
+                    achievement_name="First",
+                    unlocked=True,
+                    time_unlocked="2024-06-01T00:00:00Z",
+                )
+            ]
+
+        with (
+            patch(
+                "src.api.sync.SteamAchievementAPI"
+                ".get_user_achievements_for_title",
+                side_effect=answer,
+            ),
+            pytest.raises(NotFound),
+        ):
+            sync_title_achievements(user, PLATFORM_STEAM, "1")
+
+        assert UserAchievement.query.count() == 0

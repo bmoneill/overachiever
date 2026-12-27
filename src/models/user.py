@@ -4,6 +4,7 @@ User model representing a registered user.
 
 from flask_login import UserMixin
 
+from ..helpers.user_ids import new_user_id
 from . import db
 
 
@@ -18,7 +19,7 @@ class User(UserMixin, db.Model):
     # Not a column, since a user can be logged in several times.
     login_token = None
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(db.Integer, primary_key=True, default=new_user_id)
     username = db.Column(db.String, unique=True, nullable=False)
     email = db.Column(db.String, unique=True, nullable=False)
     bio = db.Column(db.Text, default=None)
