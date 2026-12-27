@@ -22,7 +22,6 @@ from typing import Any
 
 from flask import url_for
 from sqlalchemy.orm.attributes import set_committed_value
-from sqlalchemy.orm.exc import ObjectDeletedError
 
 from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher
@@ -405,19 +404,6 @@ def sync_user_games(user: User) -> list[str]:
     Returns a list of human-readable error strings (one per failed
     platform).  An empty list means everything succeeded.
     """
-    user_id = user.id
-    try:
-        errors = _sync_libraries(user)
-    except ObjectDeletedError:
-        # The account was deleted after the games of a platform were saved.
-        abort_if_deleted(user_id)
-        raise
-    _update_achievement_count(user_id)
-    return errors
-
-
-def _sync_libraries(user: User) -> list[str]:
-    """Sync the games of every linked platform, and return the errors."""
     errors: list[str] = []
 
     if user.xuid:
@@ -438,6 +424,7 @@ def _sync_libraries(user: User) -> list[str]:
         except AchievementAPIError as exc:
             errors.append(f"PSN: {exc}")
 
+    _update_achievement_count(user.id)
     return errors
 
 

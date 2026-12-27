@@ -469,23 +469,6 @@ class TestDeletedAccounts:
 
         assert interfered
 
-    def test_deleted_between_library_and_count(
-        self, user: User, db_path: Path
-    ) -> None:
-        """Saving the library makes the session forget the user's columns."""
-
-        def save_then_delete(*args: object) -> None:
-            """Save the library, after which the user is deleted."""
-            save_library(*args)
-            self._delete_user(db_path)
-
-        with (
-            patch("src.api.sync.steam_get", _steam_library),
-            patch("src.api.sync.save_library", save_then_delete),
-            pytest.raises(NotFound),
-        ):
-            sync_user_games(user)
-
     def test_deleted_during_failed_request(
         self, user: User, db_path: Path
     ) -> None:

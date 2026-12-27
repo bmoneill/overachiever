@@ -6,18 +6,22 @@ account before the first one saves its changes.
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 from unittest.mock import patch
 
 import pytest
 from flask.testing import FlaskClient
 from werkzeug.exceptions import NotFound
 
+from src.api.achievement_api import AchievementData
+from src.api.library import save_library
+from src.api.sync import sync_title_achievements
 from src.helpers.account_link import claim_account
 from src.helpers.platform import PLATFORM_STEAM
 from src.helpers.platform_profiles import save_profile
 from src.models import db
 from src.models.achievement import Achievement
+from src.models.email_verification_token import EmailVerificationToken
 from src.models.guide import Guide
 from src.models.guide_rating import GuideRating
 from src.models.login_session import LoginSession
@@ -206,3 +210,129 @@ def test_account_is_not_linked(db_session, make_user) -> None:
         claim_account(user, "steam_id", "1")
 
     assert previous.steam_id == "1"
+
+
+def test_verification_token_is_not_saved(
+    client: FlaskClient, db_session, make_user
+) -> None:
+    """The account can be verified and deleted in another browser."""
+    user_id = make_user().id
+    db_session.commit()
+    with client.session_transaction() as session:
+        session["pending_verification_user_id"] = user_id
+
+    def reserve(_email: str) -> bool:
+        """Allow the email after the user was deleted."""
+        _delete_in_database(user_id)
+        return True
+
+    with patch(
+        "src.routes.verify_email.reserve_verification_email",
+        side_effect=reserve,
+    ):
+        response = client.post("/resend-verification")
+
+    assert response.status_code == 404
+    assert EmailVerificationToken.query.count() == 0
+
+
+class TestBetweenCommits:
+    """After a commit, the user is loaded again as soon as it is needed."""
+
+    @pytest.fixture()
+    def player(
+        self, db_session, make_user, make_title, make_user_title
+    ) -> User:
+        """A player who has a game with two entries on Steam."""
+        player = make_user(username="player", steam_id="1")
+        title = make_title(platform=PLATFORM_STEAM, platform_title_id="1")
+        other = make_title(
+            platform=PLATFORM_STEAM,
+            platform_title_id="2",
+            combined_into_id=title.id,
+        )
+        make_user_title(user=player, title=title)
+        make_user_title(user=player, title=other)
+        db_session.commit()
+        return player
+
+    @staticmethod
+    def _then_delete(function: Callable, user_id: int) -> Callable:
+        """Return a function that deletes the user after the original."""
+
+        def replacement(*args: Any) -> Any:
+            """Call the original, then delete the user."""
+            result = function(*args)
+            _delete_in_database(user_id)
+            return result
+
+        return replacement
+
+    def test_syncs_of_two_titles(
+        self, client: FlaskClient, player: User
+    ) -> None:
+        """Every entry of a game is synced on its own."""
+        achievement = AchievementData(
+            achievement_id="A", achievement_name="First", unlocked=True
+        )
+        sync = self._then_delete(sync_title_achievements, player.id)
+
+        with (
+            patch(
+                "src.api.sync.SteamAchievementAPI"
+                ".get_user_achievements_for_title",
+                return_value=[achievement],
+            ),
+            patch("src.routes.games.sync_title_achievements", side_effect=sync),
+        ):
+            response = client.get("/games/player/steam/1")
+
+        assert response.status_code == 404
+
+    def test_library_and_count(self, client: FlaskClient, player: User) -> None:
+        """The number of achievements is saved after the library."""
+        save = self._then_delete(save_library, player.id)
+
+        with (
+            patch(
+                "src.api.sync.steam_get",
+                return_value={"games": [{"appid": 3, "name": "G3"}]},
+            ),
+            patch("src.api.sync.save_library", side_effect=save),
+        ):
+            response = client.get("/games/player")
+
+        assert response.status_code == 404
+
+    def test_link_and_profile(
+        self, auth_client: FlaskClient, auth_user: User
+    ) -> None:
+        """The profile is fetched once the account is linked."""
+        with auth_client.session_transaction() as session:
+            session["steam_link"] = {"user_id": auth_user.id, "return_to": "/"}
+        claim = self._then_delete(claim_account, auth_user.id)
+
+        with (
+            patch("src.routes.link_steam.verify_login", return_value="1"),
+            patch("src.routes.link_steam.claim_account", side_effect=claim),
+        ):
+            response = auth_client.get("/settings/steam/callback")
+
+        assert response.status_code == 404
+        assert PlatformProfile.query.count() == 0
+
+
+def test_profile_is_not_updated(
+    auth_client: FlaskClient,
+    auth_user: User,
+    run_before_query: Callable[[str, str], list[str]],
+) -> None:
+    """Changing a user who is already gone is no server error."""
+    done = run_before_query(
+        "UPDATE users", f"DELETE FROM users WHERE id = {auth_user.id}"
+    )
+
+    response = auth_client.post("/profile/testuser/edit", data={"bio": "Hi"})
+
+    assert done
+    assert response.status_code == 404
