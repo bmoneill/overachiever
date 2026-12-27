@@ -99,3 +99,25 @@ def test_combined_into_added_to_existing_database(tmp_path: Path) -> None:
         assert row.fetchall() == [("Halo", None, 0)]
         indexes = conn.execute("SELECT name FROM sqlite_master").fetchall()
     assert ("ix_titles_combined_into_id",) in indexes
+
+
+def test_terms_columns_added_to_existing_database(tmp_path: Path) -> None:
+    """Databases made before agreement was recorded keep their users."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR,"
+            " psn_id VARCHAR)"
+        )
+        conn.execute("INSERT INTO users VALUES (1, 'old', NULL)")
+
+    for _ in range(2):
+        app = Flask(__name__)
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+        db.init_app(app)
+
+    with sqlite3.connect(path) as conn:
+        row = conn.execute(
+            "SELECT username, terms_accepted_at, terms_version FROM users"
+        ).fetchone()
+    assert row == ("old", None, None)

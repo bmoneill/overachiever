@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask.testing import FlaskClient
 
+from src.helpers.terms import TERMS_VERSION
 from src.models.user import User
 
 
@@ -74,6 +75,7 @@ class TestRegisterPostDuplicate:
                 "username": "taken",
                 "email": "new@example.com",
                 "password": "secret123",
+                "accept_terms": "on",
             },
         )
 
@@ -100,6 +102,7 @@ class TestRegisterPostDuplicate:
                 "username": "brandnew",
                 "email": "taken@example.com",
                 "password": "secret123",
+                "accept_terms": "on",
             },
         )
 
@@ -122,6 +125,7 @@ class TestRegisterPostSuccess:
                 "username": "newuser",
                 "email": "newuser@example.com",
                 "password": "strongpass",
+                "accept_terms": "on",
             },
         )
 
@@ -131,6 +135,9 @@ class TestRegisterPostSuccess:
         created: User | None = User.query.filter_by(username="newuser").first()
         assert created is not None
         assert created.email == "newuser@example.com"
+        # The agreement is recorded with its version and time.
+        assert created.terms_version == TERMS_VERSION
+        assert created.terms_accepted_at is not None
         # Password should be hashed, not stored in plain text.
         assert created.password_hash != "strongpass"
         # Mark email as verified to allow subsequent operations.
@@ -167,6 +174,7 @@ class TestRegisterUsernames:
                 "username": username,
                 "email": "someone@example.com",
                 "password": "secret123",
+                "accept_terms": "on",
             },
         )
 
@@ -198,6 +206,7 @@ class TestRegisterTwice:
                 "username": "newcomer",
                 "email": "s@example.com",
                 "password": "secret123",
+                "accept_terms": "on",
             },
             follow_redirects=True,
         )
@@ -226,6 +235,7 @@ class TestRegisterEmailLimit:
                 "username": "newcomer",
                 "email": "someone@example.com",
                 "password": "secret123",
+                "accept_terms": "on",
             },
             follow_redirects=True,
         )
@@ -247,3 +257,40 @@ class TestRegisterDisabled:
 
         assert response.status_code == 302
         assert response.headers["Location"].endswith("/login")
+
+
+class TestRegisterAgreement:
+    """New users have to agree to the Terms and the Privacy Policy."""
+
+    def test_form_asks_for_agreement(self, client: FlaskClient) -> None:
+        """The box is required, not ticked, and links to both documents."""
+        html = client.get("/register").text
+
+        assert '<input type="checkbox" name="accept_terms" required />' in html
+        assert 'href="/terms" target="_blank"' in html
+        assert 'href="/privacy" target="_blank"' in html
+
+    @pytest.mark.parametrize("answer", [{}, {"accept_terms": ""}])
+    @patch("src.routes.register.send_verification_email")
+    def test_no_account_without_agreement(
+        self,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        db_session,
+        answer: dict[str, str],
+    ) -> None:
+        """A request without the ticked box creates nothing."""
+        response = client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": "someone@example.com",
+                "password": "secret123",
+                **answer,
+            },
+            follow_redirects=True,
+        )
+
+        assert "agree to the" in response.text
+        assert User.query.count() == 0
+        mock_send.assert_not_called()

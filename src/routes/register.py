@@ -10,6 +10,7 @@ from ..helpers.email import (
     reserve_verification_email,
     send_verification_email,
 )
+from ..helpers.terms import record_acceptance
 from ..helpers.usernames import USERNAME_RULES, is_valid_username
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
@@ -43,6 +44,15 @@ def register():
             flash("Please fill in all fields.", "error")
             return redirect(url_for("register"))
 
+        # The browser requires the box too, but that can be bypassed.
+        if request.form.get("accept_terms") != "on":
+            flash(
+                "Please confirm that you are at least 18 and agree to the "
+                "Terms of Service and Privacy Policy.",
+                "error",
+            )
+            return redirect(url_for("register"))
+
         if not is_valid_username(username):
             flash(USERNAME_RULES, "error")
             return redirect(url_for("register"))
@@ -60,6 +70,7 @@ def register():
             password_hash=generate_password_hash(password),
             email_verified=False,
         )
+        record_acceptance(new_user)
         db.session.add(new_user)
         try:
             # Flush to obtain new_user.id before committing.

@@ -212,6 +212,17 @@
     padding: 0;
 }
 
+/* ---------- Terms and privacy ---------- */
+.page-legal :is(h2, h3) {
+    margin-top: 2rem;
+}
+.page-legal :is(p, ul) {
+    margin-top: 0.75rem;
+}
+.page-legal ul {
+    padding-left: 1.25rem;
+}
+
 /* ---------- Home: recent guides ---------- */
 .guides-grid {
     display: grid;

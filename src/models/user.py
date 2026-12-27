@@ -25,6 +25,10 @@ class User(UserMixin, db.Model):
     display_gamertags = db.Column(db.Boolean, default=False)
     achievement_count = db.Column(db.Integer, default=0)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
+    # When the user agreed to the Terms and Privacy Policy, in UTC, and to
+    # which version.  Empty for accounts made before this was recorded.
+    terms_accepted_at = db.Column(db.DateTime, default=None)
+    terms_version = db.Column(db.String, default=None)
 
 
 # An index, unlike a column constraint, can be added to an existing SQLite

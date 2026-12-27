@@ -1,6 +1,6 @@
 # OverAchiever Terms of Service
 
-Last Updated: April 6, 2026
+Last Updated: December 26, 2026
 
 ## 1. Acceptance of Terms
 
@@ -16,7 +16,7 @@ You must be at least 18 years old to use the Service. By using the Service, you 
 
 ## 4. User Accounts
 
-You may be required to link third-party accounts (e.g., Steam, Xbox, PlayStation Network) to access certain features. You are responsible for maintaining the confidentiality of your account and all activity under your account.
+You need a verified email address to log in. You may link third-party accounts (e.g., Steam, Xbox, PlayStation Network) to use certain features, and may only link accounts that are yours. Your profile, games, achievements and submitted guides are publicly visible, as described in the Privacy Policy. You are responsible for maintaining the confidentiality of your account and all activity under your account.
 
 ## 5. Third-Party Data and Services
 
@@ -38,30 +38,26 @@ All original content, design, and functionality of the Service are owned by the 
 
 Use of the Service is governed by our Privacy Policy. By using the Service, you consent to the collection and use of data as described therein.
 
-## 10. Advertising
-
-The Service may display advertisements from third parties, including Google AdSense, which may use cookies and similar technologies. You may have rights under applicable privacy laws (e.g., GDPR, CCPA) to control how your data is used for advertising. The Service supports consent and opt-out mechanisms described in the Privacy Policy. We do not control third-party ad content.
-
-## 11. Termination
+## 10. Termination
 
 We may suspend or terminate access to the Service at any time for conduct violating these Terms.
 
-## 12. Disclaimers
+## 11. Disclaimers
 
 The Service is provided “as is” without warranties, including merchantability, fitness for a particular purpose, or non-infringement.
 
-## 13. Limitation of Liability
+## 12. Limitation of Liability
 
 To the fullest extent permitted by law, the operator is not liable for indirect, incidental, or consequential damages from use or inability to access the Service or reliance on content.
 
-## 14. Changes to Terms
+## 13. Changes to Terms
 
 We may update these Terms at any time. Continued use constitutes acceptance of the revised Terms.
 
-## 15. Governing Law
+## 14. Governing Law
 
 These Terms are governed by the laws of the applicable jurisdiction without regard to conflict of law principles.
 
-## 16. Contact
+## 15. Contact
 
 For questions about these Terms, contact: ben@oneill.sh

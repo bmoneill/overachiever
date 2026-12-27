@@ -27,13 +27,22 @@ _NEW_TITLE_COLUMNS: dict[str, str] = {
 }
 
 
-def _add_title_columns(connection: Connection) -> None:
-    """Add columns to ``titles`` that did not exist when it was created."""
-    existing = {c["name"] for c in inspect(connection).get_columns("titles")}
-    for name, definition in _NEW_TITLE_COLUMNS.items():
+# The same for ``users``.
+_NEW_USER_COLUMNS: dict[str, str] = {
+    "terms_accepted_at": "DATETIME",
+    "terms_version": "VARCHAR",
+}
+
+
+def _add_columns(
+    connection: Connection, table: str, columns: dict[str, str]
+) -> None:
+    """Add columns to ``table`` that did not exist when it was created."""
+    existing = {c["name"] for c in inspect(connection).get_columns(table)}
+    for name, definition in columns.items():
         if name not in existing:
             connection.exec_driver_sql(
-                f"ALTER TABLE titles ADD COLUMN {name} {definition}"
+                f"ALTER TABLE {table} ADD COLUMN {name} {definition}"
             )
 
 
@@ -54,7 +63,8 @@ def init_app(app):
         db.metadata.create_all(connection)
         # create_all() does not add new columns or indexes to tables that
         # already exist.
-        _add_title_columns(connection)
+        _add_columns(connection, "titles", _NEW_TITLE_COLUMNS)
+        _add_columns(connection, "users", _NEW_USER_COLUMNS)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         connection.commit()

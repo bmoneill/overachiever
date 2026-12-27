@@ -1,108 +1,110 @@
 # Overachiever Privacy Policy
 
-Last Updated: April 6, 2026
+Last Updated: December 26, 2026
 
 ## 1. Introduction
 
-This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use this website (“Service”). By using the Service, you consent to these practices.
+This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use this website (“Service”).
 
 ## 2. Information We Collect
 
 ### a. Information You Provide
 
-* Account identifiers (Steam ID, Xbox Gamertag, PSN online ID and account ID)
-* Email address (if provided)
-* Content you submit (comments, guides)
+* Username, email address and password (we store only a hash of the password)
+* Profile bio and display settings
+* When you agreed to the Terms of Service and this policy, and which version
+* Accounts you link (Steam ID, Xbox user ID and gamertag, PSN online ID and account ID)
+* Guides you submit (links and notes) and your ratings of guides
+* Games and achievements you pin, and users you follow
 
 ### b. Information Collected Automatically
 
-* IP address, browser type, device information
-* Usage data (pages visited, features used, timestamps)
-* Cookies and advertising identifiers
+* Server logs, including IP address, browser type, pages requested and timestamps
+* Counters used to limit how often actions can be repeated, which may include your account number or email address
+* A session cookie (see section 8)
 
-### c. Third-Party Data
+### c. Data From Third-Party Platforms
 
-* Achievement, library, and gameplay data from linked Steam, Xbox or PlayStation accounts
-* Profile metadata (username, avatar)
-* Collected via APIs or public profiles, subject to your privacy settings
+* Game library, achievement and playtime-related data from linked Steam, Xbox or PlayStation accounts
+* Profile name and avatar on those platforms
+* Collected through their APIs, subject to your privacy settings on each platform
 
-## 3. How We Use Your Information
+## 3. What Others Can See
+
+Anyone, with or without an account, can see:
+
+* Your username and bio
+* The games and achievements from your linked accounts, including when you unlocked them
+* Your pinned games and achievements
+* How many users you follow and how many follow you
+* Guides you submit, with your username and the date, and the total ratings of each guide
+
+Your platform profile names and avatars are shown on your profile only if you turn on that setting. Your email address and password hash are not shown to other users.
+
+## 4. How We Use Your Information
 
 * Provide and operate the Service
-* Display achievements and game data
-* Generate achievement guides
-* Improve performance and user experience
-* Monitor and prevent abuse
+* Display achievements, game data and guides
+* Verify your email address and the accounts you link
+* Keep the Service secure and prevent abuse
+* Troubleshoot and improve the Service
 * Communicate with you
-* Serve personalized or non-personalized ads (subject to consent where required)
 
-## 4. Legal Basis for Processing
+## 5. Legal Basis for Processing
 
-* Consent (e.g., linking accounts, non-essential cookies)
-* Legitimate interests (improving Service, preventing fraud)
+* Performance of our agreement with you (your account and the features you use)
+* Consent (linking third-party accounts)
+* Legitimate interests (security, abuse prevention, improving the Service)
 * Compliance with law
-* Personalized advertising and non-essential cookies rely on explicit consent where required
 
-## 5. Sharing of Information
+## 6. Sharing of Information
 
-* Service providers (hosting, analytics)
-* Third-party APIs (Steam, Xbox, PlayStation Network)
-* Advertising partners (Google AdSense)
+We share information only as needed to run the Service:
+
+* Our hosting provider
+* Mailtrap, which delivers our verification emails and receives your email address and username
+* Steam, Microsoft Xbox (through OpenXBL) and PlayStation Network, which receive the account identifiers we use to request your data
+* Google Fonts: your browser loads fonts from Google, which receives your IP address and browser details
 * Legal authorities if required
-* Some disclosures may be considered a “sale” or “sharing” under CCPA
 
-## 6. Data Retention
+The Service offers links for sharing on X and Facebook. Nothing is sent to them unless you follow such a link.
 
-We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You may request deletion anytime.
+We do not sell your personal information or share it for advertising. The Service does not show ads or use analytics or tracking tools.
 
-## 7. Your Rights
+## 7. Data Retention
 
-* Access, correct, delete, restrict, or port your data
-* California residents: know, delete, opt out of sale/sharing, limit sensitive data
-* Exercise rights via contact or “Do Not Sell or Share My Personal Information” link
+We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You may request deletion at any time by contacting us.
 
-## 8. Account Linking and Control
+## 8. Cookies
 
-You control data shared through Steam/Xbox/PlayStation privacy settings. Disconnecting stops future collection but does not remove stored data unless requested.
+We use one cookie, a session cookie. It keeps you logged in, protects forms against forgery, shows status messages, and remembers steps in progress such as email verification or account linking. It normally expires when your browser session ends.
 
-## 9. Consent Management
+The Service needs this cookie to work. You can block it in your browser, but logging in will then not work.
 
-We use a consent management platform to obtain consent for non-essential cookies and allow you to manage or withdraw consent anytime.
+## 9. Account Linking and Control
 
-## 10. Cookies and Tracking
+You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account. Games and achievements already collected remain, and may stay visible, until you ask us to delete them.
 
-We use cookies to maintain sessions, analyze usage, and serve ads. Third-party vendors, including Google, use cookies (e.g., DoubleClick) to serve ads. Non-essential cookies are used only with consent where required.
+## 10. Your Rights
 
-* Opt out: Google: https://www.google.com/settings/ads
-* Third-party: https://www.aboutads.info/choices/
-* Browser-level controls also available
+Depending on where you live, you may have the right to access, correct, delete, restrict or port your data, or to object to its use. To exercise these rights, contact us. You may also complain to your local data protection authority.
 
-## 11. Third-Party Advertising
-
-We use Google AdSense to display ads. Google and partners may collect and use data to provide personalized ads, measure ad performance, and prevent fraud.
-
-More info: https://policies.google.com/technologies/ads
-
-## 12. Do Not Sell or Share
-
-California residents can opt out of sale/sharing via the link on the website or cookie banner. GPC signals are honored where required.
-
-## 13. Data Security
+## 11. Data Security
 
 We implement reasonable measures to protect data. No system is completely secure.
 
-## 14. Children’s Privacy
+## 12. Children’s Privacy
 
 Not intended for children under 18. We do not knowingly collect data from children.
 
-## 15. International Transfers
+## 13. International Transfers
 
-Data may be processed outside your country. We implement safeguards (e.g., Standard Contractual Clauses) where required.
+Data may be processed outside your country.
 
-## 16. Changes
+## 14. Changes
 
-We may update this policy. Continued use constitutes acceptance.
+We may update this policy. The date above shows when it was last changed.
 
-## 17. Contact
+## 15. Contact
 
 For questions or requests, contact: ben@oneill.sh
