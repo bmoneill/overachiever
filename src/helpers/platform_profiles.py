@@ -11,6 +11,7 @@ from ..models.platform_profile import PlatformProfile
 from ..models.user import User
 from . import image_cache
 from .platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
+from .transactions import lock_database
 
 # The column of ``users`` that holds the linked account of each platform.
 ACCOUNT_COLUMNS: dict[int, str] = {
@@ -34,13 +35,24 @@ def save_profile(user: User, platform: int, fallback_name: str = "") -> bool:
         fetched.  Without it, nothing is stored in that case.
     :return: Whether the profile was fetched.
     """
+    db.session.commit()
     account_id = getattr(user, ACCOUNT_COLUMNS[platform])
     try:
-        name, avatar_url = _APIS[platform]().fetch_profile(account_id)
+        # Not from the cache, which may hold an outdated picture.
+        name, avatar_url = _APIS[platform]().fetch_profile(
+            account_id, fresh=True
+        )
         fetched = True
     except ProfileAPIError:
         name, avatar_url = fallback_name, ""
         fetched = False
+
+    # Another user may have claimed the account while it was being fetched.
+    lock_database()
+    db.session.refresh(user)
+    if getattr(user, ACCOUNT_COLUMNS[platform]) != account_id:
+        db.session.commit()
+        return fetched
 
     # The account may have been taken over from other users.
     PlatformProfile.query.filter(
@@ -56,6 +68,7 @@ def save_profile(user: User, platform: int, fallback_name: str = "") -> bool:
                 account_id=account_id,
                 name=name,
                 avatar_url=avatar_url,
+                fetched=fetched,
             )
         )
     db.session.commit()

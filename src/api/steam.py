@@ -22,11 +22,14 @@ STEAM_API_KEY = os.environ.get("STEAM_API_KEY")
 STEAM_API_BASE_URL = "https://api.steampowered.com"
 
 
-def steam_get(path: str, params: dict | None = None) -> dict:
+def steam_get(
+    path: str, params: dict | None = None, fresh: bool = False
+) -> dict:
     """Make an authenticated GET request to the Steam Web API.
 
     The API key is appended automatically.  Any extra *params* are
-    merged in.  Returns the parsed JSON body.  If the top-level object
+    merged in.  Responses are cached for a while; pass ``fresh`` to bypass
+    the cache.  Returns the parsed JSON body.  If the top-level object
     contains a ``"response"`` key it is automatically unwrapped.
 
     Raises :class:`AchievementAPIError` on failure.
@@ -45,6 +48,7 @@ def steam_get(path: str, params: dict | None = None) -> dict:
             f"{STEAM_API_BASE_URL}{path}",
             params=all_params,
             before_send=lambda: spend_quota("steam", STEAM_HOURLY_LIMIT),
+            fresh=fresh,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -312,8 +316,12 @@ class SteamAchievementAPI(AchievementAPI):
 class SteamProfileAPI(ProfileAPI):
     """Fetch Steam user profiles from the Steam Web API."""
 
-    def fetch_profile(self, user_id: str) -> tuple[str, str]:
+    def fetch_profile(
+        self, user_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
         """Return the name and picture URL for the given 64-bit Steam ID.
+
+        With ``fresh``, a cached response is not used.
 
         Raises :class:`ProfileAPIError` if the request fails or the
         player is not found.
@@ -322,6 +330,7 @@ class SteamProfileAPI(ProfileAPI):
             data = steam_get(
                 "/ISteamUser/GetPlayerSummaries/v0002",
                 params={"steamids": user_id},
+                fresh=fresh,
             )
         except AchievementAPIError as exc:
             raise ProfileAPIError(

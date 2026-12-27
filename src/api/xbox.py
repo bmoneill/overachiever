@@ -364,14 +364,18 @@ class XboxProfileAPI(ProfileAPI):
             raise ProfileAPIError("The gamertag belongs to another player.")
         return settings.get("Bio") or ""
 
-    def fetch_profile(self, user_id: str) -> tuple[str, str]:
+    def fetch_profile(
+        self, user_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
         """Return the gamertag and picture URL for the given XUID.
+
+        With ``fresh``, a cached response is not used.
 
         Raises :class:`ProfileAPIError` if the request fails or the
         response format is unexpected.
         """
         try:
-            content = xbl_get(f"/v2/account/{user_id}")
+            content = xbl_get(f"/v2/account/{user_id}", fresh=fresh)
         except AchievementAPIError as exc:
             raise ProfileAPIError(
                 f"Failed to fetch Xbox profile for user {user_id}: {exc}"

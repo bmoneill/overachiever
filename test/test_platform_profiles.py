@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import Iterator
+from typing import Callable, Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
 from flask.testing import FlaskClient
 
 from src.api.profile import ProfileAPIError
+from src.api.steam import SteamProfileAPI
+from src.api.xbox import XboxProfileAPI
 from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
 from src.helpers.platform_profile_backfill import backfill_platform_profiles
 from src.helpers.platform_profiles import get_profile, save_profile
@@ -67,7 +69,7 @@ class TestSaveAndGet:
 
         assert profile.name == "Ben"
         assert profile.image_url.startswith("/static/img/")
-        apis[platform].assert_called_once_with("1")
+        apis[platform].assert_called_once_with("1", fresh=True)
         fetch_image.assert_called_once_with(AVATAR)
 
     def test_profile_of_other_account_is_ignored(
@@ -132,19 +134,106 @@ class TestBackfill:
         assert backfill_platform_profiles().saved == 3
         assert backfill_platform_profiles().saved == 0
 
-    def test_gives_up_on_a_failing_platform_only(
+    def test_failures_do_not_stop_later_accounts(
         self, make_user, apis: dict[int, MagicMock]
     ) -> None:
-        """One unavailable API does not hold up the others."""
-        apis[PLATFORM_XBOX].side_effect = ProfileAPIError("limit")
+        """Regression test: broken accounts held up all later ones."""
+
+        def fetch(account_id: str, fresh: bool = False) -> tuple[str, str]:
+            if account_id != "4":
+                raise ProfileAPIError("private")
+            return "Ben", AVATAR
+
+        apis[PLATFORM_XBOX].side_effect = fetch
         for number in range(5):
             make_user(xuid=str(number))
-        make_user(steam_id="9")
 
         result = backfill_platform_profiles()
 
-        assert (result.saved, result.failed) == (1, 3)
-        assert apis[PLATFORM_XBOX].call_count == 3
+        assert (result.saved, result.failed) == (1, 4)
+
+    def test_profile_without_picture_is_not_fetched_again(
+        self, make_user, apis: dict[int, MagicMock]
+    ) -> None:
+        """Regression test: such accounts were fetched on every run."""
+        apis[PLATFORM_XBOX].return_value = ("Ben", "")
+        make_user(xuid="1")
+
+        assert backfill_platform_profiles().saved == 1
+        assert backfill_platform_profiles().saved == 0
+
+    def test_fallback_name_is_fetched_later(
+        self, make_user, apis: dict[int, MagicMock]
+    ) -> None:
+        """A profile stored during an outage is completed afterwards."""
+        apis[PLATFORM_XBOX].side_effect = ProfileAPIError("down")
+        user = make_user(xuid="1")
+        save_profile(user, PLATFORM_XBOX, "Old")
+        apis[PLATFORM_XBOX].side_effect = None
+
+        assert backfill_platform_profiles().saved == 1
+        assert get_profile(user, PLATFORM_XBOX).name == "Ben"
+
+
+def test_account_claimed_during_fetch_is_left_alone(
+    db_session, make_user, apis: dict[int, MagicMock]
+) -> None:
+    """Regression test: a slow save removed the new owner's profile."""
+    slow = make_user(xuid="1")
+    owner = make_user()
+
+    def claimed_meanwhile(
+        account_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
+        apis[PLATFORM_XBOX].side_effect = None
+        slow.xuid = None
+        owner.xuid = account_id
+        save_profile(owner, PLATFORM_XBOX)
+        return "Stale", AVATAR
+
+    apis[PLATFORM_XBOX].side_effect = claimed_meanwhile
+
+    save_profile(slow, PLATFORM_XBOX)
+
+    assert [(r.user_id, r.name) for r in PlatformProfile.query] == [
+        (owner.id, "Ben")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("api", "body"),
+    [
+        (
+            SteamProfileAPI,
+            lambda name: {"response": {"players": [{"personaname": name}]}},
+        ),
+        (
+            XboxProfileAPI,
+            lambda name: {
+                "profileUsers": [
+                    {"settings": [{"id": "Gamertag", "value": name}]}
+                ]
+            },
+        ),
+    ],
+)
+def test_fresh_fetch_skips_the_cache(
+    api: type,
+    body: Callable[[str], dict],
+    db_session,
+    mock_steam_api_key,
+    mock_openxbl_api_key,
+) -> None:
+    """Regression test: a relink stored what was cached before it."""
+    response = MagicMock(status_code=200)
+    with patch("requests.request", return_value=response):
+        response.json.return_value = body("Old")
+        assert api().fetch_profile("1")[0] == "Old"
+        response = MagicMock(status_code=200)
+        response.json.return_value = body("New")
+        with patch("requests.request", return_value=response):
+            assert api().fetch_profile("1")[0] == "Old"
+            assert api().fetch_profile("1", fresh=True)[0] == "New"
 
 
 @pytest.mark.parametrize("path", ["/settings", "/profile/{}"])
