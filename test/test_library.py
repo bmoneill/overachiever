@@ -158,6 +158,19 @@ class TestSaveLibrary:
 
         assert UserTitle.query.count() == 1
 
+    def test_unchanged_library_does_not_lock_the_database(
+        self, user: User, record_queries
+    ) -> None:
+        """Looking at a library must not have to wait for others to write."""
+        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        user_id = user.id
+
+        with record_queries() as queries:
+            save_library(user_id, PLATFORM_XBOX, [_entry()])
+
+        assert queries
+        assert all(query.startswith("SELECT") for query in queries)
+
     def test_everything_is_read_before_the_first_write(
         self, user: User
     ) -> None:
@@ -184,11 +197,10 @@ class TestSaveLibrary:
 
         assert UserTitle.query.filter_by(current_achievements=6).count() == 1200
         # Under the lock, one query reads the games to combine new ones with,
-        # and one checks at the end that the user still exists.
+        # and one checks that the user still exists.
         locked = kinds.index("BEGIN")
         assert kinds[:locked] == ["SELECT"] * locked
         assert locked <= 4
-        assert kinds[locked + 1] == "SELECT"
-        assert "SELECT" not in kinds[locked + 2 : -1]
-        assert kinds[-1] == "SELECT"
+        assert kinds[locked + 1 : locked + 3] == ["SELECT"] * 2
+        assert "SELECT" not in kinds[locked + 3 :]
         assert {"INSERT", "UPDATE"} <= set(kinds)

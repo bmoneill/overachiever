@@ -9,6 +9,7 @@ from ..api.psn import PSNProfileAPI
 from ..api.steam import SteamProfileAPI
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..api.xbox import XboxProfileAPI
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.transactions import save
 from ..models import db
@@ -189,6 +190,7 @@ def follow_user(username: str):
         """Follow the user unless that is already the case."""
         if UserFollow.query.filter_by(**ids).first() is None:
             db.session.add(UserFollow(**ids))
+            abort_if_deleted(*ids.values())
 
     save(write)
 

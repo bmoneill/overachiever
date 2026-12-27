@@ -15,6 +15,7 @@ from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_follow import UserFollow
 from ..models.user_title import UserTitle
+from .transactions import lock_database
 
 # Models whose rows belong to the user in their ``user_id`` column.  SQLite does
 # not enforce foreign keys here, so a model missing from this list would leave
@@ -53,18 +54,22 @@ def delete_account(user_id: int) -> None:
     User.query.filter_by(id=user_id).delete()
 
 
-def abort_if_deleted(user_id: int) -> None:
+def abort_if_deleted(*user_ids: int) -> None:
     """
-    Discard the changes made so far if their user no longer exists.
+    Discard all changes and answer with a 404 if a user no longer exists.
 
-    Call this right before committing data that took long to fetch, because the
-    user may have deleted their account in the meantime.  Nobody else can
-    delete it between this check and the commit: writing the changes, which
-    happens here, locks the database.
+    Call this before saving anything that refers to a user, since the account
+    may have been deleted after the request loaded it.  The database stays
+    locked until the commit, so nobody can delete the account after the check.
 
-    :param user_id: The user whose data is about to be saved.
+    The changes must not have been flushed yet.  They can include rows that
+    were deleted together with the user, and updating those is an error.
+
+    :param user_ids: All users that the changes refer to.
     """
-    db.session.flush()
-    if User.query.filter_by(id=user_id).count() == 0:
+    with db.session.no_autoflush:
+        lock_database()
+        existing = User.query.filter(User.id.in_(user_ids)).count()
+    if existing < len(set(user_ids)):
         db.session.rollback()
         abort(404, "This account has been deleted.")

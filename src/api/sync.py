@@ -35,7 +35,7 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
 )
-from ..helpers.transactions import save, update_row
+from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
@@ -517,9 +517,10 @@ def sync_title_achievements(
         is_first_sync = db_title.achievements.first() is None
         _sync_achievements(db_title, achievements, user_id, is_x360)
         db_title.raise_total(total)
+        if has_changes():
+            abort_if_deleted(user_id)
         if is_first_sync:
             regroup_by_achievements(db_title)
-        abort_if_deleted(user_id)
 
     save(write)
 

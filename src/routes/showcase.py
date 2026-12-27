@@ -11,6 +11,7 @@ from flask import flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from .. import app
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.redirects import local_path_or
 from ..models import db
@@ -62,6 +63,7 @@ def showcase_add_game():
         title_id=db_title.id,
     )
     db.session.add(pinned)
+    abort_if_deleted(current_user.id)
     db.session.commit()
     flash("Game added to your showcase!", "success")
     return redirect(redirect_url)
@@ -133,6 +135,7 @@ def showcase_add_achievement():
         achievement_id=db_achievement.id,
     )
     db.session.add(pinned)
+    abort_if_deleted(current_user.id)
     db.session.commit()
     flash("Achievement added to your showcase!", "success")
     return redirect(redirect_url)

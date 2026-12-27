@@ -9,7 +9,7 @@ from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher, is_unnamed
 from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.manual_icons import is_manual_icon
-from ..helpers.transactions import save, update_row
+from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.title import Title
 from ..models.user_title import UserTitle
@@ -61,6 +61,8 @@ def save_library(
         matcher = None
         if unmatched:
             matcher = GameMatcher(platform)
+            # The matcher has locked the database, so this stays true.
+            abort_if_deleted(user_id)
             # Another sync may have matched them before the database was
             # locked.  If it added new ones, saving fails and is repeated.
             existing = [
@@ -108,7 +110,8 @@ def save_library(
                     progress_percentage=entry.progress_percentage,
                     last_played=entry.last_played or None,
                 )
-        abort_if_deleted(user_id)
+        if matcher is None and has_changes():
+            abort_if_deleted(user_id)
 
     save(write)
 
