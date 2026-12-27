@@ -2,5 +2,6 @@
 {% block title %}{{ title }} — Overachiever{% endblock %}
 {% block page_class %}page-narrow page-legal{% endblock %}
 {% block content %}
-{{ content }}
+{# Safe: the renderer escapes raw HTML. #}
+{{ content | safe }}
 {% endblock %}

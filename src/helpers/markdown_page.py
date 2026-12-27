@@ -1,47 +1,17 @@
-"""
-Turn the legal documents into HTML.
-
-Only the Markdown they use is understood: headings, bullet lists and
-paragraphs.  All text is escaped.
-"""
+"""Turn the legal documents into HTML with markdown-it-py."""
 
 from __future__ import annotations
 
-import re
+from markdown_it import MarkdownIt
 
-from markupsafe import Markup
-
-_HEADING = re.compile(r"(#{1,3}) +(.*)")
-_BULLET = re.compile(r"[*-] +(.*)")
+# Raw HTML in a document is escaped, so the result is safe to put in a page.
+_PARSER = MarkdownIt("commonmark", {"html": False})
 
 
-def render_markdown(text: str) -> Markup:
+def render_markdown(text: str) -> str:
     """
     Return ``text`` as HTML.
 
-    :param text: Markdown with one heading, bullet or paragraph per line.
+    :param text: A CommonMark document.
     """
-    html: list[Markup] = []
-    in_list = False
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-
-        bullet = _BULLET.fullmatch(line)
-        if bool(bullet) != in_list:
-            html.append(Markup("<ul>" if bullet else "</ul>"))
-            in_list = bool(bullet)
-
-        heading = _HEADING.fullmatch(line)
-        if bullet:
-            html.append(Markup("<li>{}</li>").format(bullet[1]))
-        elif heading:
-            tag = Markup(f"h{len(heading[1])}")
-            html.append(Markup("<{0}>{1}</{0}>").format(tag, heading[2]))
-        else:
-            html.append(Markup("<p>{}</p>").format(line))
-
-    if in_list:
-        html.append(Markup("</ul>"))
-    return Markup("\n").join(html)
+    return _PARSER.render(text)
