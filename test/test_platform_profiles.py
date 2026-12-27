@@ -107,6 +107,21 @@ class TestSaveAndGet:
         fetch_image.assert_not_called()
 
 
+def test_profile_without_name_counts_as_failure(
+    make_user, apis: dict[int, MagicMock], fetch_image: MagicMock
+) -> None:
+    """Regression test: it was reported as saved, but nothing was stored."""
+    apis[PLATFORM_PSN].return_value = ("", AVATAR)
+    user = make_user(psn_id="1")
+
+    result = backfill_platform_profiles()
+
+    assert (result.saved, result.failed) == (0, 1)
+    assert not save_profile(user, PLATFORM_PSN, "Ben")
+    assert get_profile(user, PLATFORM_PSN).name == "Ben"
+    fetch_image.assert_not_called()
+
+
 def test_previous_owner_is_forgotten(
     db_session, make_user, apis: dict[int, MagicMock]
 ) -> None:

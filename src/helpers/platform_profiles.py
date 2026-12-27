@@ -42,10 +42,12 @@ def save_profile(user: User, platform: int, fallback_name: str = "") -> bool:
         name, avatar_url = _APIS[platform]().fetch_profile(
             account_id, fresh=True
         )
-        fetched = True
+        # A profile without a name is of no use.
+        fetched = bool(name)
     except ProfileAPIError:
-        name, avatar_url = fallback_name, ""
         fetched = False
+    if not fetched:
+        name, avatar_url = fallback_name, ""
 
     # Another user may have claimed the account while it was being fetched.
     lock_database()
