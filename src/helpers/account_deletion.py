@@ -47,6 +47,9 @@ def delete_account(user_id: int) -> list[str]:
     :return: The URLs of their platform pictures, to pass to
         :func:`~.avatar_files.remove_unused` after committing.
     """
+    # Otherwise a picture that is saved right after this looks for them would
+    # be left behind.
+    lock_database()
     avatar_urls: list[str] = []
     for profile in PlatformProfile.query.filter_by(user_id=user_id):
         avatar_urls.append(profile.avatar_url)

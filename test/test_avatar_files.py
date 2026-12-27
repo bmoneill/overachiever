@@ -9,16 +9,21 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from werkzeug.exceptions import NotFound
 from werkzeug.security import generate_password_hash
 
 from src.helpers import image_cache
 from src.helpers.account_deletion import delete_account
+from src.helpers.account_link import claim_account
 from src.helpers.avatar_files import remove_unused
+from src.helpers.avatars import get_avatar_url, set_avatar
 from src.helpers.platform import PLATFORM_STEAM
 from src.helpers.platform_profiles import delete_profile, save_profile
-from src.helpers.profile_fetches import INTERVAL
+from src.helpers.profile_fetches import INTERVAL, claim
 from src.models import db
+from src.models.platform_profile import PlatformProfile
 from src.models.profile_fetch import ProfileFetch
+from src.models.user import User
 
 OLD = "https://images.example.com/old.png"
 NEW = "https://images.example.com/new.png"
@@ -183,3 +188,154 @@ def test_path_changes_with_the_picture(cache: Path) -> None:
     os.utime(path, (100, 100))
 
     assert image_cache.image_version(OLD) == 100
+
+
+class TestFailedDownload:
+    """Tests for an image server that fails while the platform answers."""
+
+    @pytest.fixture()
+    def user(self, make_user, steam, clock, cache: Path) -> User:
+        """Return a user whose picture was retrieved a day ago."""
+        user = make_user(steam_id="1")
+        assert set_avatar(user, PLATFORM_STEAM)
+        clock.return_value += INTERVAL
+        return user
+
+    @staticmethod
+    def _save_during_outage(user: User) -> None:
+        """Save the picture while no image can be downloaded."""
+        with patch.object(
+            image_cache, "_download", side_effect=requests.ConnectionError
+        ):
+            assert set_avatar(user, PLATFORM_STEAM)
+
+    def test_working_picture_is_kept(
+        self, app, user, steam, cache: Path
+    ) -> None:
+        """Regression test: it was replaced by one that does not exist."""
+        steam.return_value = ("Ben", NEW)
+        with app.test_request_context():
+            self._save_during_outage(user)
+
+            assert _cached(cache, OLD)
+            assert image_cache.file_name(OLD) in get_avatar_url(user)
+
+    @pytest.mark.parametrize("url", [OLD, NEW])
+    def test_can_be_repeated_at_once(
+        self, app, user, steam, cache: Path, url: str
+    ) -> None:
+        """Regression test: it used up the retrieval of that day."""
+        (cache / image_cache.file_name(OLD)).write_text("outdated")
+        steam.return_value = ("Ben", url)
+        with app.test_request_context():
+            self._save_during_outage(user)
+
+            assert set_avatar(user, PLATFORM_STEAM)
+            assert image_cache.file_name(url) in get_avatar_url(user)
+
+        assert (cache / image_cache.file_name(url)).read_text() == url
+
+    def test_first_picture_is_retried_by_pages(
+        self, make_user, steam, cache: Path
+    ) -> None:
+        """Without a picture to keep, the address of the new one is stored."""
+        user = make_user(steam_id="1")
+        with patch.object(
+            image_cache, "_download", side_effect=requests.ConnectionError
+        ):
+            assert save_profile(user, PLATFORM_STEAM)
+
+        assert PlatformProfile.query.one().avatar_url == OLD
+
+    def test_removed_picture_is_not_kept(self, app, user, steam) -> None:
+        """Having no picture anymore is not a failed download."""
+        steam.return_value = ("Ben", "")
+        with app.test_request_context():
+            assert not set_avatar(user, PLATFORM_STEAM)
+            assert get_avatar_url(user) is None
+
+
+@pytest.mark.parametrize("linked_before", [True, False])
+def test_account_deleted_during_download_leaves_nothing(
+    make_user, steam, clock, cache: Path, linked_before: bool
+) -> None:
+    """Regression test: the picture was written after the deletion."""
+    user = make_user(steam_id="1")
+    db.session.commit()
+    user_id = user.id
+    if linked_before:
+        save_profile(user, PLATFORM_STEAM)
+        clock.return_value += INTERVAL
+        steam.return_value = ("Ben", NEW)
+
+    def deleted_meanwhile(url: str, path: str, timeout: float = 10) -> None:
+        """Finish the download after another request deleted the user."""
+        urls = delete_account(user_id)
+        db.session.commit()
+        remove_unused(urls)
+        Path(path).write_text(url)
+
+    with (
+        patch.object(image_cache, "_download", side_effect=deleted_meanwhile),
+        pytest.raises(NotFound),
+    ):
+        save_profile(user, PLATFORM_STEAM)
+
+    assert not list(cache.iterdir())
+    assert ProfileFetch.query.count() == 0
+
+
+def test_unlinking_during_refresh_leaves_no_old_picture(
+    make_user, steam, clock, cache: Path
+) -> None:
+    """Regression test: nothing referred to the old file anymore."""
+    user = make_user(steam_id="1")
+    save_profile(user, PLATFORM_STEAM)
+    clock.return_value += INTERVAL
+
+    def unlinked_meanwhile(
+        _account_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
+        """Answer after another request unlinked the account."""
+        url = delete_profile(user, PLATFORM_STEAM)
+        user.steam_id = None
+        db.session.commit()
+        remove_unused([url])
+        return "Ben", NEW
+
+    steam.side_effect = unlinked_meanwhile
+    save_profile(user, PLATFORM_STEAM)
+
+    assert not _cached(cache, OLD)
+    # The new one is only kept for linking again within a day.
+    clock.return_value += INTERVAL
+    claim(PLATFORM_STEAM, "2")
+    assert not list(cache.iterdir())
+
+
+def test_late_answer_leaves_no_picture_of_a_newer_one(
+    make_user, steam, clock, cache: Path
+) -> None:
+    """Regression test: it replaced the only reference to that picture."""
+    previous, owner = make_user(steam_id="1"), make_user()
+
+    def linked_meanwhile(
+        _account_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
+        """Answer after the owner has linked the account and unlinked it."""
+        steam.side_effect = None
+        claim_account(owner, "steam_id", "1")
+        save_profile(owner, PLATFORM_STEAM)
+        url = delete_profile(owner, PLATFORM_STEAM)
+        owner.steam_id = None
+        db.session.commit()
+        remove_unused([url])
+        return "Ben", NEW
+
+    steam.side_effect = linked_meanwhile
+    save_profile(previous, PLATFORM_STEAM)
+
+    assert ProfileFetch.query.one().avatar_url == OLD
+    clock.return_value += INTERVAL
+    claim(PLATFORM_STEAM, "2")
+    assert not list(cache.iterdir())

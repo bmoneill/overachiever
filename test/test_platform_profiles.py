@@ -211,6 +211,16 @@ class TestBackfill:
         assert get_profile(user, PLATFORM_XBOX).name == "Ben"
 
 
+def test_account_unlinked_before_fetch(
+    make_user, apis: dict[int, MagicMock]
+) -> None:
+    """Regression test: another request may unlink it right after linking."""
+    assert not save_profile(make_user(), PLATFORM_STEAM, "Steam account")
+
+    apis[PLATFORM_STEAM].assert_not_called()
+    assert PlatformProfile.query.count() == 0
+
+
 def test_account_claimed_during_fetch_is_left_alone(
     db_session, make_user, apis: dict[int, MagicMock]
 ) -> None:
@@ -224,7 +234,7 @@ def test_account_claimed_during_fetch_is_left_alone(
         apis[PLATFORM_XBOX].side_effect = None
         slow.xuid = None
         owner.xuid = account_id
-        save_profile(owner, PLATFORM_XBOX, "Ben")
+        save_profile(owner, PLATFORM_XBOX)
         return "Stale", AVATAR
 
     apis[PLATFORM_XBOX].side_effect = claimed_meanwhile

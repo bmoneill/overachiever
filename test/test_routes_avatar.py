@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask.testing import FlaskClient
 
+from src.api.profile import ProfileAPIError
 from src.helpers.platform import PLATFORM_STEAM
 from src.helpers.platform_profiles import save_profile
 
@@ -68,6 +69,33 @@ class TestProfilePicture:
         assert linked._user.avatar_platform is None
         for page in ("/profile/testuser", "/search?q=testuser"):
             assert "/static/img/" not in linked.get(page).text
+
+    @pytest.mark.parametrize("stored", [True, False])
+    def test_account_without_picture_can_be_chosen(
+        self, linked, steam_profile, stored: bool
+    ) -> None:
+        """Regression test: the page asked to link the account again."""
+        if stored:
+            steam_profile.side_effect = ProfileAPIError("down")
+            save_profile(linked._user, PLATFORM_STEAM, "Steam account")
+            steam_profile.side_effect = None
+        page = linked.get("/profile/testuser/edit").text
+        assert 'value="steam"' in page
+        assert ("(Steam account)" in page) is stored
+        assert "()" not in page
+        assert "Link an account" not in page
+
+        response = self._choose(linked, "steam", _token(linked))
+
+        assert "Profile picture updated!" in response.text
+        assert linked._user.avatar_platform == PLATFORM_STEAM
+
+    def test_page_without_linked_account(self, auth_client) -> None:
+        """There is nothing to choose from yet."""
+        page = auth_client.get("/profile/testuser/edit").text
+
+        assert "Link an account" in page
+        assert 'name="platform"' not in page
 
     def test_picture_is_public_with_accounts_hidden(
         self, linked, client, db_session

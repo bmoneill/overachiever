@@ -13,6 +13,7 @@ from .helpers import (
     csrf,
     deleted_rows,
     persistent_login,
+    profile_expiry,
 )
 
 load_dotenv()
@@ -24,6 +25,7 @@ csrf.init_app(app)
 persistent_login.init_app(app)
 cookie_notice.init_app(app)
 deleted_rows.init_app(app)
+profile_expiry.init_app(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
