@@ -23,16 +23,16 @@
             id="bio"
             name="bio"
             placeholder="Tell people about yourself"
-            maxlength="500"
+            maxlength="{{ max_bio_length }}"
         >
-{{ target_user.bio or '' }}</textarea
+{{ bio }}</textarea
         >
     </div>
     <label class="check">
         <input
             type="checkbox"
             name="display_gamertags"
-            {% if target_user.display_gamertags %}checked{% endif %}
+            {% if display_gamertags %}checked{% endif %}
         />
         Show linked accounts on my profile
     </label>

@@ -7,6 +7,7 @@ from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.avatars import get_avatar_choices, get_avatar_url
+from ..helpers.bio import MAX_BIO_LENGTH, normalise_bio
 from ..helpers.platform import (
     PLATFORM_ID_MAP,
     PLATFORM_PSN,
@@ -100,20 +101,33 @@ def profile_edit(username: str):
         flash("You can only edit your own profile.", "error")
         return redirect(url_for("profile", username=username))
 
+    bio = target_user.bio or ""
+    display_gamertags = target_user.display_gamertags
+
     if request.method == "POST":
-        bio = request.form.get("bio", "").strip()
+        bio = normalise_bio(request.form.get("bio", ""))
         display_gamertags = request.form.get("display_gamertags") == "on"
 
-        current_user.bio = bio or None
-        current_user.display_gamertags = display_gamertags
-        db.session.commit()
+        if len(bio) <= MAX_BIO_LENGTH:
+            current_user.bio = bio or None
+            current_user.display_gamertags = display_gamertags
+            db.session.commit()
 
-        flash("Profile updated!", "success")
-        return redirect(url_for("profile", username=username))
+            flash("Profile updated!", "success")
+            return redirect(url_for("profile", username=username))
+
+        # The form is shown again with what was entered, so nothing is lost.
+        flash(
+            f"Your bio can't be longer than {MAX_BIO_LENGTH} characters.",
+            "error",
+        )
 
     return render_template(
         "profile_edit.html",
         target_user=target_user,
+        bio=bio,
+        max_bio_length=MAX_BIO_LENGTH,
+        display_gamertags=display_gamertags,
         avatar_choices=get_avatar_choices(current_user),
         platform_slugs=PLATFORM_ID_MAP,
         pinned_games=get_pinned_games(target_user),

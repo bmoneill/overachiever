@@ -38,7 +38,7 @@
                     >{{ user.username }}</a
                 >
             </div>
-            <p class="row-text one-line">{{ user.bio or "No bio yet" }}</p>
+            {{ ui.bio_line(user.bio) }}
         </div>
     </li>
     {% endfor %}
