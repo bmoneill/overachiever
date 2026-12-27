@@ -23,7 +23,7 @@ def delete_account() -> str | Response:
     The password is required because browsers can stay logged in for weeks, so
     whoever is using this one may not be the owner of the account.
     """
-    if request.method == "GET":
+    if request.method != "POST":
         return render_template("delete_account.html")
 
     password = request.form.get("password", "")

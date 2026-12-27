@@ -64,6 +64,15 @@ class TestConfirmationPage:
         assert 'href="/settings"' in page
         assert User.query.count() == 1
 
+    def test_head_request_deletes_nothing(
+        self, auth_client: FlaskClient
+    ) -> None:
+        """Regression test: HEAD, which Flask allows as well, did delete."""
+        response = auth_client.head(_URL, data={"password": "testpass"})
+
+        assert response.status_code == 200
+        assert User.query.count() == 1
+
     def test_requires_login(self, client: FlaskClient) -> None:
         """Visitors are sent to the login page."""
         for response in (client.get(_URL), client.post(_URL)):
