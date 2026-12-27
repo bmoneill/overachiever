@@ -11,9 +11,46 @@ from src.helpers import email, rate_limit
 from src.helpers.email import (
     MAX_EMAILS_PER_ADDRESS,
     MAX_EMAILS_TOTAL,
+    _get_client,
     reserve_verification_email,
     send_verification_email,
 )
+
+
+class TestGetClient:
+    """
+    Tests for :func:`src.helpers.email._get_client`.
+
+    It is imported by name, because conftest.py replaces it in the module.
+    """
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            (None, True),
+            ("", True),
+            ("true", True),
+            ("YES", True),
+            ("1", True),
+            ("false", False),
+            ("0", False),
+        ],
+    )
+    def test_sandbox_is_the_default(
+        self,
+        value: str | None,
+        expected: bool,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Mail is only sent for real if the sandbox is turned off."""
+        monkeypatch.setenv("MAILTRAP_API_KEY", "key")
+        # MailTrap only accepts an inbox in sandbox mode.
+        monkeypatch.setenv("MAILTRAP_INBOX_ID", "1" if expected else "")
+        monkeypatch.delenv("MAILTRAP_USE_SANDBOX", raising=False)
+        if value is not None:
+            monkeypatch.setenv("MAILTRAP_USE_SANDBOX", value)
+
+        assert _get_client().sandbox is expected
 
 
 class TestSendVerificationEmail:

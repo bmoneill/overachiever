@@ -5,20 +5,16 @@ The ``Host`` header is chosen by the client, and Flask uses it to build
 absolute URLs such as email verification links.  Requests for any other host
 are rejected with ``400 Bad Request``.
 
-Set ``TRUSTED_HOSTS`` to a comma-separated list to serve the application under
-other names.  A leading dot (``.example.com``) also allows all subdomains.
+Only ``localhost`` is allowed by default.  Set ``TRUSTED_HOSTS`` to a
+comma-separated list to serve the application under other names.  A leading dot
+(``.example.com``) also allows all subdomains.
 """
 
 from __future__ import annotations
 
 import os
 
-DEFAULT_TRUSTED_HOSTS: tuple[str, ...] = (
-    "overachiever.io",
-    "www.overachiever.io",
-    "localhost",
-    "127.0.0.1",
-)
+DEFAULT_TRUSTED_HOSTS: tuple[str, ...] = ("localhost",)
 
 
 def get_trusted_hosts() -> list[str]:

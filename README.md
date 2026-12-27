@@ -19,7 +19,6 @@
 - [Overview](#overview)
 - [Features](#features)
 - [Deploying](#deploying)
-  - [Docker](#docker)
 - [Bugs](#bugs)
 - [License](#license)
 
@@ -60,126 +59,19 @@ You need API keys for the following external APIs:
 - [OpenXBL](https://xbl.io)
 - [MailTrap](https://mailtrap.io) (if registration is enabled)
 
+Playstation is a bit more complicated, but PS support is not required
+for deployment. Run the following in your checkout to get a development
+server up:
+
 ```shell
 cp .env.example .env
 # Configure, add API keys to .env
 docker compose up --build
 ```
 
-The site is then available at <http://localhost:8001>.
+The site will be available at <http://localhost:8001>.
 
-### Hosting Under Your Own Domain
-
-Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
-`localhost`. To use another domain, set `TRUSTED_HOSTS` in your `.env` file to a
-comma-separated list of host names. All other requests get a `400 Bad Request`.
-
-### Shared Links
-
-Links shared on X and Facebook must be absolute. If they come out wrong, for
-instance with `http://` behind a proxy that handles HTTPS, set
-`PUBLIC_BASE_URL` in your `.env` file to the public address of the site.
-
-### Secret Key
-
-`SECRET_KEY` protects user sessions, so the application does not start without
-one. Generate it and add it to your `.env` file:
-
-```shell
-python3 -c 'import secrets; print(secrets.token_hex())'
-```
-
-### Serving Without HTTPS
-
-Browsers only send the session cookie over HTTPS, and to `localhost` (except
-Safari). If logging in has no effect because you serve the site over plain HTTP,
-set `SESSION_COOKIE_SECURE` to `false` in your `.env` file.
-
-### PlayStation setup
-
-Sony has no public trophy API, so PlayStation support uses
-[PSNAWP](https://pypi.org/project/PSNAWP/), an unofficial wrapper. Sony's terms
-prohibit automated access and **the account used may be banned**, so use a
-dedicated PSN account rather than your own.
-
-1. Sign in to the dedicated account at <https://www.playstation.com>.
-2. In the same browser, open <https://ca.account.sony.com/api/v1/ssocookie> and
-   copy the 64-character `npsso` value.
-3. Set `PSN_NPSSO` in `.env` and restart Overachiever.
-
-The token grants access to the account, so treat it like a password. It lasts
-about two months. When it expires, PlayStation syncing stops and previously
-synced trophies stay visible until you replace it.
-
-Users link their account with their online ID, and prove that it is theirs by
-adding a one-time code to the "About Me" text of their PSN profile. They must
-allow anyone to see their profile and trophies in their PlayStation privacy
-settings.
-
-Each process sends at most 100 PSN requests per 15 minutes. If you run more than
-two gunicorn workers, lower `MAX_REQUESTS_PER_WINDOW` in
-`src/api/psn_client.py`. Every logged-in user, and all other visitors together,
-may use a third of that. Pages show previously synced trophies once the
-allowance is used up.
-
-### API response cache
-
-Responses of OpenXBL and Steam are cached in the database for an hour, and
-failures for a minute. All worker processes share this cache, so their number
-does not affect how many requests are sent. To clear it, delete all rows of the
-`cached_responses` table.
-
-### Disabling User Registration
-
-User registration is disabled by default to protect API rate limits.
-To enable registration, change `ALLOW_REGISTRATION` to `true` in your
-`.env` file.
-
-## Games on Multiple Platforms
-
-When a game is first synced, it is combined with the same game on other
-platforms. Names are compared by their letters and digits only, so
-capitalization, spaces and symbols do not matter. The achievements of combined
-games are matched in the same way.
-
-Different games can share a name, such as "DOOM" from 1993 and 2016. They are
-separated again once their achievements are synced, if not a single achievement
-name is the same. Each entry is then combined with the game of that name which it
-does share an achievement name with, if there is one. Until the achievements of
-an entry are synced, only its name is known, so it can be combined with the wrong
-game. Entries you combine yourself stay together.
-
-If a game has different names, or was synced before this feature existed, combine
-its entries yourself. The IDs are the numbers in the address of a game, such as
-`/games/title/12`. The first game keeps its name and cover:
-
-```shell
-python -m scripts.combine_games 12 34 --dry-run  # preview only
-python -m scripts.combine_games 12 34
-```
-
-To undo this, or if different games were combined, take an entry out of its game
-again. Nothing is combined with that entry automatically from then on. Previewing
-it with any ID of the game lists the IDs of all its entries:
-
-```shell
-python -m scripts.uncombine_game 34 --dry-run  # preview only
-python -m scripts.uncombine_game 34
-```
-
-## Missing Icons
-
-Some icons may not be retrieved automatically. Import them with an
-image URL or a local file. Syncs keep imported icons; import again to
-change one.
-
-```shell
-python -m scripts.import_icon game <game_id> <url_or_file>
-python -m scripts.import_icon achievement <game_id> <achievement_id_or_name> <url_or_file>
-```
-
-`<game_id>` is the number in the game's `/games/title/<game_id>` address. With
-Docker, prefix the commands with `docker compose exec web`.
+See [DEPLOYING.md](doc/DEPLOYING.md) for a more detailed guide.
 
 ## Bugs
 

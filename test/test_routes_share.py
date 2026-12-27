@@ -10,6 +10,7 @@ from flask.testing import FlaskClient
 from src.api.steam import SteamAchievementAPI
 from src.api.sync import sync_title_achievements
 from src.helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX
+from src.helpers.share import DEFAULT_PUBLIC_BASE_URL
 
 GAME_URL = "/share/alice/steam/42"
 
@@ -51,8 +52,8 @@ def test_game_page_has_preview_tags(client: FlaskClient, progress) -> None:
     assert response.status_code == 200
     assert 'content="alice completed 50% of Hades"' in html
     assert 'content="1 of 2 Steam achievements unlocked."' in html
-    assert f'content="http://localhost{GAME_URL}"' in html
-    assert "http://localhost/static/share-card.png" in html
+    assert f'content="{DEFAULT_PUBLIC_BASE_URL}{GAME_URL}"' in html
+    assert f"{DEFAULT_PUBLIC_BASE_URL}/static/share-card.png" in html
 
 
 def test_achievement_page_keeps_secrets(client: FlaskClient, progress) -> None:

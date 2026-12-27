@@ -15,11 +15,11 @@ MAILTRAP_SENDER_EMAIL
 MAILTRAP_SENDER_NAME
     The ``From`` display name (default: ``OverAchiever``).
 MAILTRAP_USE_SANDBOX
-    Set to ``true`` / ``1`` / ``yes`` to route mail through the MailTrap
-    Email Sandbox instead of sending for real (default: ``false``).
+    ``true`` / ``1`` / ``yes`` routes mail through the MailTrap Email Sandbox
+    (default: ``true``).  Set to ``false`` to send mail for real.
 MAILTRAP_INBOX_ID
-    Required when ``MAILTRAP_USE_SANDBOX`` is enabled.  The numeric inbox
-    ID shown in your MailTrap sandbox settings.
+    Required when ``MAILTRAP_USE_SANDBOX`` is enabled, and must be empty
+    otherwise.  The numeric inbox ID shown in your MailTrap sandbox settings.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from html import escape
 
 import mailtrap as mt
 
+from ..config import env_flag
 from .rate_limit import allow
 
 # Verification emails allowed per hour, to one address and overall.  They go to
@@ -51,11 +52,7 @@ def _get_client() -> mt.MailtrapClient:
     :return: A configured MailtrapClient instance.
     """
     api_key = os.environ["MAILTRAP_API_KEY"]
-    use_sandbox = os.environ.get("MAILTRAP_USE_SANDBOX", "false").lower() in (
-        "true",
-        "1",
-        "yes",
-    )
+    use_sandbox = env_flag("MAILTRAP_USE_SANDBOX", default=True)
     inbox_id: str | None = os.environ.get("MAILTRAP_INBOX_ID") or None
 
     return mt.MailtrapClient(
