@@ -150,3 +150,13 @@ def test_no_connection_is_left_for_forked_workers(tmp_path: Path) -> None:
     app = _file_app(tmp_path / "test.db")
     with app.app_context():
         assert app_db.db.engine.pool.checkedin() == 0
+
+
+@pytest.mark.parametrize("uri", ["sqlite://", "sqlite:///:memory:"])
+def test_in_memory_database_keeps_its_tables(uri: str) -> None:
+    """Regression test: closing its only connection would delete them."""
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = uri
+    app_db.init_app(app)
+    with app.app_context():
+        assert load("a") is None
