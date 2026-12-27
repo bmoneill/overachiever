@@ -44,6 +44,19 @@
             required
         />
     </div>
+    <label class="check">
+        <input type="checkbox" name="accept_terms" required />
+        <span
+            >I am at least 18 years old and agree to the
+            <a href="{{ url_for('terms_of_service') }}" target="_blank"
+                >Terms of Service</a
+            >
+            and
+            <a href="{{ url_for('privacy_policy') }}" target="_blank"
+                >Privacy Policy</a
+            >.</span
+        >
+    </label>
     <button class="btn btn-primary" type="submit">Create account</button>
 </form>
 <p class="auth-foot">
