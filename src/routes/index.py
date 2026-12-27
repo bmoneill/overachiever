@@ -1,7 +1,6 @@
 """Index route."""
 
-from flask import redirect, render_template, url_for
-from flask_login import current_user
+from flask import render_template
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
@@ -12,10 +11,11 @@ from ._helpers import ALLOW_REGISTRATION
 
 @app.route("/")
 def index():
-    """Render the public home page, or send logged-in users to their timeline."""
-    if current_user.is_authenticated:
-        return redirect(url_for("timeline"))
+    """
+    Render the home page.
 
+    Logged-in users see it too, without the introduction for new visitors.
+    """
     recent_unlocks = home_feed.get_recent_unlocks()
     rarest_unlocks = home_feed.get_rarest_unlocks()
 
