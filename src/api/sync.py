@@ -21,6 +21,7 @@ from threading import Lock
 from typing import Any
 
 from flask import url_for
+from sqlalchemy import func
 from sqlalchemy.orm.attributes import set_committed_value
 
 from ..helpers.account_deletion import abort_if_deleted
@@ -428,17 +429,27 @@ def sync_user_games(user: User) -> list[str]:
     return errors
 
 
-def _update_achievement_count(user_id: int) -> None:
-    """Recompute a user's ``achievement_count`` from the UserTitle rows."""
-    total = sum(
-        ut.current_achievements or 0
-        for ut in UserTitle.query.filter_by(user_id=user_id).all()
+def _count_achievements(user_id: int) -> int:
+    """Return how many achievements a user has in all of their games."""
+    return (
+        UserTitle.query.filter_by(user_id=user_id)
+        .with_entities(
+            func.coalesce(func.sum(UserTitle.current_achievements), 0)
+        )
+        .scalar()
     )
+
+
+def _update_achievement_count(user_id: int) -> None:
+    """Save the number of achievements of a user if it has changed."""
     user = User.query.filter_by(id=user_id)
     # This is None if the user was deleted.
-    if user.with_entities(User.achievement_count).scalar() != total:
+    saved = user.with_entities(User.achievement_count).scalar()
+    if saved != _count_achievements(user_id):
         abort_if_deleted(user_id)
-        user.update({"achievement_count": total})
+        # Counted again now that the database is locked, since another sync may
+        # have saved newer progress in the meantime.
+        user.update({"achievement_count": _count_achievements(user_id)})
     db.session.commit()
 
 

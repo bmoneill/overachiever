@@ -147,6 +147,30 @@ class TestLibrarySync:
         assert UserTitle.query.count() == 3
 
     @pytest.mark.parametrize(
+        "prefix", ["SELECT users.achievement_count", "BEGIN IMMEDIATE"]
+    )
+    def test_newer_count_is_kept(
+        self, user: User, db_path: Path, prefix: str
+    ) -> None:
+        """Regression test: the count was replaced with an outdated total."""
+        sync_user_games(user)
+        user.achievement_count = 3
+        db.session.commit()
+        interfered = [
+            _once_before(prefix, db_path, statement)
+            for statement in (
+                "UPDATE user_titles SET current_achievements = 5"
+                " WHERE title_id = 1",
+                "UPDATE users SET achievement_count = 5",
+            )
+        ]
+
+        sync_user_games(user)
+
+        assert all(interfered)
+        assert user.achievement_count == 5
+
+    @pytest.mark.parametrize(
         ("platform", "combined_into", "expected"),
         [
             # Another edition on the same platform took the place.
