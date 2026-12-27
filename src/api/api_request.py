@@ -57,6 +57,7 @@ def make_request(
     *,
     before_send: Callable[[], None] | None = None,
     fresh: bool = False,
+    is_failure: Callable[[requests.Response], bool] | None = None,
 ) -> requests.Response:
     """
     Make a request to the given URL, using the given method and headers.
@@ -68,6 +69,8 @@ def make_request(
     :param before_send: Called when a request is about to be sent, but not if
         the cache has the answer.  May raise to prevent the request.
     :param fresh: Send the request even if the response is cached.
+    :param is_failure: Tells whether a response with status 200 is a failure
+        nonetheless, so that it is only cached for a short time.
     :raises requests.RequestException: If no response was received.
     """
     cache_key = _build_cache_key(url, params)
@@ -87,7 +90,9 @@ def make_request(
         _store(cache_key, None, ERROR_CACHE_EXPIRY)
         raise
 
-    succeeded = response.status_code == 200
+    succeeded = response.status_code == 200 and not (
+        is_failure and is_failure(response)
+    )
     _store(
         cache_key,
         response,

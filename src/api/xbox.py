@@ -16,6 +16,7 @@ from .achievement_api import (
     AchievementData,
 )
 from .api_request import make_request
+from .openxbl_limit import is_rate_limit_notice
 from .profile import Profile, ProfileAPI, ProfileAPIError
 from .quota import OPENXBL_HOURLY_LIMIT, spend_quota
 
@@ -96,6 +97,7 @@ def xbl_get(path: str, fresh: bool = False) -> dict:
             headers=headers,
             before_send=lambda: spend_quota("openxbl", OPENXBL_HOURLY_LIMIT),
             fresh=fresh,
+            is_failure=is_rate_limit_notice,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -106,6 +108,11 @@ def xbl_get(path: str, fresh: bool = False) -> dict:
                 "Check that the XUID is correct."
             ) from exc
         raise AchievementAPIError("Failed to reach OpenXBL.") from exc
+
+    if is_rate_limit_notice(resp):
+        raise AchievementAPIError(
+            "OpenXBL's rate limit was reached. Please try again later."
+        )
 
     # The OpenXBL API wraps responses in {"content": ..., "code": ...}.
     # Unwrap if present, otherwise return the raw data.
