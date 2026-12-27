@@ -46,7 +46,7 @@ def login():
             )
             return redirect(url_for("verify_email_sent"))
 
-        login_user(user)
+        login_user(user, remember=request.form.get("remember") == "on")
         return redirect(local_path_or(next_page, url_for("my_games")))
 
     return render_template(

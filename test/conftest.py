@@ -858,13 +858,16 @@ def route_app(app) -> Flask:
     from flask_login import LoginManager
 
     from src import app as src_app
-    from src.helpers import csrf
+    from src.helpers import cookie_notice, csrf, persistent_login
 
     # Templates & static files live under src/
     app.template_folder = os.path.join(_SRC_DIR, "templates")
     app.static_folder = os.path.join(_SRC_DIR, "static")
 
     csrf.init_app(app)
+    app.config["SESSION_COOKIE_SECURE"] = False
+    persistent_login.init_app(app)
+    cookie_notice.init_app(app)
 
     # Flask-Login
     lm = LoginManager()
