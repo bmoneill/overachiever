@@ -12,6 +12,8 @@ from ..api.steam_openid import (
     verify_login,
 )
 from ..helpers.account_link import claim_account
+from ..helpers.platform import PLATFORM_STEAM
+from ..helpers.platform_profiles import save_profile
 
 _SESSION_KEY = "steam_link"
 
@@ -52,5 +54,6 @@ def steam_link_callback():
         return redirect(url_for("settings"))
 
     claim_account(current_user, "steam_id", steam_id)
+    save_profile(current_user, PLATFORM_STEAM)
     flash("Steam account linked successfully!", "success")
     return redirect(url_for("settings"))

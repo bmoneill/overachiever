@@ -364,8 +364,8 @@ class XboxProfileAPI(ProfileAPI):
             raise ProfileAPIError("The gamertag belongs to another player.")
         return settings.get("Bio") or ""
 
-    def get_user_profile(self, user_id: str) -> Profile:
-        """Return the Xbox profile for the given XUID.
+    def fetch_profile(self, user_id: str) -> tuple[str, str]:
+        """Return the gamertag and picture URL for the given XUID.
 
         Raises :class:`ProfileAPIError` if the request fails or the
         response format is unexpected.
@@ -393,8 +393,14 @@ class XboxProfileAPI(ProfileAPI):
                 f"Gamertag not found in Xbox profile for user {user_id}."
             )
 
-        avatar_url = settings_map.get("GameDisplayPicRaw", "")
+        return gamertag, settings_map.get("GameDisplayPicRaw", "")
 
+    def get_user_profile(self, user_id: str) -> Profile:
+        """Return the Xbox profile for the given XUID.
+
+        Raises :class:`ProfileAPIError` like :meth:`fetch_profile`.
+        """
+        gamertag, avatar_url = self.fetch_profile(user_id)
         return Profile(
             platform_id=PLATFORM_XBOX,
             name=gamertag,

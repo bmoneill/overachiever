@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, Iterator
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from flask.testing import FlaskClient
 
 from src.api.steam_openid import STEAM_OPENID_URL, SteamOpenIDError
+from src.helpers.platform import PLATFORM_STEAM
+from src.helpers.platform_profiles import get_profile
 from src.models.user import User
 
 STEAM_ID = "76561198000000001"
+
+
+@pytest.fixture(autouse=True)
+def steam() -> Iterator[MagicMock]:
+    """Replace the Steam Web API."""
+    players = {"players": [{"personaname": "Gabe"}]}
+    with patch("src.api.steam.steam_get", return_value=players) as mock:
+        yield mock
 
 
 def _start(client: FlaskClient) -> str:
@@ -57,6 +68,7 @@ class TestSteamLink:
         assert mock_verify.call_args.args[1].endswith(path)
         db_session.refresh(auth_user)
         assert auth_user.steam_id == STEAM_ID
+        assert get_profile(auth_user, PLATFORM_STEAM).name == "Gabe"
 
     @patch("src.routes.link_steam.verify_login", return_value=STEAM_ID)
     def test_owner_takes_account_back(

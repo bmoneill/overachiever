@@ -312,8 +312,8 @@ class SteamAchievementAPI(AchievementAPI):
 class SteamProfileAPI(ProfileAPI):
     """Fetch Steam user profiles from the Steam Web API."""
 
-    def get_user_profile(self, user_id: str) -> Profile:
-        """Return the Steam profile for the given 64-bit Steam ID.
+    def fetch_profile(self, user_id: str) -> tuple[str, str]:
+        """Return the name and picture URL for the given 64-bit Steam ID.
 
         Raises :class:`ProfileAPIError` if the request fails or the
         player is not found.
@@ -333,13 +333,16 @@ class SteamProfileAPI(ProfileAPI):
             raise ProfileAPIError(f"No Steam player found for ID {user_id}.")
 
         player = players[0]
-        persona_name = player.get("personaname", "")
-        avatar_url = player.get("avatarfull", "")
-        if avatar_url:
-            avatar_url = get_image_path(avatar_url)
+        return player.get("personaname", ""), player.get("avatarfull", "")
 
+    def get_user_profile(self, user_id: str) -> Profile:
+        """Return the Steam profile for the given 64-bit Steam ID.
+
+        Raises :class:`ProfileAPIError` like :meth:`fetch_profile`.
+        """
+        persona_name, avatar_url = self.fetch_profile(user_id)
         return Profile(
             platform_id=PLATFORM_STEAM,
             name=persona_name,
-            image_url=avatar_url,
+            image_url=get_image_path(avatar_url) if avatar_url else "",
         )

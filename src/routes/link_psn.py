@@ -18,6 +18,8 @@ from ..api.profile import ProfileAPIError
 from ..api.psn import PSNProfileAPI
 from ..helpers.account_link import claim_account
 from ..helpers.csrf import csrf_required
+from ..helpers.platform import PLATFORM_PSN
+from ..helpers.platform_profiles import save_profile
 
 _SESSION_KEY = "psn_link"
 
@@ -92,6 +94,7 @@ def psn_link_verify() -> Response:
         return redirect(url_for("settings"))
 
     claim_account(current_user, "psn_id", pending["account_id"])
+    save_profile(current_user, PLATFORM_PSN, pending["online_id"])
     session.pop(_SESSION_KEY)
     flash("PSN account linked successfully!", "success")
     return redirect(url_for("settings"))
