@@ -5,7 +5,7 @@
 {% block before_messages %}
 <header class="page-head">
     <h1>Timeline</h1>
-    <p class="lede">What the players you follow have unlocked.</p>
+    <p class="lede">What you and the players you follow have unlocked.</p>
 </header>
 {% endblock %}
 {% block content %}
@@ -40,8 +40,9 @@
 {% else %}
 <div class="no-results">
     <p>
-        Your timeline is empty. <a href="{{ url_for('user_search') }}">Find
-        players</a> to follow and their achievements will show up here.
+        Your timeline is empty. Unlocks of your own will show up here, and
+        you can <a href="{{ url_for('user_search') }}">find players</a> to
+        follow to see theirs too.
     </p>
 </div>
 {% endfor %}

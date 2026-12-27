@@ -19,20 +19,13 @@ from ..models.user_follow import UserFollow
 @app.route("/timeline")
 @login_required
 def timeline():
-    """Show a timeline of achievements from users the current user follows."""
-    followed_ids = [
+    """Show a timeline of the current user's and followed users' unlocks."""
+    user_ids = [current_user.id] + [
         f.followed_id
         for f in UserFollow.query.filter_by(follower_id=current_user.id).all()
     ]
 
-    if not followed_ids:
-        return render_template(
-            "timeline.html",
-            grouped_timeline=[],
-            platform_slugs=PLATFORM_ID_MAP,
-        )
-
-    # Fetch recent achievements from followed users
+    # Fetch recent achievements from the user and those they follow
     results = (
         UserAchievement.query.join(
             Achievement, UserAchievement.achievement_id == Achievement.id
@@ -44,7 +37,7 @@ def timeline():
             ),
             contains_eager(UserAchievement.user),
         )
-        .filter(UserAchievement.user_id.in_(followed_ids))
+        .filter(UserAchievement.user_id.in_(user_ids))
         .filter(UserAchievement.time_unlocked.isnot(None))
         .order_by(UserAchievement.time_unlocked.desc())
         .limit(200)
