@@ -82,8 +82,8 @@
     {% endif %}
     <ul class="rows">
         {% for ua in recent_achievements %}
-        <li class="row">
-            {{ showcase.achievement_body(target_user, ua.achievement, ua.achievement.description, ua.time_unlocked) }}
+        <li class="row has-card-link">
+            {{ showcase.achievement_body(target_user, ua.achievement, ua.achievement.description, ua.time_unlocked, link_guides=true) }}
         </li>
         {% endfor %}
     </ul>

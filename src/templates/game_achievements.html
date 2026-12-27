@@ -9,7 +9,7 @@
 {# `description` may hold a secret, so locked ones use the safe text. #}
 {% set description = a.description if unlocked else a.description_when_locked %}
 <article
-    class="achievement{% if not unlocked %} locked{% endif %}"
+    class="achievement has-card-link{% if not unlocked %} locked{% endif %}"
     data-name="{{ a.name | lower }}"
     data-desc="{{ (description or '') | lower }}"
     data-unlocked="{{ '1' if unlocked else '0' }}"
@@ -19,7 +19,13 @@
 >
     {{ ui.thumb(a.image_url, a.name, lazy=true) }}
     <div class="row-main">
-        <h3 class="row-title">{{ a.name }}</h3>
+        <h3 class="row-title">
+            <a
+                class="card-link"
+                href="{{ url_for('achievement_guides', username=username, platform=a.source.platform, title_id=a.source.platform_title_id, achievement_id=a.source.achievement_id) }}"
+                >{{ a.name }}</a
+            >
+        </h3>
         <p class="row-text">{{ description or "Secret achievement" }}</p>
         <div class="row-meta">
             {{ ui.platform_icons(a.platforms, a.locked_platforms) }}
@@ -28,11 +34,6 @@
             {% endif %} {{ ui.rarities(a) }}
         </div>
         <div class="achievement-actions">
-            <a
-                class="btn btn-small"
-                href="{{ url_for('achievement_guides', username=username, platform=a.source.platform, title_id=a.source.platform_title_id, achievement_id=a.source.achievement_id) }}"
-                >{{ ui.icon("book") }} Guides</a
-            >
             {% if unlocked and is_own_page %}
             {% if a.pinned %}
             <button class="btn btn-small" type="button" disabled>

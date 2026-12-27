@@ -508,12 +508,17 @@ def game_guides(username: str, platform: str, title_id: str):
     methods=["GET", "POST"],
 )
 def achievement_guides(
-    username: str,
+    username: str | None,
     platform: str,
     title_id: str,
     achievement_id: str,
 ):
-    """Show and submit guides for a specific achievement."""
+    """Show and submit guides for a specific achievement.
+
+    ``username`` is the player whose game the visitor came from.  It is None
+    on the page that :func:`public_achievement_guides` serves.
+    """
+    endpoint = "achievement_guides" if username else "public_achievement_guides"
     platform_id = get_platform_or_abort(platform)
     game_title = get_title_or_abort(platform_id, title_id)
     game_name = game_title.name
@@ -523,7 +528,7 @@ def achievement_guides(
         flash("Achievement not found.", "error")
         return redirect(
             url_for(
-                "game_guides",
+                "game_guides" if username else "public_game_guides",
                 username=username,
                 platform=platform,
                 title_id=title_id,
@@ -575,7 +580,7 @@ def achievement_guides(
 
         return redirect(
             url_for(
-                "achievement_guides",
+                endpoint,
                 username=username,
                 platform=platform,
                 title_id=title_id,
@@ -608,6 +613,17 @@ def achievement_guides(
         game_name=game_name,
         achievement_name=achievement_name,
         username=username,
+        endpoint=endpoint,
+        back_url=(
+            url_for(
+                "game_achievements",
+                username=username,
+                platform=platform,
+                title_id=title_id,
+            )
+            if username
+            else url_for("all_game_achievements", title_id=game_title.id)
+        ),
         title_id=title_id,
         achievement_id=achievement_id,
         platform=platform,

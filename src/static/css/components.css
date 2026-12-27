@@ -553,6 +553,35 @@ select {
     gap: 0.5rem;
     margin-top: 0.7rem;
 }
+/* A card that is a link as a whole: the link in its title is stretched over
+   it. Other controls are raised above that, so that they keep working. */
+.has-card-link {
+    position: relative;
+    isolation: isolate;
+}
+.card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* Above the faded images, which would otherwise take the clicks. */
+    z-index: 1;
+    border-radius: var(--oa-radius);
+}
+/* Rows have no side padding of their own; the list around them has it. */
+.row .card-link::after {
+    inset: 0 -1.25rem;
+}
+.achievement.has-card-link:hover {
+    border-color: var(--oa-fg-dim);
+}
+.row.has-card-link:hover .card-link {
+    text-decoration: underline;
+}
+.has-card-link .row-meta a,
+.has-card-link .achievement-actions :is(.btn, summary) {
+    position: relative;
+    z-index: 2;
+}
 
 /* ---------- Guides ---------- */
 .guide-card {
