@@ -2,7 +2,9 @@ services:
   web:
     build: .
     ports:
-      - "8001:8001"
+      # Only reachable from this machine, so that visitors have to go through
+      # the reverse proxy. Without the address, Docker also bypasses ufw.
+      - "127.0.0.1:8001:8001"
     env_file:
       - .env
     volumes:

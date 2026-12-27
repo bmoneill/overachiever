@@ -66,6 +66,15 @@ cp .env.example .env
 docker compose up --build
 ```
 
+The site is then available at <http://localhost:8001>, but only on the same
+machine. To make it public, run a reverse proxy that handles HTTPS there, such as
+nginx, and forward requests to `127.0.0.1:8001`. If the proxy runs on another
+machine, change the address under `ports` in `compose.yaml`.
+
+Your `.env` file is not copied into the image, since anyone with the image could
+read it. Docker Compose passes the settings to the container instead. Run
+`docker compose up -d` after changing them.
+
 ### Hosting Under Your Own Domain
 
 Requests are only accepted for `overachiever.io`, `www.overachiever.io` and
