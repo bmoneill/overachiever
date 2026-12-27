@@ -14,6 +14,9 @@ from urllib.parse import urlencode
 
 from flask import url_for
 
+# Where the application is served when it runs locally (see compose.yaml).
+DEFAULT_PUBLIC_BASE_URL = "http://localhost:8001"
+
 X_INTENT_URL = "https://x.com/intent/tweet"
 FACEBOOK_SHARER_URL = "https://www.facebook.com/sharer/sharer.php"
 
@@ -120,16 +123,15 @@ def public_url(endpoint: str, **values: str) -> str:
     """
     Return the absolute URL of a route, as other websites should see it.
 
-    Set ``PUBLIC_BASE_URL`` if the application cannot tell its own address,
-    for instance behind a proxy which handles HTTPS.
+    The address of the site is taken from ``PUBLIC_BASE_URL``, which has to be
+    set if the site is public, and is ``DEFAULT_PUBLIC_BASE_URL`` otherwise.
 
     :param endpoint: Name of the route.
     :param values: Arguments of the route.
     """
     base = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    if base:
-        return base + url_for(endpoint, _external=False, **values)
-    return url_for(endpoint, _external=True, **values)
+    path = url_for(endpoint, _external=False, **values)
+    return (base or DEFAULT_PUBLIC_BASE_URL) + path
 
 
 def build_share_links(text: str, page_url: str) -> ShareLinks:

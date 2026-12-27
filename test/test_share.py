@@ -77,10 +77,16 @@ def test_public_url_uses_configured_base(route_app: Flask) -> None:
     assert url == "https://example.org/profile/alice"
 
 
-def test_public_url_defaults_to_the_request(route_app: Flask) -> None:
-    """Without the setting the address of the request is used."""
-    with patch.dict("os.environ", {"PUBLIC_BASE_URL": ""}):
-        with route_app.test_request_context():
-            url = public_url("profile", username="alice")
+@pytest.mark.parametrize("value", [None, "", " "])
+def test_public_url_defaults_to_localhost(
+    value: str | None, route_app: Flask, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the setting links point to the local site, not the request."""
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    if value is not None:
+        monkeypatch.setenv("PUBLIC_BASE_URL", value)
 
-    assert url == "http://localhost/profile/alice"
+    with route_app.test_request_context(base_url="http://other.example"):
+        url = public_url("profile", username="alice")
+
+    assert url == "http://localhost:8001/profile/alice"

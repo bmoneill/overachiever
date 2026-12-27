@@ -14,6 +14,7 @@ from flask.testing import FlaskClient
 from src.api.achievement_api import AchievementAPIError
 from src.helpers import home_feed
 from src.helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX
+from src.helpers.share import DEFAULT_PUBLIC_BASE_URL
 from src.models.guide import Guide
 
 
@@ -271,7 +272,7 @@ class TestPlayerPages:
         """Links lead to platforms where there is something to share."""
         page = auth_client.get("/games/testuser/xbox/7").text
         links = {
-            unquote(url).removeprefix("http://localhost")
+            unquote(url).removeprefix(DEFAULT_PUBLIC_BASE_URL)
             for url in re.findall(r"sharer\.php\?u=([^\"]+)", page)
         }
         steam, xbox = "/share/testuser/steam/8", "/share/testuser/xbox/7"

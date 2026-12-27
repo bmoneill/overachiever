@@ -59,23 +59,30 @@ Your `.env` may contain the following fields:
 
 #### a. `SECRET_KEY` (required)
 
-Flask app secret key. Generate via `python3 -c 'import secrets;
-print(secrets.token_hex())`
+Flask app secret key. The application does not start without one. Generate it
+with:
+
+```shell
+python3 -c 'import secrets; print(secrets.token_hex())'
+```
 
 #### b. `SESSION_COOKIE_SECURE` (optional, default=`true`)
 
-Only send the session cookie over HTTPS. If you are running this locally using
-HTTP only, you may set this to false.
+Only send the session cookie over HTTPS. Browsers also send it to `localhost`
+(except Safari). If logging in has no effect because you serve the site over
+plain HTTP, set this to `false`.
 
-#### c. `TRUSTED_HOSTS` (optional, default=`overachiever.io,www.overachiever.io,localhost`)
+#### c. `TRUSTED_HOSTS` (optional, default=`localhost`)
 
-Comma-separated host names this site is served under. If you are hosting on your
-own public web server, edit this.
+Comma-separated host names this site is served under, such as
+`example.com,www.example.com`. Requests for any other host get a
+`400 Bad Request`. If you are hosting on your own public web server, edit this.
 
-#### d. `PUBLIC_BASE_URL` (optional, default=`overachiever.io`)
+#### d. `PUBLIC_BASE_URL` (optional, default=`http://localhost:8001`)
 
-This is used for the share option for game/achievement progress. If you are hosting
-on your own public web server, edit this.
+Public address of the site, including `http://` or `https://`. This is used for
+the share option for game/achievement progress. If you are hosting on your own
+public web server, edit this.
 
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 
@@ -129,11 +136,13 @@ Sender name for mail from OverAchiever.
 
 #### d. `MAILTRAP_USE_SANDBOX` (optional, default=`true`)
 
-Whether to run this in the MailTrap sandbox mode.
+Whether to run this in the MailTrap sandbox mode, which catches emails instead of
+delivering them. Set this to `false` to send emails to your users.
 
 #### e. `MAILTRAP_INBOX_ID`
 
-MailTrap inbox ID for OverAchiever mail.
+MailTrap inbox ID for OverAchiever mail. Required in sandbox mode. Leave it
+empty if `MAILTRAP_USE_SANDBOX` is `false`, or no emails can be sent.
 
 ## Launching
 
