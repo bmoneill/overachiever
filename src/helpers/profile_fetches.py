@@ -2,15 +2,15 @@
 Limits how often the profile of a platform account is retrieved.
 
 Each account is queried at most once a day.  In between, the last answer is
-used.  All functions but :func:`forget` commit, and must not be called while
-the session has other changes.
+used.  :func:`claim` and :func:`delete_expired` commit, and must not be called
+while the session has other changes.  The caller commits after the others.
 """
 
 from __future__ import annotations
 
 import time
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, delete
 from sqlalchemy.dialects.sqlite import insert
 
 from ..models import db
@@ -28,8 +28,10 @@ def claim(platform: int, account_id: str) -> bool:
 
     Only one of several simultaneous callers is allowed to.
     """
+    # An expired answer of this account goes as well, so that the name is empty
+    # for as long as the new one is being waited for.
+    delete_expired()
     now = int(time.time())
-    _prune(platform, account_id, now)
     statement = (
         insert(ProfileFetch)
         .values(
@@ -42,12 +44,9 @@ def claim(platform: int, account_id: str) -> bool:
         .on_conflict_do_update(
             index_elements=["platform", "account_id"],
             set_={"fetched_at": now},
-            where=or_(
-                ProfileFetch.fetched_at <= now - INTERVAL,
-                and_(
-                    ProfileFetch.name == "",
-                    ProfileFetch.fetched_at <= now - ABANDONED_AFTER,
-                ),
+            where=and_(
+                ProfileFetch.name == "",
+                ProfileFetch.fetched_at <= now - ABANDONED_AFTER,
             ),
         )
         .returning(ProfileFetch.platform)
@@ -68,24 +67,32 @@ def last_result(platform: int, account_id: str) -> tuple[str, str]:
 
 
 def record(platform: int, account_id: str, name: str, avatar_url: str) -> None:
-    """Keep the answer to a query that :func:`claim` allowed."""
+    """
+    Keep the answer to a query.
+
+    Nothing changes if the account was forgotten since, or if another request
+    got an answer in the meantime.  Its picture could not be found otherwise.
+    """
     ProfileFetch.query.filter_by(
-        platform=platform, account_id=account_id
+        platform=platform, account_id=account_id, name=""
     ).update({"name": name, "avatar_url": avatar_url})
-    db.session.commit()
 
 
 def release(platform: int, account_id: str) -> None:
-    """Do not count a query that failed."""
+    """
+    Do not count a query that failed.
+
+    Only call this if :func:`claim` allowed the query.  An answer that another
+    request got in the meantime is kept.
+    """
     ProfileFetch.query.filter_by(
-        platform=platform, account_id=account_id
+        platform=platform, account_id=account_id, name=""
     ).delete()
-    db.session.commit()
 
 
 def forget(platform: int, account_id: str) -> str:
     """
-    Delete what is kept of an account.  The caller commits.
+    Delete what is kept of an account.
 
     :return: The picture URL that was kept, or an empty string.
     """
@@ -96,17 +103,15 @@ def forget(platform: int, account_id: str) -> str:
     return avatar_url
 
 
-def _prune(platform: int, account_id: str, now: int) -> None:
-    """Delete the answers of other accounts that are no longer needed."""
-    expired = ProfileFetch.query.filter(
-        ProfileFetch.fetched_at <= now - INTERVAL,
-        or_(
-            ProfileFetch.platform != platform,
-            ProfileFetch.account_id != account_id,
-        ),
+def delete_expired() -> None:
+    """Delete the answers that are a day old, and pictures only they used."""
+    # In one statement, so that no answer can arrive between reading a row and
+    # deleting it.
+    statement = (
+        delete(ProfileFetch)
+        .where(ProfileFetch.fetched_at <= int(time.time()) - INTERVAL)
+        .returning(ProfileFetch.avatar_url)
     )
-    urls = [row.avatar_url for row in expired]
-    if urls:
-        expired.delete()
-        db.session.commit()
-        remove_unused(urls)
+    urls = db.session.scalars(statement).all()
+    db.session.commit()
+    remove_unused(urls)

@@ -866,6 +866,7 @@ def route_app(app) -> Flask:
         csrf,
         deleted_rows,
         persistent_login,
+        profile_expiry,
     )
 
     # Templates & static files live under src/
@@ -877,6 +878,7 @@ def route_app(app) -> Flask:
     persistent_login.init_app(app)
     cookie_notice.init_app(app)
     deleted_rows.init_app(app)
+    profile_expiry.init_app(app)
 
     # Flask-Login
     lm = LoginManager()

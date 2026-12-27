@@ -27,9 +27,17 @@ REFRESH_LIMIT: int = 10
 
 
 def get_avatar_choices(user: User) -> list[Profile]:
-    """Return the linked profiles of ``user`` that have a picture."""
-    profiles = (get_profile(user, platform) for platform in _PLATFORMS)
-    return [p for p in profiles if p is not None and p.image_url]
+    """
+    Return the profiles of all linked accounts of ``user``.
+
+    This includes accounts whose picture is not known, since choosing one is
+    what retrieves it.  Their profile has no picture, and maybe no name.
+    """
+    return [
+        get_profile(user, platform) or Profile(platform_id=platform, name="")
+        for platform in _PLATFORMS
+        if _is_linked(user, platform)
+    ]
 
 
 def get_avatar_url(user: User) -> str | None:

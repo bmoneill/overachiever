@@ -74,8 +74,8 @@
                     value="{{ slug }}"
                     {% if current_user.avatar_platform == choice.platform_id %}checked{% endif %}
                 />
-                {{ ui.thumb(choice.image_url, choice.name, class="avatar") }}
-                {{ ui.platform_name(slug) }} ({{ choice.name }})
+                {{ ui.thumb(choice.image_url, choice.name or slug, class="avatar") }}
+                {{ ui.platform_name(slug) }}{% if choice.name %} ({{ choice.name }}){% endif %}
             </label>
             {% endfor %}
         </fieldset>

@@ -138,6 +138,17 @@ class TestDeleteAccount:
 
         assert (Title.query.count(), Achievement.query.count()) == before
 
+    def test_locks_the_database_before_reading(
+        self, db_session, make_full_user, record_queries
+    ) -> None:
+        """No picture can be saved after it looked for the ones to delete."""
+        user_id = make_full_user().id
+
+        with record_queries() as queries:
+            delete_account(user_id)
+
+        assert queries[0] == "BEGIN IMMEDIATE"
+
     def test_is_undone_by_a_rollback(self, db_session, make_full_user) -> None:
         """The caller decides when to commit, so nothing is half deleted."""
         user_id = make_full_user().id
