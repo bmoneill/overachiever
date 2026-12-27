@@ -66,6 +66,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
+The site is then available at <http://localhost:8001>.
+
 ### Hosting Under Your Own Domain
 
 Requests are only accepted for `overachiever.io`, `www.overachiever.io` and

@@ -1,0 +1,8 @@
+# Secrets. compose.yaml passes them to the container when it starts.
+**/.env
+**/.env.*
+
+# Not needed in the image
+.git
+.venv
+*.db
