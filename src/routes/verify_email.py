@@ -12,6 +12,7 @@ from __future__ import annotations
 from flask import flash, redirect, render_template, request, session, url_for
 
 from .. import app
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.email import (
     reserve_verification_email,
     send_verification_email,
@@ -114,6 +115,7 @@ def resend_verification():
         )
         return redirect(url_for("verify_email_sent"))
 
+    abort_if_deleted(user.id)
     token_record = EmailVerificationToken.create_for_user(user.id)
     db.session.commit()
 

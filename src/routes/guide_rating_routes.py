@@ -8,6 +8,7 @@ from flask import jsonify, request
 from flask_login import current_user, login_required
 
 from .. import app
+from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.transactions import save
 from ..models import db
 from ..models.guide import Guide
@@ -66,6 +67,7 @@ def rate_guide(guide_id: int):
         else:
             # Different value — update vote.
             existing.rating = new_rating
+        abort_if_deleted(user_id)
 
     save(write)
 

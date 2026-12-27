@@ -6,6 +6,7 @@ from typing import Literal
 
 from ..models import db
 from ..models.user import User
+from .account_deletion import abort_if_deleted
 
 
 def claim_account(
@@ -21,6 +22,7 @@ def claim_account(
     :param column: The :class:`User` column that identifies the account.
     :param account_id: The platform's ID of the account.
     """
+    abort_if_deleted(user.id)
     User.query.filter(
         getattr(User, column) == account_id, User.id != user.id
     ).update({column: None})
