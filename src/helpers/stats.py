@@ -132,7 +132,7 @@ def _parse_time(timestamp: str | None, now: datetime) -> datetime | None:
         if moment.tzinfo is None:
             moment = moment.replace(tzinfo=timezone.utc)
         moment = moment.astimezone(timezone.utc)
-    except ValueError, OverflowError:
+    except (ValueError, OverflowError):
         return None
     return moment if moment <= now else None
 
