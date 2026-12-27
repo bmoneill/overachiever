@@ -2,8 +2,7 @@
 
 Covers the profile page (``/profile/<username>``), profile editing,
 following, and unfollowing endpoints.  External API calls
-(:class:`XboxProfileAPI`, :class:`SteamProfileAPI`, and
-:func:`resolve_xbox_icon_fallbacks`) are mocked so that no real
+(:func:`resolve_xbox_icon_fallbacks`) are mocked so that no real
 network I/O occurs during tests.
 """
 
@@ -29,12 +28,8 @@ class TestProfilePage:
     """Tests for the ``GET /profile/<username>`` endpoint."""
 
     @patch("src.routes.profile.resolve_xbox_icon_fallbacks")
-    @patch("src.routes.profile.SteamProfileAPI")
-    @patch("src.routes.profile.XboxProfileAPI")
     def test_profile_existing_user_returns_200(
         self,
-        mock_xbox_api: object,
-        mock_steam_api: object,
         mock_resolve: object,
         client: FlaskClient,
         make_user,

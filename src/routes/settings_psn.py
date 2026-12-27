@@ -6,6 +6,8 @@ from werkzeug.wrappers import Response
 
 from .. import app
 from ..helpers.csrf import csrf_required
+from ..helpers.platform import PLATFORM_PSN
+from ..helpers.platform_profiles import delete_profile
 from ..models import db
 
 
@@ -15,6 +17,7 @@ from ..models import db
 def psn_unlink() -> Response:
     """Unlink the user's PSN account (set psn_id to NULL)."""
     current_user.psn_id = None
+    delete_profile(current_user, PLATFORM_PSN)
     db.session.commit()
     flash("PSN account unlinked.", "success")
     return redirect(url_for("settings"))

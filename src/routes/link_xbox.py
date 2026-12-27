@@ -15,6 +15,8 @@ from .. import app
 from ..api.profile import ProfileAPIError
 from ..api.xbox import XboxProfileAPI
 from ..helpers.account_link import claim_account
+from ..helpers.platform import PLATFORM_XBOX
+from ..helpers.platform_profiles import save_profile
 
 _SESSION_KEY = "xbox_link"
 
@@ -83,6 +85,7 @@ def xbox_link_verify():
         return redirect(url_for("settings"))
 
     claim_account(current_user, "xuid", pending["xuid"])
+    save_profile(current_user, PLATFORM_XBOX, pending["gamertag"])
     session.pop(_SESSION_KEY)
     flash("Xbox account linked successfully!", "success")
     return redirect(url_for("settings"))
