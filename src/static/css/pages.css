@@ -162,6 +162,12 @@
     color: var(--oa-fg);
     font-variant-numeric: tabular-nums;
 }
+.profile-stats a {
+    text-decoration: none;
+}
+.profile-stats a:hover {
+    text-decoration: underline;
+}
 .profile-stats .earned strong {
     color: var(--oa-earned);
 }

@@ -8,6 +8,7 @@ from . import (  # noqa: F401
     cookie_notice,
     delete_account,
     favicon,
+    follows,
     games,
     guide_rating_routes,
     guides,

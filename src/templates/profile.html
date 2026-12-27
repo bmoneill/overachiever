@@ -70,10 +70,16 @@
             </li>
             {% endif %}
             <li>
-                <strong>{{ follower_count }}</strong>
-                follower{{ 's' if follower_count != 1 }}
+                <a href="{{ url_for('followers', username=target_user.username) }}">
+                    <strong>{{ follower_count }}</strong>
+                    follower{{ 's' if follower_count != 1 }}
+                </a>
             </li>
-            <li><strong>{{ following_count }}</strong> following</li>
+            <li>
+                <a href="{{ url_for('following', username=target_user.username) }}">
+                    <strong>{{ following_count }}</strong> following
+                </a>
+            </li>
         </ul>
         {% if target_user.bio %}
         <p class="bio">{{ target_user.bio }}</p>
