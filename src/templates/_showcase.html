@@ -1,0 +1,126 @@
+{# The showcase of a profile. Import with
+   {% import "_showcase.html" as showcase %}. #}
+{% import "_macros.html" as ui %}
+
+{# Removes one pinned item from the showcase. Without the script
+   that does it in place, the form is submitted as usual. #}
+{% macro _remove_button(endpoint, field, item_id, label, redirect_url) %}
+<form method="POST" action="{{ url_for(endpoint) }}" data-remove-name="{{ label }}">
+    <input type="hidden" name="{{ field }}" value="{{ item_id }}" />
+    <input type="hidden" name="redirect_url" value="{{ redirect_url }}" />
+    <button
+        type="submit"
+        class="btn btn-icon"
+        title="Remove from showcase"
+        aria-label="Remove {{ label }} from showcase"
+    >
+        {{ ui.icon("close") }}
+    </button>
+</form>
+{% endmacro %}
+
+{# Dragged to reorder a showcase list. Shown by the script that does it. #}
+{% macro _drag_handle(label) %}
+<button
+    type="button"
+    class="btn btn-icon drag-handle"
+    title="Drag to reorder"
+    aria-label="Reorder {{ label }}. Use the up and down arrow keys."
+    data-drag-handle
+    hidden
+>
+    {{ ui.icon("grip") }}
+</button>
+{% endmacro %}
+
+{# Icon, name, description and game for one achievement. `description` is
+   passed in because the achievement's own one may hold a secret. #}
+{% macro achievement_body(user, achievement, description, time_unlocked=none) %}
+{{ ui.thumb(achievement.image_url, achievement.name) }}
+<div class="row-main">
+    <div class="row-title">{{ achievement.name }}</div>
+    {% if description %}
+    <p class="row-text">{{ description }}</p>
+    {% endif %}
+    <div class="row-meta">
+        {% if achievement.game_name %}
+        {{ ui.platform_icon(achievement.platform) }}
+        <a
+            href="{{ url_for('game_achievements', username=user.username, platform=achievement.platform, title_id=achievement.platform_title_id) }}"
+            >{{ achievement.game_name }}</a
+        >
+        {% endif %} {% if time_unlocked %}
+        <span>Unlocked {{ time_unlocked[:10] }}</span>
+        {% endif %}
+    </div>
+</div>
+{{ ui.score(achievement.gamerscore) }}
+{% endmacro %}
+
+{# The pinned games and achievements of `user`. With editable=true, each item
+   can be removed, and dragged if its list has several. #}
+{% macro lists(user, pinned_games, pinned_achievements, platform_slugs, editable=false) %}
+{% set edit_url = url_for('profile_edit', username=user.username) %}
+{% if pinned_games %}
+<ul class="rows"{% if editable %} data-reorder="games" data-url="{{ url_for('showcase_reorder') }}" data-remove-url="{{ url_for('showcase_remove') }}"{% endif %}>
+    {% for game in pinned_games %}
+    {% set title = game.title %}
+    <li class="row" data-id="{{ game.id }}">
+        {% if editable and pinned_games | length > 1 %}
+        {{ _drag_handle(title.name) }}
+        {% endif %}
+        {{ ui.thumb(title.image_url, title.name) }}
+        <div class="row-main">
+            <div class="row-title">
+                <a
+                    href="{{ url_for('game_achievements', username=user.username, platform=platform_slugs[title.platform], title_id=title.platform_title_id) }}"
+                    >{{ title.name }}</a
+                >
+            </div>
+            <div class="row-meta">
+                {{ ui.platform_icon(platform_slugs[title.platform]) }}
+                {% if title.total_achievements %}
+                {{ game.current_achievements or 0 }} of
+                {{ title.total_achievements }} achievements
+                {% else %}
+                {{ ui.platform_name(platform_slugs[title.platform]) }}
+                {% endif %}
+            </div>
+            {% if title.total_achievements %}
+            <div class="row-progress">
+                {{ ui.progress(game.current_achievements or 0, title.total_achievements) }}
+            </div>
+            {% endif %}
+        </div>
+        {% if editable %}
+        {{ _remove_button("showcase_remove_game", "pinned_game_id", game.id, title.name, edit_url) }}
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+{% if pinned_achievements %}
+<ul class="rows"{% if editable %} data-reorder="achievements" data-url="{{ url_for('showcase_reorder') }}" data-remove-url="{{ url_for('showcase_remove') }}"{% endif %}>
+    {% for pin in pinned_achievements %}
+    <li class="row" data-id="{{ pin.id }}">
+        {% if editable and pinned_achievements | length > 1 %}
+        {{ _drag_handle(pin.achievement.name) }}
+        {% endif %}
+        {{ achievement_body(user, pin.achievement, pin.description) }}
+        {% if editable %}
+        {{ _remove_button("showcase_remove_achievement", "pinned_achievement_id", pin.id, pin.achievement.name, edit_url) }}
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+
+{# Tells the owner of an empty showcase how to fill it. #}
+{% macro empty() %}
+<p class="no-results">
+    Your showcase is empty. Open one of
+    <a href="{{ url_for('my_games') }}">your games</a> to add it, or any
+    achievement you've unlocked.
+</p>
+{% endmacro %}

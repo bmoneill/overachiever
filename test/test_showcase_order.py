@@ -144,9 +144,48 @@ def test_owner_gets_handles_for_several_items(
     pin(PinnedGame, auth_user, count)
     db_session.commit()
 
-    page = auth_client.get("/profile/testuser").get_data(as_text=True)
+    page = auth_client.get("/profile/testuser/edit").get_data(as_text=True)
 
     assert page.count('aria-label="Reorder ') == expected
+
+
+def test_profile_has_no_controls(
+    auth_client, auth_user, pin, db_session
+) -> None:
+    """The showcase is only edited on the edit profile page."""
+    pin(PinnedGame, auth_user, 2)
+    pin(PinnedAchievement, auth_user, 2)
+    db_session.commit()
+
+    page = auth_client.get("/profile/testuser").get_data(as_text=True)
+
+    assert "data-drag-handle" not in page
+    assert "data-reorder" not in page
+    assert "from showcase" not in page
+    assert "showcase-order.js" not in page
+
+
+def test_edit_page_has_controls(
+    auth_client, auth_user, pin, db_session
+) -> None:
+    """Each pin can be removed, and the script for reordering is loaded."""
+    pin(PinnedGame, auth_user, 2)
+    pin(PinnedAchievement, auth_user, 1)
+    db_session.commit()
+
+    page = auth_client.get("/profile/testuser/edit").get_data(as_text=True)
+
+    assert page.count('aria-label="Remove ') == 3
+    assert page.count('data-remove-url="/showcase/remove"') == 2
+    # The script for removing uses the other one.
+    assert (
+        0 < page.index("showcase-order.js") < page.index("showcase-remove.js")
+    )
+    assert "data-showcase-empty hidden" in page
+    # An error about removing must not move the buttons.
+    assert page.rindex('aria-label="Remove ') < page.index("data-remove-status")
+    # Removing an item leads back to the edit page.
+    assert page.count('name="redirect_url" value="/profile/testuser/edit"') == 3
 
 
 def test_visitors_get_no_handles(
@@ -171,7 +210,7 @@ def test_message_is_above_the_lists(
     pin(PinnedAchievement, auth_user, 2)
     db_session.commit()
 
-    page = auth_client.get("/profile/testuser").get_data(as_text=True)
+    page = auth_client.get("/profile/testuser/edit").get_data(as_text=True)
 
     assert page.count("data-reorder-status") == 1
     message = page.index("data-reorder-status")

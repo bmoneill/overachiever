@@ -14,15 +14,12 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
 )
 from ..helpers.platform_profiles import get_profile
-from ..helpers.showcase_order import showcase_order
+from ..helpers.showcase import get_pinned_achievements, get_pinned_games
 from ..helpers.transactions import save
 from ..models import db
 from ..models.achievement import Achievement
-from ..models.pinned_achievement import PinnedAchievement
-from ..models.pinned_game import PinnedGame
 from ..models.user_achievement import UserAchievement
 from ..models.user_follow import UserFollow
-from ..models.user_title import UserTitle
 from ._helpers import get_user_or_abort
 
 
@@ -59,22 +56,6 @@ def profile(username: str):
             is not None
         )
 
-    pinned_games = (
-        PinnedGame.query.filter_by(user_id=target_user.id)
-        .order_by(*showcase_order(PinnedGame))
-        .all()
-    )
-
-    # Attach current_achievements from UserTitle so templates can use
-    # game.current_achievements directly.  total_achievements lives on
-    # Title and is accessed via game.title.total_achievements.
-    for pg in pinned_games:
-        ut = UserTitle.query.filter_by(
-            user_id=target_user.id, title_id=pg.title_id
-        ).first()
-        # The progress is None if the platform did not report it.
-        pg.current_achievements = (ut and ut.current_achievements) or 0
-
     recent_achievements = (
         UserAchievement.query.join(
             Achievement, UserAchievement.achievement_id == Achievement.id
@@ -88,31 +69,6 @@ def profile(username: str):
     # Fill in missing Xbox achievement icons using Steam equivalents.
     resolve_xbox_icon_fallbacks([ua.achievement for ua in recent_achievements])
 
-    pinned_achievements = (
-        PinnedAchievement.query.filter_by(user_id=target_user.id)
-        .order_by(*showcase_order(PinnedAchievement))
-        .all()
-    )
-
-    # Achievements can be pinned without having been unlocked.
-    unlocked_ids = {
-        achievement_id
-        for (achievement_id,) in UserAchievement.query.with_entities(
-            UserAchievement.achievement_id
-        ).filter(
-            UserAchievement.user_id == target_user.id,
-            UserAchievement.achievement_id.in_(
-                [pin.achievement_id for pin in pinned_achievements]
-            ),
-        )
-    }
-    for pin in pinned_achievements:
-        pin.description = (
-            pin.achievement.description
-            if pin.achievement_id in unlocked_ids
-            else pin.achievement.description_when_locked
-        )
-
     achievement_count = target_user.achievement_count or 0
 
     return render_template(
@@ -123,8 +79,8 @@ def profile(username: str):
         steam_profile=steam_profile,
         psn_profile=psn_profile,
         is_own_profile=is_own_profile,
-        pinned_games=pinned_games,
-        pinned_achievements=pinned_achievements,
+        pinned_games=get_pinned_games(target_user),
+        pinned_achievements=get_pinned_achievements(target_user),
         achievement_count=achievement_count,
         recent_achievements=recent_achievements,
         platform_slugs=PLATFORM_ID_MAP,
@@ -160,6 +116,8 @@ def profile_edit(username: str):
         target_user=target_user,
         avatar_choices=get_avatar_choices(current_user),
         platform_slugs=PLATFORM_ID_MAP,
+        pinned_games=get_pinned_games(target_user),
+        pinned_achievements=get_pinned_achievements(target_user),
     )
 
 

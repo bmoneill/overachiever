@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
+{% import "_showcase.html" as showcase %}
 {% block title %}Edit profile — Overachiever{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block before_messages %}
@@ -47,51 +48,74 @@
 
 <section class="card">
     <h2 class="card-header">Profile picture</h2>
-    {% if avatar_choices or current_user.avatar_platform is not none %}
-    <form method="POST" action="{{ url_for('profile_picture') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <fieldset class="avatar-choices">
-            <legend>
-                Use the picture of a linked account. Anyone can see it, even if
-                your linked accounts are hidden.
-            </legend>
-            <label class="check">
-                <input
-                    type="radio"
-                    name="platform"
-                    value=""
-                    {% if current_user.avatar_platform is none %}checked{% endif %}
-                />
-                {{ ui.thumb(none, current_user.username, class="avatar") }}
-                No picture
-            </label>
-            {% for choice in avatar_choices %}
-            {% set slug = platform_slugs[choice.platform_id] %}
-            <label class="check">
-                <input
-                    type="radio"
-                    name="platform"
-                    value="{{ slug }}"
-                    {% if current_user.avatar_platform == choice.platform_id %}checked{% endif %}
-                />
-                {{ ui.thumb(choice.image_url, choice.name or slug, class="avatar") }}
-                {{ ui.platform_name(slug) }}{% if choice.name %} ({{ choice.name }}){% endif %}
-            </label>
-            {% endfor %}
-        </fieldset>
-        <p class="field-note">
-            Changed your picture on that platform? Save it again to update it.
-            Each platform is checked at most once every 24 hours.
+    <div data-picture>
+        {% if avatar_choices or current_user.avatar_platform is not none %}
+        <form method="POST" action="{{ url_for('profile_picture') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <fieldset class="avatar-choices">
+                <legend>
+                    Use the picture of a linked account. Anyone can see it, even if
+                    your linked accounts are hidden.
+                </legend>
+                <label class="check">
+                    <input
+                        type="radio"
+                        name="platform"
+                        value=""
+                        {% if current_user.avatar_platform is none %}checked{% endif %}
+                    />
+                    {{ ui.thumb(none, current_user.username, class="avatar") }}
+                    No picture
+                </label>
+                {% for choice in avatar_choices %}
+                {% set slug = platform_slugs[choice.platform_id] %}
+                <label class="check">
+                    <input
+                        type="radio"
+                        name="platform"
+                        value="{{ slug }}"
+                        {% if current_user.avatar_platform == choice.platform_id %}checked{% endif %}
+                    />
+                    {{ ui.thumb(choice.image_url, choice.name or slug, class="avatar") }}
+                    {{ ui.platform_name(slug) }}{% if choice.name %} ({{ choice.name }}){% endif %}
+                </label>
+                {% endfor %}
+            </fieldset>
+            <p class="field-note">
+                Changed your picture on that platform? Save it again to update it.
+                Each platform is checked at most once every 24 hours.
+            </p>
+            <div class="actions form-actions">
+                <button class="btn btn-primary" type="submit">Save picture</button>
+            </div>
+        </form>
+        {% else %}
+        <p>
+            <a href="{{ url_for('settings') }}">Link an account</a> with a picture
+            to use it here.
         </p>
-        <div class="actions form-actions">
-            <button class="btn btn-primary" type="submit">Save picture</button>
-        </div>
-    </form>
-    {% else %}
-    <p>
-        <a href="{{ url_for('settings') }}">Link an account</a> with a picture
-        to use it here.
-    </p>
-    {% endif %}
+        {% endif %}
+    </div>
+    {# Below the form, so that a message does not move the button. #}
+    <div class="picture-status" role="status" data-picture-status></div>
 </section>
+
+<section class="section">
+    <h2 class="section-header">Showcase</h2>
+    <p class="visually-hidden" role="status" data-reorder-status></p>
+    {{ showcase.lists(target_user, pinned_games, pinned_achievements, platform_slugs, editable=true) }}
+    {# Below the lists, so that an error does not move the buttons: a second
+       click would then remove another item. #}
+    <p class="visually-hidden" role="status" data-remove-status></p>
+    {# Shown by the script that removes items, once the last one is gone. #}
+    <div data-showcase-empty{% if pinned_games or pinned_achievements %} hidden{% endif %}>
+        {{ showcase.empty() }}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ ui.asset('js/profile-picture.js') }}"></script>
+<script src="{{ ui.asset('js/showcase-order.js') }}"></script>
+<script src="{{ ui.asset('js/showcase-remove.js') }}"></script>
 {% endblock %}

@@ -117,6 +117,36 @@ class TestProfilePicture:
 
         assert linked._user.avatar_platform is None
 
+    @pytest.mark.parametrize(
+        ("platform", "token", "message"),
+        [
+            ("steam", None, "Profile picture updated!"),
+            ("xbox", None, "No picture of that account is available."),
+            ("steam", "wrong", "This form has expired. Please try again."),
+        ],
+    )
+    def test_answer_has_what_the_script_takes_over(
+        self, linked, platform: str, token: str | None, message: str
+    ) -> None:
+        """One message, and one form with a valid token."""
+        response = self._choose(linked, platform, token or _token(linked))
+
+        assert "js/profile-picture.js" in response.text
+        assert response.text.count("data-picture>") == 1
+        assert response.text.count("data-picture-status>") == 1
+        assert response.text.count('class="flash ') == 1
+        assert f'role="status">{message}</div>' in response.text
+        form = response.text.split("data-picture>")[1]
+        assert 'name="csrf_token"' in form.split("data-picture-status>")[0]
+
+    def test_login_page_has_a_message(self, client) -> None:
+        """The script shows it if the login has expired."""
+        response = self._choose(client, "steam", "")
+
+        assert response.status_code == 200
+        assert "data-picture" not in response.text
+        assert "Please log in to access this page.</div>" in response.text
+
     def test_requires_csrf_token(self, linked) -> None:
         """A forged request changes nothing."""
         response = self._choose(linked, "steam", "wrong")

@@ -193,6 +193,9 @@
 .avatar-choices legend {
     margin-bottom: 0.75rem;
 }
+.picture-status .flash {
+    margin: 1.25rem 0 0;
+}
 
 /* ---------- Timeline ---------- */
 .timeline-group-header {

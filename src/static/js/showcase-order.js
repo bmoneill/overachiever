@@ -13,6 +13,8 @@
     var sending = false;
     // The newest order of each list that still has to be sent.
     var unsaved = new Map();
+    // Functions that make other requests, which wait for their turn.
+    var waiting = [];
     var drag = null;
 
     function rows(list) {
@@ -63,16 +65,21 @@
             });
     }
 
-    /** Sends the next unsaved order, unless a request is still running. */
+    /** Makes the next request, unless one is still running. */
     function sendNext() {
-        if (sending || !unsaved.size) {
+        if (sending || !(unsaved.size || waiting.length)) {
             return;
         }
-        var list = unsaved.keys().next().value;
-        var order = unsaved.get(list);
-        unsaved.delete(list);
+        var request;
+        if (unsaved.size) {
+            var list = unsaved.keys().next().value;
+            request = send(list, unsaved.get(list));
+            unsaved.delete(list);
+        } else {
+            request = waiting.shift()();
+        }
         sending = true;
-        send(list, order).then(function () {
+        request.finally(function () {
             sending = false;
             sendNext();
         });
@@ -87,6 +94,44 @@
         // Read now, since another drag may be under way when this is sent.
         unsaved.set(list, ids(list));
         sendNext();
+    }
+
+    /**
+     * Makes another request that changes the lists. The server refuses an order
+     * that does not match the pins it has, so this waits for its turn as well.
+     */
+    function enqueue(request) {
+        waiting.push(request);
+        sendNext();
+    }
+
+    /** Takes a row that no longer exists on the server out of its list. */
+    function drop(row) {
+        var list = row.parentElement;
+        if (drag && drag.row === row) {
+            finish(true);
+        }
+        row.remove();
+
+        if (unsaved.has(list)) {
+            unsaved.set(
+                list,
+                unsaved.get(list).filter(function (id) {
+                    return id !== row.dataset.id;
+                }),
+            );
+        }
+        if (drag) {
+            drag.before = drag.before.filter(function (item) {
+                return item !== row;
+            });
+            // The rows below have moved up.
+            follow();
+        }
+        // A single item cannot be reordered.
+        if (list.children.length === 1) {
+            list.querySelector("[data-drag-handle]").hidden = true;
+        }
     }
 
     function announcePosition(list, row) {
@@ -253,9 +298,15 @@
             send(list, order);
         });
         unsaved.clear();
+        waiting.splice(0).forEach(function (request) {
+            request();
+        });
     });
 
     document.querySelectorAll("[data-drag-handle]").forEach(function (handle) {
         handle.hidden = false;
     });
+
+    // For showcase-remove.js.
+    window.showcaseOrder = { enqueue: enqueue, drop: drop };
 })();

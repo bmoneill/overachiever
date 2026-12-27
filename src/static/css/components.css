@@ -184,6 +184,13 @@
     top: calc(var(--oa-header) + 1rem);
     z-index: 2;
 }
+/* Below the showcase, and likewise. */
+.remove-error {
+    position: sticky;
+    bottom: 1rem;
+    z-index: 2;
+    margin-top: 1.25rem;
+}
 
 /* ---------- Images ---------- */
 .thumb {
