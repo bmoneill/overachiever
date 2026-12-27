@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from flask.testing import FlaskClient
 
+from src.api.achievement_api import AchievementAPIError
 from src.api.steam_openid import STEAM_OPENID_URL, SteamOpenIDError
 from src.helpers.platform import PLATFORM_STEAM
 from src.helpers.platform_profiles import get_profile
@@ -69,6 +70,22 @@ class TestSteamLink:
         db_session.refresh(auth_user)
         assert auth_user.steam_id == STEAM_ID
         assert get_profile(auth_user, PLATFORM_STEAM).name == "Gabe"
+
+    @patch("src.routes.link_steam.verify_login", return_value=STEAM_ID)
+    def test_account_is_shown_if_the_lookup_fails(
+        self,
+        _mock_verify: MagicMock,
+        auth_client: FlaskClient,
+        auth_user: User,
+        db_session,
+        steam: MagicMock,
+    ) -> None:
+        """Regression test: nothing was stored, so it was left off."""
+        steam.side_effect = AchievementAPIError("down")
+
+        auth_client.get(_start(auth_client))
+
+        assert get_profile(auth_user, PLATFORM_STEAM).name == "Steam account"
 
     @patch("src.routes.link_steam.verify_login", return_value=STEAM_ID)
     def test_owner_takes_account_back(

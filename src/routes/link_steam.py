@@ -54,6 +54,8 @@ def steam_link_callback():
         return redirect(url_for("settings"))
 
     claim_account(current_user, "steam_id", steam_id)
-    save_profile(current_user, PLATFORM_STEAM)
+    # Steam's sign-in does not give a name, so there is a stand-in for it in
+    # case the profile cannot be fetched.
+    save_profile(current_user, PLATFORM_STEAM, "Steam account")
     flash("Steam account linked successfully!", "success")
     return redirect(url_for("settings"))

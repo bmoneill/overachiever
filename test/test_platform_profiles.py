@@ -122,6 +122,26 @@ def test_profile_without_name_counts_as_failure(
     fetch_image.assert_not_called()
 
 
+def test_account_unlinked_during_fetch_is_not_saved(
+    db_session, make_user, apis: dict[int, MagicMock]
+) -> None:
+    """A slow save does not bring back an unlinked account."""
+    user = make_user(steam_id="1")
+
+    def unlinked_meanwhile(
+        account_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
+        user.steam_id = None
+        db_session.commit()
+        return "Ben", AVATAR
+
+    apis[PLATFORM_STEAM].side_effect = unlinked_meanwhile
+
+    save_profile(user, PLATFORM_STEAM)
+
+    assert PlatformProfile.query.count() == 0
+
+
 def test_previous_owner_is_forgotten(
     db_session, make_user, apis: dict[int, MagicMock]
 ) -> None:
