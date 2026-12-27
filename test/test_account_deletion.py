@@ -15,6 +15,7 @@ from src.models.achievement import Achievement
 from src.models.email_verification_token import EmailVerificationToken
 from src.models.guide import Guide
 from src.models.guide_rating import GuideRating
+from src.models.platform_profile import PlatformProfile
 from src.models.title import Title
 from src.models.user import User
 from src.models.user_title import UserTitle
@@ -59,6 +60,11 @@ def make_full_user(
         make_user_follow(follower=user)
         make_user_follow(followed=user)
         make_user_title(user=user)
+        db_session.add(
+            PlatformProfile(
+                user_id=user.id, platform=1, account_id="1", name="Player"
+            )
+        )
         login_sessions.create(user.id)
         EmailVerificationToken.create_for_user(user.id)
         db_session.commit()

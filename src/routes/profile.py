@@ -4,13 +4,15 @@ from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from .. import app
-from ..api.profile import ProfileAPIError
-from ..api.psn import PSNProfileAPI
-from ..api.steam import SteamProfileAPI
 from ..api.sync import resolve_xbox_icon_fallbacks
-from ..api.xbox import XboxProfileAPI
 from ..helpers.account_deletion import abort_if_deleted
-from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.platform import (
+    PLATFORM_ID_MAP,
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
+from ..helpers.platform_profiles import get_profile
 from ..helpers.transactions import save
 from ..models import db
 from ..models.achievement import Achievement
@@ -32,27 +34,9 @@ def profile(username: str):
     psn_profile = None
 
     if target_user.display_gamertags:
-        if target_user.xuid:
-            try:
-                api = XboxProfileAPI()
-                xbox_profile = api.get_user_profile(target_user.xuid)
-            except ProfileAPIError:
-                pass
-
-        if target_user.steam_id:
-            try:
-                api = SteamProfileAPI()
-                steam_profile = api.get_user_profile(target_user.steam_id)
-            except ProfileAPIError:
-                pass
-
-        if target_user.psn_id:
-            try:
-                psn_profile = PSNProfileAPI().get_user_profile(
-                    target_user.psn_id
-                )
-            except ProfileAPIError:
-                pass
+        xbox_profile = get_profile(target_user, PLATFORM_XBOX)
+        steam_profile = get_profile(target_user, PLATFORM_STEAM)
+        psn_profile = get_profile(target_user, PLATFORM_PSN)
 
     is_own_profile = (
         current_user.is_authenticated and current_user.id == target_user.id

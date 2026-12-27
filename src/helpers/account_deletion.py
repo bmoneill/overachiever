@@ -11,6 +11,7 @@ from ..models.guide_rating import GuideRating
 from ..models.login_session import LoginSession
 from ..models.pinned_achievement import PinnedAchievement
 from ..models.pinned_game import PinnedGame
+from ..models.platform_profile import PlatformProfile
 from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_follow import UserFollow
@@ -26,6 +27,7 @@ _OWNED_MODELS: tuple[type[db.Model], ...] = (
     LoginSession,
     PinnedAchievement,
     PinnedGame,
+    PlatformProfile,
     UserAchievement,
     UserTitle,
 )

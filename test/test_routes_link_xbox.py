@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask.testing import FlaskClient
 
+from src.helpers.platform import PLATFORM_XBOX
+from src.helpers.platform_profiles import get_profile
 from src.models.user import User
 
 XUID = "2535428000000000"
@@ -92,6 +94,7 @@ class TestXboxLink:
         assert "linked successfully" in response.text
         db_session.refresh(auth_user)
         assert auth_user.xuid == XUID
+        assert get_profile(auth_user, PLATFORM_XBOX).name == "CoolGamer"
 
     def test_owner_takes_account_back(
         self,

@@ -195,12 +195,16 @@ class PSNProfileAPI(ProfileAPI):
             self._fetch_profile(user_id, fresh=True).get("aboutMe") or ""
         )
 
-    def get_user_profile(self, user_id: str) -> Profile:
-        """Return the PSN profile for the given account ID.
+    def fetch_profile(
+        self, user_id: str, fresh: bool = False
+    ) -> tuple[str, str]:
+        """Return the online ID and picture URL for the given account ID.
+
+        With ``fresh``, a cached response is not used.
 
         Raises :class:`ProfileAPIError` if the request fails.
         """
-        data = self._fetch_profile(user_id)
+        data = self._fetch_profile(user_id, fresh=fresh)
         avatars: dict[str, str] = {
             avatar.get("size", ""): avatar.get("url", "")
             for avatar in data.get("avatars") or []
@@ -208,8 +212,16 @@ class PSNProfileAPI(ProfileAPI):
         avatar_url = next(
             (avatars[size] for size in _AVATAR_SIZES if avatars.get(size)), ""
         )
+        return data.get("onlineId", ""), avatar_url
+
+    def get_user_profile(self, user_id: str) -> Profile:
+        """Return the PSN profile for the given account ID.
+
+        Raises :class:`ProfileAPIError` like :meth:`fetch_profile`.
+        """
+        name, avatar_url = self.fetch_profile(user_id)
         return Profile(
             platform_id=PLATFORM_PSN,
-            name=data.get("onlineId", ""),
+            name=name,
             image_url=try_get_image_path(avatar_url) or "",
         )

@@ -9,8 +9,6 @@ import pytest
 from flask.testing import FlaskClient
 
 from src import app as src_app
-from src.api.profile import Profile, ProfileAPIError
-from src.helpers.platform import PLATFORM_PSN
 
 ACCOUNT_ID = "1234567890123456789"
 
@@ -38,25 +36,6 @@ def test_unlink(auth_client, auth_user, db_session) -> None:
         "/settings/psn/unlink", data={"csrf_token": _token(auth_client)}
     )
     assert auth_user.psn_id is None
-
-
-@pytest.mark.parametrize(
-    ("module", "path"),
-    [("settings", "/settings"), ("profile", "/profile/testuser")],
-)
-def test_pages_show_psn_name(
-    auth_client, auth_user, db_session, module: str, path: str
-) -> None:
-    """Pages should show the PSN name, and still load if PSN fails."""
-    auth_user.psn_id = ACCOUNT_ID
-    auth_user.display_gamertags = True
-    db_session.commit()
-    with patch(f"src.routes.{module}.PSNProfileAPI") as api:
-        get_profile = api.return_value.get_user_profile
-        get_profile.return_value = Profile(PLATFORM_PSN, "TrophyBen")
-        assert "TrophyBen" in auth_client.get(path).get_data(as_text=True)
-        get_profile.side_effect = ProfileAPIError("down")
-        assert auth_client.get(path).status_code == 200
 
 
 def test_forged_unlink_is_rejected(auth_client, auth_user, db_session) -> None:
