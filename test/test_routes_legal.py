@@ -23,6 +23,21 @@ def test_page_shows_the_document(
     assert f"<h1>{heading}</h1>" in response.text
 
 
+@pytest.mark.parametrize("url", ["/terms", "/privacy"])
+def test_page_shows_the_configured_contact(
+    client: FlaskClient, db_session, url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression test: every site named the author as its contact."""
+    monkeypatch.setenv("OPERATOR_CONTACT", "Jo & Co, admin@site.example")
+    html = client.get(url).text
+    assert "contact: Jo &amp; Co, admin@site.example</p>" in html
+
+    monkeypatch.delenv("OPERATOR_CONTACT")
+    html = client.get(url).text
+    assert "contact: the operator of this website</p>" in html
+    assert "{contact}" not in html
+
+
 def test_footer_links_to_both_documents(
     client: FlaskClient, db_session
 ) -> None:

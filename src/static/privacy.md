@@ -1,6 +1,6 @@
 # Overachiever Privacy Policy
 
-Last Updated: December 27, 2026
+Last Updated: December 29, 2026
 
 ## 1. Introduction
 
@@ -116,4 +116,4 @@ We may update this policy. The date above shows when it was last changed.
 
 ## 15. Contact
 
-For questions or requests, contact: ben@oneill.sh
+For questions or requests, contact: {contact}

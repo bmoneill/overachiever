@@ -1,6 +1,6 @@
 # OverAchiever Terms of Service
 
-Last Updated: December 27, 2026
+Last Updated: December 29, 2026
 
 ## 1. Acceptance of Terms
 
@@ -60,4 +60,4 @@ These Terms are governed by the laws of the applicable jurisdiction without rega
 
 ## 15. Contact
 
-For questions about these Terms, contact: ben@oneill.sh
+For questions about these Terms, contact: {contact}
