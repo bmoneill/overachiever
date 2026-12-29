@@ -31,6 +31,7 @@
         {% if show_cookie_notice %}
         {% include "_cookie_notice.html" %}
         {% endif %}
+        <script src="{{ ui.asset('js/thumb-fallback.js') }}"></script>
         <script src="{{ ui.asset('js/nav.js') }}"></script>
         {% block scripts %}{% endblock %}
     </body>
