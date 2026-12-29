@@ -90,6 +90,10 @@ Public address of the site, including `http://` or `https://`. This is used for
 the share option for game/achievement progress. If you are hosting on your own
 public web server, edit this.
 
+If it starts with `https://`, the site also tells browsers to use only HTTPS for
+its host name for the next 180 days (HSTS). Browsers that have visited it cannot
+open it over plain HTTP in that time, even if you change this back.
+
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 
 Allow new users to be registered. 

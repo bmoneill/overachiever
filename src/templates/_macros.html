@@ -96,9 +96,10 @@
 
 {% macro progress(current, total) %}
 {% set percent = [(current * 100 / total) | round | int, 100] | min if total else 0 %}
-<div class="progress" aria-hidden="true">
-    <div class="progress-fill" style="width: {{ percent }}%"></div>
-</div>
+{# An image, because the security policy does not allow a style attribute. #}
+<svg class="progress" aria-hidden="true">
+    <rect class="progress-fill" width="{{ percent }}%" height="100%" />
+</svg>
 {% endmacro %}
 
 {% macro rarity(percentage, platform=none) %}

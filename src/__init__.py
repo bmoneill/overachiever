@@ -15,6 +15,7 @@ from .helpers import (
     persistent_login,
     platform_icons,
     profile_expiry,
+    security_headers,
 )
 
 load_dotenv()
@@ -28,6 +29,7 @@ cookie_notice.init_app(app)
 deleted_rows.init_app(app)
 platform_icons.init_app(app)
 profile_expiry.init_app(app)
+security_headers.init_app(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)

@@ -60,7 +60,7 @@
     </a>
     {% endif %}
     {% endfor %}
-    <p class="no-results" id="no-results" style="display: none">
+    <p class="no-results" id="no-results" hidden>
         No games match your search.
     </p>
 </div>
@@ -84,27 +84,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ ui.asset('pagination.js') }}"></script>
-<script>
-    OAPagination({
-        containerId: "games-grid",
-        cardSelector: ".game-card",
-        pageSize: 50,
-        searchInputId: "game-search",
-        searchAttrs: ["data-name"],
-        sortSelectId: "game-sort",
-        sortModes: {
-            az: { attr: "data-name", dir: "asc" },
-            "last-played": { attr: "data-last-played", dir: "desc" },
-            achievements: {
-                attr: "data-achievements",
-                type: "number",
-                dir: "desc",
-            },
-        },
-        platformFilterId: "platform-filter",
-        platformAttr: "data-platform",
-        hiddenClass: "hidden",
-        noResultsId: "no-results",
-    });
-</script>
+<script src="{{ ui.asset('js/games.js') }}"></script>
 {% endblock %}
