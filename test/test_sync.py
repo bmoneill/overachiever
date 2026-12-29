@@ -285,6 +285,53 @@ class TestSyncAchievements:
         assert refreshed.gamerscore == 20
         assert refreshed.rarity == 75.0
 
+    @pytest.mark.parametrize(
+        ("saved", "reported", "expected"),
+        [
+            ("not saved", "0001-01-01T00:00:00Z", None),
+            (None, "0001-01-01T00:00:00Z", None),
+            (None, "2024-06-01T00:00:00Z", "2024-06-01T00:00:00Z"),
+            (
+                "2024-06-01T00:00:00Z",
+                "0001-01-01T00:00:00Z",
+                "2024-06-01T00:00:00Z",
+            ),
+        ],
+    )
+    def test_made_up_time_is_unknown(
+        self,
+        db_session,
+        saved: str | None,
+        reported: str,
+        expected: str | None,
+    ) -> None:
+        """Regression test: 0001-01-01 was shown as the date of an unlock."""
+        user = _create_user(db_session)
+        title = _create_title(db_session)
+        if saved != "not saved":
+            db_ach = _create_achievement(db_session, title, achievement_id="a")
+            db_session.add(
+                UserAchievement(
+                    user_id=user.id,
+                    achievement_id=db_ach.id,
+                    time_unlocked=saved,
+                )
+            )
+        db_session.commit()
+
+        _sync_achievements(
+            db_title=title,
+            achievements=[
+                AchievementData(
+                    achievement_id="a", unlocked=True, time_unlocked=reported
+                )
+            ],
+            user_id=user.id,
+        )
+        db_session.commit()
+
+        assert UserAchievement.query.one().time_unlocked == expected
+
     def test_removes_user_achievement_when_relocked(self, db_session) -> None:
         """If a previously unlocked achievement becomes locked, the
         ``UserAchievement`` row should be deleted."""

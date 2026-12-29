@@ -36,6 +36,7 @@ from ..helpers.platform import (
     X360_MEDIA_TYPES,
 )
 from ..helpers.platform_data import abort_if_unlinked, count_achievements
+from ..helpers.time_format import known_unlock_time
 from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.achievement import Achievement
@@ -147,6 +148,7 @@ def _sync_achievements(
             )
 
         user_ach = unlocks.get(db_ach.id)
+        time_unlocked = known_unlock_time(getattr(ach, "time_unlocked", None))
         if not getattr(ach, "unlocked", False):
             if user_ach is not None:
                 db.session.delete(user_ach)
@@ -155,14 +157,11 @@ def _sync_achievements(
                 UserAchievement(
                     user_id=user_id,
                     achievement=db_ach,
-                    time_unlocked=getattr(ach, "time_unlocked", None),
+                    time_unlocked=time_unlocked,
                 )
             )
         else:
-            update_row(
-                user_ach,
-                time_unlocked=getattr(ach, "time_unlocked", None) or None,
-            )
+            update_row(user_ach, time_unlocked=time_unlocked)
 
 
 def _load_unlocks(user_id: int, db_title: Title) -> dict[int, UserAchievement]:

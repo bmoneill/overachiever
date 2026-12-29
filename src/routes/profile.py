@@ -62,7 +62,11 @@ def profile(username: str):
             Achievement, UserAchievement.achievement_id == Achievement.id
         )
         .filter(UserAchievement.user_id == target_user.id)
-        .order_by(UserAchievement.time_unlocked.desc())
+        # Unlocks without a known time come last.
+        .order_by(
+            UserAchievement.time_unlocked.desc().nulls_last(),
+            UserAchievement.id.desc(),
+        )
         .limit(5)
         .all()
     )
