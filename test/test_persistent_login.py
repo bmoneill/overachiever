@@ -35,6 +35,15 @@ def _log_in(client: FlaskClient, **fields: str) -> None:
     assert response.status_code == 302
 
 
+def _log_out(client: FlaskClient) -> None:
+    """Submit the form in the navigation bar."""
+    g.pop("_login_user", None)
+    g.pop("csrf_token", None)
+    page = client.get("/settings").text
+    token = page.split('name="csrf_token" value="')[1].split('"')[0]
+    client.post("/logout", data={"csrf_token": token})
+
+
 def _is_logged_in(client: FlaskClient) -> bool:
     """Return whether a page that needs a login can be opened."""
     # Flask-Login caches the user in ``g``, which the requests of a test share.
@@ -105,8 +114,7 @@ def test_logout_removes_remember_cookie(
 ) -> None:
     """Logging out also ends the persistent login."""
     _log_in(client, remember="on")
-    g.pop("_login_user", None)
-    client.get("/logout")
+    _log_out(client)
 
     assert client.get_cookie("remember_token") is None
     assert not _is_logged_in(client)
@@ -129,8 +137,7 @@ def test_logout_revokes_copied_cookies(
     thief = _copied_client(client, route_app)
     assert _is_logged_in(thief)
 
-    g.pop("_login_user", None)
-    client.get("/logout")
+    _log_out(client)
 
     thief.delete_cookie("session")
     assert not _is_logged_in(thief)
@@ -145,8 +152,7 @@ def test_logout_keeps_other_devices_logged_in(
     g.pop("_login_user", None)
     _log_in(other, remember="on")
 
-    g.pop("_login_user", None)
-    client.get("/logout")
+    _log_out(client)
 
     assert _is_logged_in(other)
 

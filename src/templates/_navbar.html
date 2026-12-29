@@ -36,7 +36,10 @@
                 {% if current_user.is_authenticated %}
                 {{ link("Profile", "profile", own, username=current_user.username) }}
                 {{ link("Settings", "settings") }}
-                {{ link("Log out", "logout") }}
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button class="nav-link" type="submit">Log out</button>
+                </form>
                 {% endif %}
             </nav>
             <form
