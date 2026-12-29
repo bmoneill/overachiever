@@ -13,7 +13,7 @@ from html import unescape
 from typing import Any
 
 from bs4 import BeautifulSoup
-from flask import flash, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func
 from sqlalchemy.orm import contains_eager, joinedload
@@ -533,15 +533,7 @@ def achievement_guides(
 
     db_ach = Achievement.find_by_platform(platform_id, title_id, achievement_id)
     if db_ach is None:
-        flash("Achievement not found.", "error")
-        return redirect(
-            url_for(
-                "game_guides" if username else "public_game_guides",
-                username=username,
-                platform=platform,
-                title_id=title_id,
-            )
-        )
+        abort(404, "This achievement was not found.")
     achievement_name = db_ach.achievement_name
     combined = find_combined(db_ach, game_title.game_titles())
 

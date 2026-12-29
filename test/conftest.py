@@ -877,6 +877,7 @@ def route_app(app) -> Flask:
         cookie_notice,
         csrf,
         deleted_rows,
+        error_pages,
         persistent_login,
         platform_icons,
         profile_expiry,
@@ -891,6 +892,7 @@ def route_app(app) -> Flask:
     persistent_login.init_app(app)
     cookie_notice.init_app(app)
     deleted_rows.init_app(app)
+    error_pages.init_app(app)
     platform_icons.init_app(app)
     profile_expiry.init_app(app)
 

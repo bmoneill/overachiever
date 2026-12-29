@@ -77,10 +77,10 @@ class TestProfilePage:
         self,
         client: FlaskClient,
     ) -> None:
-        """GET /profile/nobody should redirect (abort via redirect)."""
+        """GET /profile/nobody should return 404, without asking to log in."""
         response = client.get("/profile/nobody")
 
-        assert response.status_code == 302
+        assert response.status_code == 404
 
 
 # ------------------------------------------------------------------

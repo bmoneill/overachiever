@@ -1,0 +1,29 @@
+{# Does not extend base.html, which needs the user and thereby the database.
+   See src/helpers/error_pages.py. #}
+{% import "_macros.html" as ui %}
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#131312" />
+        <title>Server error — Overachiever</title>
+        {% for sheet in ["tokens", "layout", "components"] %}
+        <link rel="stylesheet" href="{{ ui.asset('css/' + sheet + '.css') }}" />
+        {% endfor %}
+    </head>
+    <body>
+        <main class="page page-narrow" id="main">
+            <header class="page-head">
+                <h1>Something went wrong</h1>
+                <p class="lede">
+                    The server could not answer this request. Please try again
+                    later.
+                </p>
+            </header>
+            <a class="btn btn-primary" href="{{ url_for('index') }}"
+                >Go to the home page</a
+            >
+        </main>
+    </body>
+</html>
