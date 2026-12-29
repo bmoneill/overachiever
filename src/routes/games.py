@@ -34,6 +34,7 @@ from ..helpers.combined_games import guides_of, platform_slugs
 from ..helpers.library_games import combine_library
 from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.platform_profiles import ACCOUNT_COLUMNS
 from ..helpers.safe_fetch import fetch_public_text
 from ..helpers.share import ShareLinks
 from ..helpers.url_validation import is_http_url
@@ -256,6 +257,13 @@ def games(username: str):
         all_games=library,
         platforms=sorted({slug for g in library for slug in g.platforms}),
         username=target_user.username,
+        is_own_page=(
+            current_user.is_authenticated and current_user.id == target_user.id
+        ),
+        has_linked_account=any(
+            getattr(target_user, column) for column in ACCOUNT_COLUMNS.values()
+        ),
+        sync_failed=bool(errors),
     )
 
 

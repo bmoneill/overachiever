@@ -10,7 +10,7 @@
 </header>
 {% endblock %}
 {% block content %}
-{% if all_games %}
+{% if all_games | selectattr("has_achievements") | list %}
 <div class="controls">
     <input
         id="game-search"
@@ -67,8 +67,18 @@
 {% include "_pagination.html" %}
 {% else %}
 <p class="no-results">
+    {% if sync_failed %}
+    The games could not be loaded. Please try again later.
+    {% elif not is_own_page %}
+    {{ username }} has no games to show. They may not have linked an account, or
+    the privacy settings of their platform may hide their games.
+    {% elif has_linked_account %}
+    Your linked accounts returned no games with achievements. Check that the
+    privacy settings of the platform let anyone see your games.
+    {% else %}
     No games found. Link an account in
     <a href="{{ url_for('settings') }}">Settings</a> to get started.
+    {% endif %}
 </p>
 {% endif %}
 {% endblock %}
