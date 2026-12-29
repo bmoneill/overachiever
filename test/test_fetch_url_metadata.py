@@ -1,4 +1,4 @@
-"""Tests for the fetch_url_metadata function in src.routes.games.
+"""Tests for the fetch_url_metadata function in src.helpers.guide_metadata.
 
 This module tests URL metadata extraction from various sources,
 particularly Steam Community URLs.
@@ -35,10 +35,10 @@ class TestFetchUrlMetadata:
     def test_fetch_url_metadata_with_og_tags(self, steam_guide_response, app):
         """Test extracting metadata when og:title and og:description are present."""
         with app.app_context():
-            from src.routes.games import fetch_url_metadata
+            from src.helpers.guide_metadata import fetch_url_metadata
 
             with patch(
-                "src.routes.games.fetch_public_text",
+                "src.helpers.guide_metadata.fetch_public_text",
                 return_value=steam_guide_response,
             ):
                 title, description = fetch_url_metadata(
@@ -53,7 +53,7 @@ class TestFetchUrlMetadata:
     def test_fetch_url_metadata_fallback_to_title_tag(self, app):
         """Test fallback to <title> tag when og:title is missing."""
         with app.app_context():
-            from src.routes.games import fetch_url_metadata
+            from src.helpers.guide_metadata import fetch_url_metadata
 
             html_response = """
             <html>
@@ -63,7 +63,8 @@ class TestFetchUrlMetadata:
             </html>
             """
             with patch(
-                "src.routes.games.fetch_public_text", return_value=html_response
+                "src.helpers.guide_metadata.fetch_public_text",
+                return_value=html_response,
             ):
                 title, description = fetch_url_metadata(
                     "http://example.com/guide"
@@ -75,7 +76,7 @@ class TestFetchUrlMetadata:
     def test_fetch_url_metadata_fallback_to_meta_description(self, app):
         """Test fallback to meta[name='description'] when og:description is missing."""
         with app.app_context():
-            from src.routes.games import fetch_url_metadata
+            from src.helpers.guide_metadata import fetch_url_metadata
 
             html_response = """
             <html>
@@ -86,7 +87,8 @@ class TestFetchUrlMetadata:
             </html>
             """
             with patch(
-                "src.routes.games.fetch_public_text", return_value=html_response
+                "src.helpers.guide_metadata.fetch_public_text",
+                return_value=html_response,
             ):
                 title, description = fetch_url_metadata(
                     "http://example.com/guide"
@@ -98,10 +100,10 @@ class TestFetchUrlMetadata:
     def test_fetch_url_metadata_returns_none_on_exception(self, app):
         """Test that the function returns (None, None) on exception."""
         with app.app_context():
-            from src.routes.games import fetch_url_metadata
+            from src.helpers.guide_metadata import fetch_url_metadata
 
             with patch(
-                "src.routes.games.fetch_public_text",
+                "src.helpers.guide_metadata.fetch_public_text",
                 side_effect=Exception("Connection error"),
             ):
                 title, description = fetch_url_metadata(
@@ -114,10 +116,10 @@ class TestFetchUrlMetadata:
     def test_fetch_url_metadata_handles_timeout(self, app):
         """Test that the function handles timeout exceptions gracefully."""
         with app.app_context():
-            from src.routes.games import fetch_url_metadata
+            from src.helpers.guide_metadata import fetch_url_metadata
 
             with patch(
-                "src.routes.games.fetch_public_text",
+                "src.helpers.guide_metadata.fetch_public_text",
                 side_effect=TimeoutError("Timeout"),
             ):
                 title, description = fetch_url_metadata(

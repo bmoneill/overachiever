@@ -12,6 +12,12 @@ class Guide(db.Model):
 
     __tablename__ = "guides"
 
+    # Most characters that new guides can have.  Older ones may be longer.
+    MAX_URL_LENGTH = 2000
+    MAX_TITLE_LENGTH = 200
+    MAX_DESCRIPTION_LENGTH = 500
+    MAX_NOTE_LENGTH = 100
+
     id = db.Column(db.Integer, primary_key=True)
     url = db.Column(db.String, nullable=False)
     title = db.Column(db.String, default=None)

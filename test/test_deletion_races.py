@@ -85,7 +85,9 @@ def test_guide_is_not_saved(
         _delete_in_database(user_id)
         return "Title", "Description"
 
-    with patch("src.routes.games.fetch_url_metadata", side_effect=fetch):
+    with patch(
+        "src.helpers.guide_submission.fetch_url_metadata", side_effect=fetch
+    ):
         response = auth_client.post(
             f"{url}/guides", data={"url": "https://example.com/guide"}
         )

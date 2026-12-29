@@ -11,7 +11,8 @@ response.  :func:`fetch_public_text` guards against this:
   and DNS answers that change between lookups are therefore covered too.
 * Only the usual ports for websites are contacted, so that the server cannot be
   used to look for other services.
-* A deadline applies to the whole fetch, rather than to each socket read.
+* A deadline applies to the whole fetch, rather than to each socket read.  Only
+  looking up host names and opening the last connection can go beyond it.
 * Only the first part of the body is read.
 """
 
@@ -32,7 +33,7 @@ from urllib3.exceptions import NewConnectionError
 from urllib3.poolmanager import PoolManager
 
 SOCKET_TIMEOUT: float = 5
-TOTAL_TIMEOUT: float = 10
+TOTAL_TIMEOUT: float = 5
 MAX_BYTES: int = 1024 * 1024
 MAX_REDIRECTS: int = 5
 ALLOWED_PORTS: Container[int] = frozenset({80, 443})
