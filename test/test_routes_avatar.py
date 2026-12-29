@@ -55,6 +55,7 @@ class TestProfilePicture:
 
     def test_choose_show_and_remove(self, linked, db_session) -> None:
         """The picture appears on the profile and in search, until removed."""
+        linked._user.email_verified = True
         save_profile(linked._user, PLATFORM_STEAM)
 
         response = self._choose(linked, "steam", _token(linked))

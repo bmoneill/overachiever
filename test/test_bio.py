@@ -63,7 +63,9 @@ def test_lists_shorten_bios(
     path: str, client: FlaskClient, make_user, make_user_follow, db_session
 ) -> None:
     """A bio from before the limit does not bloat the pages of others."""
-    ben = make_user(username="ben_x", bio="Hi! " + "x" * 5000)
+    ben = make_user(
+        username="ben_x", bio="Hi! " + "x" * 5000, email_verified=True
+    )
     make_user_follow(follower=ben, followed=make_user(username="ann"))
     db_session.commit()
 
@@ -77,8 +79,8 @@ def test_lists_show_short_bios_in_full(
     client: FlaskClient, make_user, db_session
 ) -> None:
     """A missing bio is pointed out."""
-    make_user(username="ben_x", bio="<b>Hi</b> & bye")
-    make_user(username="ben_y")
+    make_user(username="ben_x", bio="<b>Hi</b> & bye", email_verified=True)
+    make_user(username="ben_y", email_verified=True)
     db_session.commit()
 
     page = client.get("/search?q=ben").get_data(as_text=True)
