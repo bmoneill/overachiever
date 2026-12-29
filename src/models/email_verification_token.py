@@ -5,8 +5,9 @@ EmailVerificationToken model for email address confirmation.
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timedelta
+from datetime import timedelta
 
+from ..helpers.clock import utc_now
 from . import db
 
 TOKEN_TTL_HOURS: int = 24
@@ -55,7 +56,7 @@ class EmailVerificationToken(db.Model):
         record = cls(
             user_id=user_id,
             token=secrets.token_urlsafe(32),
-            expires_at=datetime.utcnow() + timedelta(hours=TOKEN_TTL_HOURS),
+            expires_at=utc_now() + timedelta(hours=TOKEN_TTL_HOURS),
         )
         db.session.add(record)
         db.session.flush()
@@ -64,4 +65,4 @@ class EmailVerificationToken(db.Model):
     @property
     def is_expired(self) -> bool:
         """Return ``True`` if the token's TTL has elapsed."""
-        return datetime.utcnow() > self.expires_at
+        return utc_now() > self.expires_at

@@ -8,17 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from ..models import db
 from ..models.login_session import LoginSession
 from ..models.user import User
+from .clock import utc_now
 from .persistent_login import REMEMBER_DAYS
-
-
-def _utc_now() -> datetime:
-    """Return the current UTC time without a time zone, as SQLite stores it."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _hash(token: str) -> str:
@@ -34,7 +30,7 @@ def create(user_id: int) -> str:
 
     :param user_id: The user who is logging in.
     """
-    now = _utc_now()
+    now = utc_now()
     LoginSession.query.filter(LoginSession.expires_at <= now).delete()
     token = secrets.token_urlsafe(32)
     db.session.add(
@@ -58,7 +54,7 @@ def load(token: str) -> User | None:
         User.query.join(LoginSession, LoginSession.user_id == User.id)
         .filter(
             LoginSession.token_hash == _hash(token),
-            LoginSession.expires_at > _utc_now(),
+            LoginSession.expires_at > utc_now(),
         )
         .first()
     )
