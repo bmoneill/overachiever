@@ -5,6 +5,8 @@ on:
     branches: [main, testing]
   pull_request:
     branches: [main, testing]
+  # The Deploy workflow runs this first.
+  workflow_call:
 
 permissions:
   contents: read
