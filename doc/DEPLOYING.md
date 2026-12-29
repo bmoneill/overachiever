@@ -87,8 +87,10 @@ Comma-separated host names this site is served under, such as
 #### d. `PUBLIC_BASE_URL` (optional, default=`http://localhost:8001`)
 
 Public address of the site, including `http://` or `https://`. This is used for
-the share option for game/achievement progress. If you are hosting on your own
-public web server, edit this.
+links in emails, for the share option for game/achievement progress, and as the
+address Steam returns to when users link their account. Linking a Steam account
+only works for visitors who use this address. If you are hosting on your own
+public web server, or on another port, edit this.
 
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 

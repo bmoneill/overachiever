@@ -10,6 +10,7 @@ from ..helpers.email import (
     reserve_verification_email,
     send_verification_email,
 )
+from ..helpers.share import public_url
 from ..helpers.terms import record_acceptance
 from ..helpers.usernames import USERNAME_RULES, is_valid_username
 from ..models import db
@@ -84,9 +85,7 @@ def register():
         token_record = EmailVerificationToken.create_for_user(new_user.id)
         db.session.commit()
 
-        verify_url = url_for(
-            "verify_email", token=token_record.token, _external=True
-        )
+        verify_url = public_url("verify_email", token=token_record.token)
 
         email_sent = False
         if reserve_verification_email(email):

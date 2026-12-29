@@ -42,3 +42,37 @@ class TestResendVerification:
         # The link in the last email that was sent must keep working.
         last_url = mock_send.call_args.args[2]
         assert last_url.endswith(EmailVerificationToken.query.one().token)
+
+    @patch("src.routes.verify_email.send_verification_email")
+    def test_link_has_the_public_address(
+        self,
+        mock_send: MagicMock,
+        pending_client: FlaskClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Regression test: the link had the scheme and host of the request."""
+        monkeypatch.setenv("PUBLIC_BASE_URL", "https://a.example")
+
+        pending_client.post("/resend-verification")
+
+        assert mock_send.call_args.args[2].startswith(
+            "https://a.example/verify-email/"
+        )
+
+    @patch(
+        "src.routes.verify_email.send_verification_email",
+        side_effect=RuntimeError("MailTrap is down"),
+    )
+    def test_errors_are_logged(
+        self,
+        _mock_send: MagicMock,
+        pending_client: FlaskClient,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Regression test: only the user learned that sending had failed."""
+        response = pending_client.post(
+            "/resend-verification", follow_redirects=True
+        )
+
+        assert "Failed to send verification email" in response.text
+        assert "MailTrap is down" in caplog.text

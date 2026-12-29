@@ -53,6 +53,28 @@ class TestSteamLink:
         db_session.refresh(auth_user)
         assert auth_user.steam_id is None
 
+    @pytest.mark.parametrize(
+        ("configured", "expected"),
+        [("", "http://localhost:8001"), ("https://a.example/", "https://a.example")],
+    )
+    def test_steam_returns_to_the_public_address(
+        self,
+        auth_client: FlaskClient,
+        monkeypatch: pytest.MonkeyPatch,
+        configured: str,
+        expected: str,
+    ) -> None:
+        """Regression test: behind a proxy, the address began with http."""
+        monkeypatch.setenv("PUBLIC_BASE_URL", configured)
+
+        location = auth_client.post("/settings/steam/link").headers["Location"]
+
+        query = parse_qs(urlsplit(location).query)
+        assert query["openid.realm"] == [f"{expected}/"]
+        assert query["openid.return_to"][0].startswith(
+            f"{expected}/settings/steam/callback?state="
+        )
+
     @patch("src.routes.link_steam.verify_login", return_value=STEAM_ID)
     def test_verified_account_is_linked(
         self,

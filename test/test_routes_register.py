@@ -245,6 +245,40 @@ class TestRegisterEmailLimit:
         assert "couldn&#39;t send the verification" in response.text
 
 
+class TestVerificationLink:
+    """The link in the email leads to the public address of the site."""
+
+    @pytest.mark.parametrize(
+        ("configured", "expected"),
+        [("", "http://localhost:8001"), ("https://a.example", "https://a.example")],
+    )
+    @patch("src.routes.register.send_verification_email")
+    def test_address(
+        self,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        monkeypatch: pytest.MonkeyPatch,
+        configured: str,
+        expected: str,
+    ) -> None:
+        """Regression test: it had the scheme and host of the request."""
+        monkeypatch.setenv("PUBLIC_BASE_URL", configured)
+
+        client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": "someone@example.com",
+                "password": "secret123",
+                "accept_terms": "on",
+            },
+        )
+
+        assert mock_send.call_args.args[2].startswith(
+            f"{expected}/verify-email/"
+        )
+
+
 class TestRegisterDisabled:
     """Tests for the ``ALLOW_REGISTRATION`` toggle."""
 

@@ -9,7 +9,7 @@ Handles three concerns:
 
 from __future__ import annotations
 
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, session, url_for
 
 from .. import app
 from ..helpers.account_deletion import abort_if_deleted
@@ -17,6 +17,7 @@ from ..helpers.email import (
     reserve_verification_email,
     send_verification_email,
 )
+from ..helpers.share import public_url
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.user import User
@@ -119,9 +120,7 @@ def resend_verification():
     token_record = EmailVerificationToken.create_for_user(user.id)
     db.session.commit()
 
-    verify_url = url_for(
-        "verify_email", token=token_record.token, _external=True
-    )
+    verify_url = public_url("verify_email", token=token_record.token)
 
     try:
         send_verification_email(user.email, user.username, verify_url)
@@ -130,6 +129,7 @@ def resend_verification():
             "success",
         )
     except Exception:
+        app.logger.exception("Could not send verification email")
         flash(
             "Failed to send verification email. Please try again later.",
             "error",
