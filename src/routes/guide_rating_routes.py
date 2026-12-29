@@ -5,7 +5,7 @@ API routes for guide ratings (thumbs up / thumbs down).
 from __future__ import annotations
 
 from flask import jsonify, request
-from flask_login import current_user, login_required
+from flask_login import current_user
 
 from .. import app
 from ..helpers.account_deletion import abort_if_deleted
@@ -17,7 +17,6 @@ from ._helpers import MAX_ID
 
 
 @app.route(f"/api/guides/<int(max={MAX_ID}):guide_id>/rate", methods=["POST"])
-@login_required
 def rate_guide(guide_id: int):
     """
     Rate a guide with a thumbs up or thumbs down.
@@ -35,6 +34,10 @@ def rate_guide(guide_id: int):
     :param guide_id: Primary key of the guide to rate.
     :return: JSON response with updated rating counts and the user's current vote.
     """
+    # A redirect to the login page would be of no use to the script.
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Log in to rate guides."}), 401
+
     guide = db.session.get(Guide, guide_id)
     if guide is None:
         return jsonify({"error": "Guide not found."}), 404

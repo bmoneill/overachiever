@@ -56,6 +56,14 @@ class TestRateGuide:
 
         assert response.status_code == 200
 
+    def test_expired_login(self, client: FlaskClient, rate_path: str) -> None:
+        """Regression test: the script got the login page instead."""
+        response = client.post(rate_path, json={"rating": True})
+
+        assert response.status_code == 401
+        assert response.is_json
+        assert GuideRating.query.count() == 0
+
     @pytest.mark.parametrize(
         "body", [5, [1], "rating", None, {}, {"rating": 1}]
     )

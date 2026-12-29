@@ -2,7 +2,7 @@
 
 {# Bump when a file under static/ changes: static files are cached for 14
    days, and a new query string makes browsers fetch the new version. #}
-{% set ASSET_VERSION = "14" %}
+{% set ASSET_VERSION = "15" %}
 
 {% set PLATFORM_NAMES = {"xbox": "Xbox", "steam": "Steam", "psn": "PlayStation"} %}
 
@@ -158,9 +158,16 @@
         <span>Submitted by {{ guide.author or "Anonymous" }}</span>
         {% if guide.created_at %}<span>{{ guide.created_at[:10] }}</span>{% endif %}
     </div>
-    <div class="guide-rating-bar" data-guide-id="{{ guide.id }}">
+    <div
+        class="guide-rating-bar"
+        data-guide-id="{{ guide.id }}"
+        {% if can_rate %}data-login-url="{{ url_for('login', next=page_url) }}"{% endif %}
+    >
         {{ _rating_button("up", rating.up, rating.user_vote == true, can_rate) }}
         {{ _rating_button("down", rating.down, rating.user_vote == false, can_rate) }}
+        {% if can_rate %}
+        <p class="rating-status" role="status" data-rating-status></p>
+        {% endif %}
     </div>
 </article>
 {% endmacro %}

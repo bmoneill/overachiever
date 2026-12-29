@@ -640,6 +640,11 @@ select {
     gap: 0.5rem;
     margin-top: 0.8rem;
 }
+.rating-status {
+    align-self: center;
+    color: var(--oa-danger);
+    font-size: 0.87rem;
+}
 .rating-btn {
     font-variant-numeric: tabular-nums;
 }
