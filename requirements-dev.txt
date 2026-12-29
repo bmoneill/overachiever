@@ -1,0 +1,16 @@
+# Tests and linters, on top of what the application needs.
+-r requirements.txt
+astroid==4.0.4
+basedpyright==1.39.0
+dill==0.4.1
+iniconfig==2.3.0
+isort==8.0.1
+mccabe==0.7.0
+nodejs-wheel-binaries==24.14.1
+platformdirs==4.9.4
+pluggy==1.6.0
+Pygments==2.20.0
+pylint==4.0.9
+pytest==9.0.3
+ruff==0.15.9
+tomlkit==0.14.0
