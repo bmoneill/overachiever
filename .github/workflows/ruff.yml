@@ -1,0 +1,28 @@
+name: Ruff
+
+on:
+  push:
+    branches: [main, testing]
+  pull_request:
+    branches: [main, testing]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install Ruff
+        # Only takes the version from the file, without the other packages.
+        run: pip install ruff --constraint requirements-dev.txt
+      - name: Check the code with Ruff
+        run: ruff check
+      - name: Check the formatting with Ruff
+        run: ruff format --check

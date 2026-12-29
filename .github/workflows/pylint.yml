@@ -29,4 +29,4 @@ jobs:
       - name: Analysing the code with pylint
         run: |
           export PYTHONPATH=$PYTHONPATH:./src
-          pylint --fail-under=9.0 $(git ls-files 'src/*.py')
+          pylint --fail-on=E,F --fail-under=9.0 $(git ls-files 'src/*.py')

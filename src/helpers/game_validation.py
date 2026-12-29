@@ -73,7 +73,7 @@ def _games_with_same_name(titles: list[Title]) -> list[list[Title]]:
     games: dict[int, list[Title]] = defaultdict(list)
     # They may have been loaded before the database was locked.
     for title in (
-        Title.query.filter(Title.game_id.in_(game_ids))
+        Title.query.filter(Title.game_id.in_(game_ids))  # pylint: disable=no-member
         .order_by(Title.id)
         .populate_existing()
     ):
