@@ -134,3 +134,23 @@ def test_recent_guides_newest_first(make_guide) -> None:
     new = make_guide(created_at="2025-02-01 00:00:00")
 
     assert home_feed.get_recent_guides() == [new, old]
+
+
+def test_recent_guides_name_their_game(
+    db_session, make_title, make_guide, record_queries
+) -> None:
+    """Regression test: guides without an achievement did not.
+
+    The names are part of the query for the guides.
+    """
+    for i in range(5):
+        make_title(name=f"Game {i}", platform=2, platform_title_id=str(i))
+        make_guide(platform_id=2, title_id=str(i), achievement_id=None)
+    db_session.commit()
+    db_session.expire_all()
+
+    with record_queries() as queries:
+        names = {guide.game_name for guide in home_feed.get_recent_guides()}
+
+    assert names == {f"Game {i}" for i in range(5)}
+    assert len(queries) == 1
