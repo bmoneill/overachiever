@@ -72,6 +72,15 @@ class TestSendVerificationEmail:
         assert 'href="https://overachiever.io/verify-email/abc"' in mail.html
 
 
+    def test_recipient_is_not_printed(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Regression test: addresses ended up in the output of the server."""
+        send_verification_email("someone@example.com", "a", "https://a.example")
+
+        assert capsys.readouterr().out == ""
+
+
 @pytest.mark.usefixtures("db_session")
 class TestReserveVerificationEmail:
     """Tests for :func:`reserve_verification_email`."""

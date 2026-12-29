@@ -128,8 +128,6 @@ def send_verification_email(
   </body>
 </html>"""
 
-    print(f"Sending mail to {to_address}")
-
     mail = mt.Mail(
         sender=mt.Address(email=_SENDER_EMAIL, name=_SENDER_NAME),
         to=[mt.Address(email=to_address, name=username)],
