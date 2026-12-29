@@ -11,7 +11,8 @@
     <div class="game-head-text">
         <h1>{{ game_name }}</h1>
         <p class="lede">
-            {{ ui.platform_icons(platforms) }} {{ ui.platform_names(platforms) }}
+            {{ ui.platform_icons(platforms, named=true) }}
+            {{ ui.platform_names(platforms) }}
         </p>
     </div>
     <a

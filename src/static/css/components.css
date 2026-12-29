@@ -223,6 +223,20 @@
     gap: 0.3rem;
     vertical-align: middle;
 }
+/* Shown while a platform has no icon. */
+.platform-badge {
+    flex: none;
+    padding: 0 0.4rem;
+    border: 1px solid var(--oa-border-strong);
+    border-radius: 5px;
+    color: var(--oa-fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+.platform-badge-locked {
+    border-style: dashed;
+    color: var(--oa-fg-dim);
+}
 .avatar {
     border-radius: 50%;
 }
