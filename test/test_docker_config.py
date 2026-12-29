@@ -49,6 +49,20 @@ def test_build_ignores_env_files() -> None:
     assert not [p for p in patterns if p.startswith("!") and ".env" in p]
 
 
+def test_build_ignores_data_of_the_checkout() -> None:
+    """The image contains no accounts, downloaded covers or avatars."""
+    patterns = config_lines(".dockerignore")
+
+    assert {"**/*.db", "src/static/img", "**/__pycache__"} <= set(patterns)
+
+
+def test_build_keeps_platform_icons() -> None:
+    """Git may ignore the icons that the user adds, but the image needs them."""
+    patterns = config_lines(".dockerignore")
+
+    assert not [p for p in patterns if p.endswith((".svg", "/static", "src"))]
+
+
 def test_container_gets_env_file_at_runtime() -> None:
     """The settings reach the application although the image lacks them."""
     assert compose_list("env_file") == [".env"]
