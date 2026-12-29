@@ -6,6 +6,8 @@ from pathlib import Path
 
 from flask import Flask
 
+from scripts import healthcheck
+
 ROOT = Path(__file__).parent.parent
 
 
@@ -92,3 +94,11 @@ def test_flask_commands_find_the_application() -> None:
     ]
 
     assert isinstance(importlib.import_module(name).app, Flask)
+
+
+def test_health_check_uses_the_port_of_the_site() -> None:
+    """The image has a health check, which asks where gunicorn listens."""
+    dockerfile = "\n".join(config_lines("Dockerfile"))
+
+    assert 'CMD ["python", "-m", "scripts.healthcheck"]' in dockerfile
+    assert f"EXPOSE {healthcheck.PORT}" in dockerfile
