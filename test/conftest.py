@@ -906,7 +906,7 @@ def route_app(app) -> Flask:
                 view_func=vf,
                 methods=methods or None,
             )
-        except AssertionError, ValueError:
+        except (AssertionError, ValueError):
             pass  # already registered
 
     return app

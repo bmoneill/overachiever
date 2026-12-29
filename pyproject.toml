@@ -12,7 +12,8 @@ include = ["pyproject.toml", "src/**/*.py"]
 line-length = 80
 indent-width = 4
 
-# The server runs Python 3.13
+# The oldest Python version we support, which is the one on the server. The
+# tests check that the code parses on it, and CI runs them on it.
 target-version = "py313"
 
 [tool.ruff.lint]
