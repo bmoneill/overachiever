@@ -102,3 +102,14 @@ def test_health_check_uses_the_port_of_the_site() -> None:
 
     assert 'CMD ["python", "-m", "scripts.healthcheck"]' in dockerfile
     assert f"EXPOSE {healthcheck.PORT}" in dockerfile
+
+
+def test_sample_settings_are_not_mistaken_for_real_ones() -> None:
+    """Regression test: emails were sent from the address "sender email"."""
+    settings = dict(line.split("=", 1) for line in config_lines(".env.example"))
+
+    # The site refuses to start with this one, see src/config.py.
+    del settings["SECRET_KEY"]
+    assert settings["MAILTRAP_SENDER_EMAIL"] == ""
+    assert settings["MAILTRAP_INBOX_ID"] == ""
+    assert not [value for value in settings.values() if "your" in value]
