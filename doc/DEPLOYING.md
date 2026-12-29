@@ -13,6 +13,7 @@
 - [Image compressor](#image-compressor)
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
+  - [Missing account names](#missing-account-names)
   - [Missing icons](#missing-icons)
   - [API response cache](#api-response-cache)
 
@@ -281,6 +282,21 @@ it with any ID of the game lists the IDs of all its entries:
 python -m scripts.uncombine_game 34 --dry-run  # preview only
 python -m scripts.uncombine_game 34
 ```
+
+### Missing account names
+
+The names and pictures of platform accounts are stored when users link them.
+Versions from before December 26, 2026 did not do so, and the settings show
+"Linked" in place of the names of such accounts. After upgrading from one of
+these versions, run this once:
+
+```shell
+python -m scripts.backfill_platform_profiles
+```
+
+It asks the platforms for the profile of every account that is missing one. If
+it reports failed requests, run it again later. With Docker, prefix the command
+with `docker compose exec web`.
 
 ### Missing icons
 
