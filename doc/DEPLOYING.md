@@ -204,8 +204,13 @@ Before raising `GUNICORN_WORKERS`, see [PlayStation setup](#playstation-setup).
 
 `scripts/image_compressor.py` is a small service which shrinks the images that
 the site downloads, such as game covers, achievement icons and avatars. Each one
-is replaced by a JPEG 128 pixels high, with the same aspect ratio, in
-`src/static/img`.
+is replaced by a JPEG, or by a PNG if it is transparent, in `src/static/img`.
+Images higher than 128 pixels are scaled down to that height, with the same
+aspect ratio.
+
+The new version is first written to a file ending in `.compressing` next to the
+image. If the compressor is killed, such a file can remain. It is deleted when
+the compressor next starts, once it is an hour old.
 
 The start script runs it for you. To run it on its own:
 
