@@ -21,7 +21,6 @@ from threading import Lock
 from typing import Any
 
 from flask import url_for
-from sqlalchemy import func
 from sqlalchemy.orm.attributes import set_committed_value
 
 from ..helpers.account_deletion import abort_if_deleted
@@ -36,13 +35,13 @@ from ..helpers.platform import (
     PLATFORM_XBOX,
     X360_MEDIA_TYPES,
 )
+from ..helpers.platform_data import abort_if_unlinked, count_achievements
 from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.title import Title
 from ..models.user import User
 from ..models.user_achievement import UserAchievement
-from ..models.user_title import UserTitle
 from ..models.xbox360icon import Xbox360Icon
 from .achievement_api import AchievementAPIError, AchievementData
 from .library import LibraryEntry, save_library
@@ -253,10 +252,11 @@ def _xbox_has_no_achievements(ach_info: dict) -> bool | None:
 
 def _sync_xbox_games(user: User) -> None:
     """Fetch Xbox game titles for *user* and upsert Title + UserTitle rows."""
-    if not user.xuid:
+    xuid = user.xuid
+    if not xuid:
         return
 
-    content = xbl_get(f"/v2/titles/{user.xuid}")
+    content = xbl_get(f"/v2/titles/{xuid}")
     titles = content.get("titles", []) if isinstance(content, dict) else []
 
     entries: list[LibraryEntry] = []
@@ -283,18 +283,19 @@ def _sync_xbox_games(user: User) -> None:
             )
         )
 
-    save_library(user.id, PLATFORM_XBOX, entries)
+    save_library(user.id, PLATFORM_XBOX, xuid, entries)
 
 
 def _sync_steam_games(user: User) -> None:
     """Fetch Steam game titles for *user* and upsert Title + UserTitle rows."""
-    if not user.steam_id:
+    steam_id = user.steam_id
+    if not steam_id:
         return
 
     data = steam_get(
         "/IPlayerService/GetOwnedGames/v1",
         params={
-            "steamid": user.steam_id,
+            "steamid": steam_id,
             "include_played_free_games": "1",
             "include_appinfo": "1",
         },
@@ -302,7 +303,7 @@ def _sync_steam_games(user: User) -> None:
     steam_games = data.get("games", [])
 
     appids = [str(g["appid"]) for g in steam_games if g.get("appid")]
-    ach_counts = _fetch_steam_achievement_counts(user.steam_id, appids)
+    ach_counts = _fetch_steam_achievement_counts(steam_id, appids)
 
     entries: list[LibraryEntry] = []
     for game in steam_games:
@@ -339,7 +340,7 @@ def _sync_steam_games(user: User) -> None:
             )
         )
 
-    save_library(user.id, PLATFORM_STEAM, entries)
+    save_library(user.id, PLATFORM_STEAM, steam_id, entries)
 
 
 def _sync_psn_games(user: User) -> None:
@@ -349,11 +350,12 @@ def _sync_psn_games(user: User) -> None:
     needed to request the title's trophies.  PSN does not report when a game
     was last played, so the date of the latest trophy is used instead.
     """
-    if not user.psn_id:
+    psn_id = user.psn_id
+    if not psn_id:
         return
 
     entries: list[LibraryEntry] = []
-    for title in fetch_trophy_titles(user.psn_id):
+    for title in fetch_trophy_titles(psn_id):
         if not title.np_communication_id:
             continue
 
@@ -387,7 +389,7 @@ def _sync_psn_games(user: User) -> None:
             )
         )
 
-    save_library(user.id, PLATFORM_PSN, entries)
+    save_library(user.id, PLATFORM_PSN, psn_id, entries)
 
 
 # ---------------------------------------------------------------------------
@@ -429,27 +431,16 @@ def sync_user_games(user: User) -> list[str]:
     return errors
 
 
-def _count_achievements(user_id: int) -> int:
-    """Return how many achievements a user has in all of their games."""
-    return (
-        UserTitle.query.filter_by(user_id=user_id)
-        .with_entities(
-            func.coalesce(func.sum(UserTitle.current_achievements), 0)
-        )
-        .scalar()
-    )
-
-
 def _update_achievement_count(user_id: int) -> None:
     """Save the number of achievements of a user if it has changed."""
     user = User.query.filter_by(id=user_id)
     # This is None if the user was deleted.
     saved = user.with_entities(User.achievement_count).scalar()
-    if saved != _count_achievements(user_id):
+    if saved != count_achievements(user_id):
         abort_if_deleted(user_id)
         # Counted again now that the database is locked, since another sync may
         # have saved newer progress in the meantime.
-        user.update({"achievement_count": _count_achievements(user_id)})
+        user.update({"achievement_count": count_achievements(user_id)})
     db.session.commit()
 
 
@@ -473,22 +464,26 @@ def sync_title_achievements(
 
     # Fetch achievements from the platform API.
     achievements: list[AchievementData]
+    account_id: str | None
     if platform_id == PLATFORM_XBOX:
-        if not user.xuid:
+        account_id = user.xuid
+        if not account_id:
             raise AchievementAPIError("This user has no linked Xbox account.")
-        api = XboxAchievementAPI(xuid=user.xuid, media_type=media_type)
+        api = XboxAchievementAPI(xuid=account_id, media_type=media_type)
         achievements = api.get_user_achievements_for_title(
-            user.xuid, platform_title_id
+            account_id, platform_title_id
         )
     elif platform_id == PLATFORM_STEAM:
-        if not user.steam_id:
+        account_id = user.steam_id
+        if not account_id:
             raise AchievementAPIError("This user has no linked Steam account.")
-        api = SteamAchievementAPI(steam_id=user.steam_id)
+        api = SteamAchievementAPI(steam_id=account_id)
         achievements = api.get_user_achievements_for_title(
-            user.steam_id, platform_title_id
+            account_id, platform_title_id
         )
     elif platform_id == PLATFORM_PSN:
-        if not user.psn_id:
+        account_id = user.psn_id
+        if not account_id:
             raise AchievementAPIError("This user has no linked PSN account.")
         # Trophies carry no game name, and the service name must be right, so
         # both come from the title saved by the game-list sync.
@@ -498,7 +493,7 @@ def sync_title_achievements(
         media_type = psn_title.media_type or ""
         api = PSNAchievementAPI(service_name=media_type)
         achievements = api.get_user_achievements_for_title(
-            user.psn_id, platform_title_id
+            account_id, platform_title_id
         )
     else:
         raise AchievementAPIError(f"Unsupported platform: {platform_id}")
@@ -534,7 +529,7 @@ def sync_title_achievements(
         _sync_achievements(db_title, achievements, user_id, is_x360)
         db_title.raise_total(total)
         if has_changes():
-            abort_if_deleted(user_id)
+            abort_if_unlinked(user_id, platform_id, account_id)
         if is_first_sync:
             regroup_by_achievements(db_title)
 

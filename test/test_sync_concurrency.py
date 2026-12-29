@@ -371,6 +371,37 @@ class TestTitleSync:
         assert Achievement.query.one().achievement_name == "First"
 
 
+class TestUnlinkedAccounts:
+    """Users can unlink an account while its data is being saved."""
+
+    @pytest.mark.parametrize("new_game", [False, True])
+    def test_loaded_library_is_not_updated(
+        self, user: User, db_path: Path, new_game: bool
+    ) -> None:
+        """Games that were deleted after they were loaded stay deleted."""
+        with patch("src.api.sync.steam_get", _steam_library):
+            sync_user_games(user)
+        entries = [LibraryEntry("1", last_played="2024-06-01T00:00:00Z")]
+        if new_game:
+            # Matching it with other games locks the database earlier.
+            entries.append(LibraryEntry("4", name="G4"))
+        user_id = user.id
+        interfered = [
+            _once_before(LOCK_OR_UPDATE, db_path, statement)
+            for statement in (
+                "DELETE FROM user_titles",
+                "UPDATE users SET steam_id = NULL",
+            )
+        ]
+
+        with pytest.raises(AchievementAPIError, match="no longer linked"):
+            save_library(user_id, PLATFORM_STEAM, "7", entries)
+
+        assert all(interfered)
+        assert UserTitle.query.count() == 0
+        assert Title.query.count() == 3
+
+
 class TestDeletedAccounts:
     """Users can delete their account while a platform is still answering.
 
@@ -447,7 +478,7 @@ class TestDeletedAccounts:
         ]
 
         with pytest.raises(NotFound):
-            save_library(user_id, PLATFORM_STEAM, entries)
+            save_library(user_id, PLATFORM_STEAM, "7", entries)
 
         assert all(interfered)
         assert UserTitle.query.count() == 0

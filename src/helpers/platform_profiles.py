@@ -14,15 +14,13 @@ from ..models.user import User
 from . import image_cache, profile_fetches
 from .account_deletion import abort_if_deleted
 from .avatar_files import remove_unused
-from .platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
+from .platform import (
+    ACCOUNT_COLUMNS,
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
 from .platform_links import profile_url
-
-# The column of ``users`` that holds the linked account of each platform.
-ACCOUNT_COLUMNS: dict[int, str] = {
-    PLATFORM_XBOX: "xuid",
-    PLATFORM_STEAM: "steam_id",
-    PLATFORM_PSN: "psn_id",
-}
 
 _APIS: dict[int, type] = {
     PLATFORM_XBOX: XboxProfileAPI,
