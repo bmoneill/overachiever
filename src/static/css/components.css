@@ -645,6 +645,18 @@ select {
     color: var(--oa-danger);
     font-size: 0.87rem;
 }
+.guide-action {
+    margin-top: 0.8rem;
+    color: var(--oa-fg-dim);
+    font-size: 0.87rem;
+}
+.guide-action summary {
+    width: fit-content;
+    cursor: pointer;
+}
+.guide-action p {
+    margin: 0.5rem 0;
+}
 .rating-btn {
     font-variant-numeric: tabular-nums;
 }

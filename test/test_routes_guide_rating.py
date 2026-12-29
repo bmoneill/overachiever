@@ -64,6 +64,21 @@ class TestRateGuide:
         assert response.is_json
         assert GuideRating.query.count() == 0
 
+    def test_guide_deleted_meanwhile(
+        self,
+        auth_client: FlaskClient,
+        rate_path: str,
+        run_before_query: Callable[[str, str], list[str]],
+    ) -> None:
+        """A vote left behind could later count for another guide."""
+        done = run_before_query("FROM guide_rating", "DELETE FROM guides")
+
+        response = auth_client.post(rate_path, json={"rating": True})
+
+        assert done
+        assert response.status_code == 404
+        assert GuideRating.query.count() == 0
+
     @pytest.mark.parametrize(
         "body", [5, [1], "rating", None, {}, {"rating": 1}]
     )

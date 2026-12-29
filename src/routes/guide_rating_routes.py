@@ -9,6 +9,7 @@ from flask_login import current_user
 
 from .. import app
 from ..helpers.account_deletion import abort_if_deleted
+from ..helpers.guide_deletion import abort_if_guide_deleted
 from ..helpers.transactions import save
 from ..models import db
 from ..models.guide import Guide
@@ -71,6 +72,7 @@ def rate_guide(guide_id: int):
             # Different value — update vote.
             existing.rating = new_rating
         abort_if_deleted(user_id)
+        abort_if_guide_deleted(guide_id)
 
     save(write)
 

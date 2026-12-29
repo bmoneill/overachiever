@@ -8,7 +8,7 @@ from ..models.user import User
 
 # The "Last Updated" date of src/static/tos.md and privacy.md.  Change it
 # together with those documents.
-TERMS_VERSION: str = "2026-12-27"
+TERMS_VERSION: str = "2026-12-29"
 
 
 def record_acceptance(user: User) -> None:

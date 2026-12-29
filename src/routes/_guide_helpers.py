@@ -7,6 +7,8 @@ from flask_login import current_user
 from werkzeug.wrappers import Response
 
 from ..helpers.guide_submission import submit_guide
+from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.redirects import local_path_or
 from ..models.achievement import Achievement
 from ..models.guide import Guide
 from ..models.title import Title
@@ -39,3 +41,30 @@ def handle_guide_form(
 
     flash("Guide submitted!", "success")
     return redirect(page_url)
+
+
+def page_after_action(guide: Guide | None) -> str:
+    """
+    Return the page to show after a button of a guide was used.
+
+    This is the page that the button is on.  It is only unknown to users who
+    had to log in first, who get to the public page of the guide.
+
+    :param guide: The guide, or None if it no longer exists.
+    """
+    if guide is None:
+        default = url_for("index")
+    else:
+        ids = {
+            "platform": PLATFORM_ID_MAP.get(guide.platform_id, "unknown"),
+            "title_id": guide.title_id,
+        }
+        if guide.achievement:
+            default = url_for(
+                "public_achievement_guides",
+                achievement_id=guide.achievement.achievement_id,
+                **ids,
+            )
+        else:
+            default = url_for("public_game_guides", **ids)
+    return local_path_or(request.form.get("redirect_url"), default)
