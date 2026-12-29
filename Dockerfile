@@ -20,7 +20,7 @@ USER app
 
 EXPOSE 8001
 
-ENV FLASK_APP=/app/__main__.py
+ENV FLASK_APP=src
 ENV DATABASE=/app/data/overachiever.db
 
 CMD ["bash", "start.sh"]
