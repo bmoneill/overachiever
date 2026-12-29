@@ -15,45 +15,11 @@ from ..helpers.combined_achievements import (
     load_achievements,
 )
 from ..helpers.combined_games import guides_of, platform_slugs
+from ..helpers.guide_ratings import build_guide_ratings
 from ..models.achievement import Achievement
 from ..models.guide import Guide
-from ..models.guide_rating import GuideRating
 from ..models.title import Title
 from ._helpers import get_platform_or_abort
-
-
-def _build_guide_ratings(
-    guides: list[Any], user_id: int | None
-) -> dict[int, dict[str, Any]]:
-    """
-    Build a mapping of guide_id to rating counts and the current user's vote.
-
-    :param guides: List of Guide objects to compute ratings for.
-    :param user_id: ID of the currently authenticated user, or None.
-    :return: Dict mapping guide_id to {"up": int, "down": int, "user_vote": bool | None}.
-    """
-    if not guides:
-        return {}
-
-    guide_ids = [g.id for g in guides]
-
-    # Fetch all ratings for the relevant guides in a single query.
-    all_ratings = GuideRating.query.filter(
-        GuideRating.guide_id.in_(guide_ids)
-    ).all()
-
-    counts: dict[int, dict[str, Any]] = {
-        gid: {"up": 0, "down": 0, "user_vote": None} for gid in guide_ids
-    }
-    for r in all_ratings:
-        if r.rating:
-            counts[r.guide_id]["up"] += 1
-        else:
-            counts[r.guide_id]["down"] += 1
-        if user_id is not None and r.user_id == user_id:
-            counts[r.guide_id]["user_vote"] = r.rating
-
-    return counts
 
 
 @app.route("/guides/<platform>/<title_id>")
@@ -123,7 +89,7 @@ def public_game_guides(platform, title_id):
     # Compute rating counts and current user's vote for every guide on the page.
     all_guides = game_guides + achievement_guides
     user_id = current_user.id if current_user.is_authenticated else None
-    guide_ratings = _build_guide_ratings(all_guides, user_id)
+    guide_ratings = build_guide_ratings(all_guides, user_id)
 
     return render_template(
         "public_game_guides.html",

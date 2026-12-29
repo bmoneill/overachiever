@@ -10,7 +10,6 @@ No raw API response dicts are touched inside this module.
 """
 
 from html import unescape
-from typing import Any
 
 from bs4 import BeautifulSoup
 from flask import flash, redirect, render_template, request, url_for
@@ -31,6 +30,7 @@ from ..helpers.combined_achievements import (
     find_combined,
 )
 from ..helpers.combined_games import guides_of, platform_slugs
+from ..helpers.guide_ratings import build_guide_ratings
 from ..helpers.library_games import combine_library
 from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
@@ -40,7 +40,6 @@ from ..helpers.url_validation import is_http_url
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
-from ..models.guide_rating import GuideRating
 from ..models.pinned_achievement import PinnedAchievement
 from ..models.pinned_game import PinnedGame
 from ..models.title import Title
@@ -57,42 +56,6 @@ from .share import achievement_share, completion_share
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-
-def _build_guide_ratings(
-    guides: list[Any], user_id: int | None
-) -> dict[int, dict[str, Any]]:
-    """Build a mapping of guide_id to rating counts and the current user's vote.
-
-    Args:
-        guides: List of Guide objects to compute ratings for.
-        user_id: ID of the currently authenticated user, or None.
-
-    Returns:
-        Dict mapping guide_id to {"up": int, "down": int, "user_vote": bool | None}.
-    """
-    if not guides:
-        return {}
-
-    guide_ids = [g.id for g in guides]
-
-    # Fetch all ratings for the relevant guides in a single query.
-    all_ratings = GuideRating.query.filter(
-        GuideRating.guide_id.in_(guide_ids)
-    ).all()
-
-    counts: dict[int, dict[str, Any]] = {
-        gid: {"up": 0, "down": 0, "user_vote": None} for gid in guide_ids
-    }
-    for r in all_ratings:
-        if r.rating:
-            counts[r.guide_id]["up"] += 1
-        else:
-            counts[r.guide_id]["down"] += 1
-        if user_id is not None and r.user_id == user_id:
-            counts[r.guide_id]["user_vote"] = r.rating
-
-    return counts
 
 
 def find_other_platform_titles(
@@ -485,7 +448,7 @@ def game_guides(username: str, platform: str, title_id: str):
 
     # Compute rating counts and current user's vote for every guide on the page.
     user_id = current_user.id if current_user.is_authenticated else None
-    guide_ratings = _build_guide_ratings(guides, user_id)
+    guide_ratings = build_guide_ratings(guides, user_id)
 
     return render_template(
         "game_guides.html",
@@ -605,7 +568,7 @@ def achievement_guides(
 
     # Compute rating counts and current user's vote for every guide on the page.
     user_id = current_user.id if current_user.is_authenticated else None
-    guide_ratings = _build_guide_ratings(guides, user_id)
+    guide_ratings = build_guide_ratings(guides, user_id)
 
     return render_template(
         "achievement_guides.html",
