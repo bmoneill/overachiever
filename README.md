@@ -1,5 +1,5 @@
 <div align="center">
-    <h1><b><a href="https://overachiever.io">OverAchiever</a>: A multi-platform achievement manager</b></h1>
+    <h1><b><a href="https://overachiever.io">Overachiever</a>: A multi-platform achievement manager</b></h1>
     <a href="https://github.com/bmoneill/overachiever/actions/workflows/deploy.yml">
     <img alt="Deploy status" src="https://github.com/bmoneill/overachiever/actions/workflows/deploy.yml/badge.svg?branch=main" />
     </a>
@@ -18,7 +18,8 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [Deploying](#deploying)
+- [Building / Deploying](#building--deploying)
+- [Development](#development)
 - [Bugs](#bugs)
 - [License](#license)
 
@@ -35,6 +36,8 @@ Using Overachiever, you can easily access and share your achievement statistics
 across your Xbox, Steam and PlayStation libraries, as well as access user-contributed guides
 for locked achievements.
 
+![The games of a player, with their progress on each platform](doc/screenshot.png)
+
 ## Features
 
 - [x] Fast, simple UI
@@ -46,6 +49,8 @@ for locked achievements.
 - [x] User-contributed achievement guides
 - [x] User showcase
 - [x] User stats
+- [x] Timeline of recent unlocks, following other players
+- [x] Same game on several platforms shown as one
 - [x] PlayStation support
 - [x] Achievement guide ranking
 - [x] Sharing achievements and completion on X and Facebook
@@ -59,7 +64,7 @@ You need API keys for the following external APIs:
 - [OpenXBL](https://xbl.io)
 - [MailTrap](https://mailtrap.io) (if registration is enabled)
 
-Playstation is a bit more complicated, but PS support is not required
+PlayStation is a bit more complicated, but PS support is not required
 for deployment. Run the following in your checkout to get a development
 server up:
 
@@ -72,6 +77,42 @@ docker compose up --build
 The site will be available at <http://localhost:8001>.
 
 See [DEPLOYING.md](doc/DEPLOYING.md) for a more detailed guide.
+
+## Development
+
+Python 3.13 or newer is required. Install the requirements and the development
+tools into a virtual environment:
+
+```shell
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+To run the site without Docker, set up `.env` as described above, then start the
+Flask development server. It reloads when you change the code:
+
+```shell
+flask --app src run --debug --port 8001
+```
+
+Run the tests and linters before opening a PR. CI runs the same commands, with
+the tests and Pylint on both Python 3.13 and 3.14:
+
+```shell
+python -m pytest test
+ruff check
+ruff format --check
+PYTHONPATH=src pylint --fail-on=E,F --fail-under=9.0 $(git ls-files 'src/*.py')
+```
+
+Some tests run the scripts of the website in Node.js. It is installed with the
+development tools, so you do not need your own.
+
+`requirements.txt` contains what the site needs to run, and
+`requirements-dev.txt` the tools on top of that. Pylint reports some uses of
+SQLAlchemy, such as `func.count()`, as errors although they work. Disable the
+message on that line only.
 
 ## Bugs
 

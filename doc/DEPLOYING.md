@@ -134,11 +134,11 @@ Put your MailTrap API key here.
 
 #### b. `MAILTRAP_SENDER_EMAIL`
 
-Sender email for mail from OverAchiever.
+Sender email for mail from Overachiever.
 
 #### c. `MAILTRAP_SENDER_NAME`
 
-Sender name for mail from OverAchiever.
+Sender name for mail from Overachiever.
 
 #### d. `MAILTRAP_USE_SANDBOX` (optional, default=`true`)
 
@@ -147,7 +147,7 @@ delivering them. Set this to `false` to send emails to your users.
 
 #### e. `MAILTRAP_INBOX_ID`
 
-MailTrap inbox ID for OverAchiever mail. Required in sandbox mode. Leave it
+MailTrap inbox ID for Overachiever mail. Required in sandbox mode. Leave it
 empty if `MAILTRAP_USE_SANDBOX` is `false`, or no emails can be sent.
 
 ## Platform icons
@@ -167,8 +167,8 @@ machine itself, at <http://localhost:8001>.
 
 ### Without Docker
 
-Install the requirements into a virtual environment in `.venv` (the Docker image
-uses Python 3.14), then run the start script:
+Python 3.13 or newer is required (the Docker image uses 3.14). Install the
+requirements into a virtual environment in `.venv`, then run the start script:
 
 ```shell
 python3 -m venv .venv
