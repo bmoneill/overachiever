@@ -81,7 +81,11 @@ def register():
         try:
             new_user = create_user(username, email, password)
         except RegistrationError as exc:
-            flash(str(exc), "error")
+            flash(
+                f"{exc} If it is your email address, you can reset the "
+                "password on the login page.",
+                "error",
+            )
             return redirect(url_for("register"))
         record_acceptance(new_user)
 

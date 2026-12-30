@@ -174,6 +174,8 @@ class TestForms:
         ("url", "field"),
         [
             ("/settings/delete-account", "password"),
+            ("/settings/password", "current_password"),
+            ("/settings/email", "password"),
         ],
     )
     def test_prompts(

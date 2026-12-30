@@ -11,6 +11,7 @@ from .account_lookup import is_taken
 from .email_address import EMAIL_RULES, normalize_email
 from .passwords import PASSWORD_RULES, is_valid_password
 from .transactions import lock_database
+from .unverified_accounts import release_expired
 from .usernames import USERNAME_RULES, is_valid_username
 
 
@@ -47,6 +48,7 @@ def create_user(username: str, email: str, password: str) -> User:
     # This takes a moment, so do it before others have to wait.
     password_hash = generate_password_hash(password)
     lock_database()
+    release_expired(username, email)
     user = User(
         username=username,
         email=email,

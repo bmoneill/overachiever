@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import Column
 from werkzeug.exceptions import NotFound
 
-from src.helpers import login_sessions
+from src.helpers import account_tokens, login_sessions
 from src.helpers.account_deletion import abort_if_deleted, delete_account
 from src.models import db
 from src.models.achievement import Achievement
@@ -67,6 +67,9 @@ def make_full_user(
         )
         login_sessions.create(user.id)
         EmailVerificationToken.create_for_user(user.id)
+        account_tokens.create(
+            user.id, account_tokens.PASSWORD_RESET, user.email
+        )
         db_session.commit()
         return user
 

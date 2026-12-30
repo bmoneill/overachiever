@@ -143,8 +143,9 @@ to disable PlayStation syncing.
 
 ### 5. MailTrap
 
-All parameters here are ignored if `ALLOW_REGISTRATION` is false.
-MailTrap is used for email verification for new accounts.
+MailTrap is used for email verification for new accounts, for resetting
+forgotten passwords and for changing email addresses. If you do not need any of
+these, all parameters here can be left out.
 
 #### a. `MAILTRAP_API_KEY` (optional)
 

@@ -17,7 +17,7 @@ from .clock import utc_now
 from .persistent_login import REMEMBER_DAYS
 
 
-def _hash(token: str) -> str:
+def hash_token(token: str) -> str:
     """Return what is stored in place of ``token``."""
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -36,7 +36,7 @@ def create(user_id: int) -> str:
     db.session.add(
         LoginSession(
             user_id=user_id,
-            token_hash=_hash(token),
+            token_hash=hash_token(token),
             # Also without "Remember me", a copied cookie must not last.
             expires_at=now + timedelta(days=REMEMBER_DAYS),
         )
@@ -53,7 +53,7 @@ def load(token: str) -> User | None:
     user = (
         User.query.join(LoginSession, LoginSession.user_id == User.id)
         .filter(
-            LoginSession.token_hash == _hash(token),
+            LoginSession.token_hash == hash_token(token),
             LoginSession.expires_at > utc_now(),
         )
         .first()
@@ -69,13 +69,17 @@ def revoke(token: str) -> None:
 
     :param token: The token of that login.
     """
-    LoginSession.query.filter_by(token_hash=_hash(token)).delete()
+    LoginSession.query.filter_by(token_hash=hash_token(token)).delete()
 
 
-def revoke_all(user_id: int) -> None:
+def revoke_all(user_id: int, keep: str | None = None) -> None:
     """
     End every login of a user.
 
     :param user_id: The user to log out everywhere.
+    :param keep: Token of a login that does not end.
     """
-    LoginSession.query.filter_by(user_id=user_id).delete()
+    logins = LoginSession.query.filter_by(user_id=user_id)
+    if keep is not None:
+        logins = logins.filter(LoginSession.token_hash != hash_token(keep))
+    logins.delete()

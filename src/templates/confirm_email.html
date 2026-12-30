@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Change email — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block before_messages %}
+<a class="breadcrumb" href="{{ url_for('settings') }}"
+    >{{ ui.icon("back") }} Settings</a
+>
+<header class="page-head"><h1>Change email</h1></header>
+{% endblock %}
+{% block content %}
+<section class="card">
+    <p>
+        Change the email address of your account
+        <strong>{{ current_user.username }}</strong> to
+        <strong>{{ email }}</strong>?
+    </p>
+    <form
+        method="POST"
+        action="{{ url_for('confirm_email', token=token) }}"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="actions form-actions">
+            <button type="submit" class="btn btn-primary">Change email</button>
+            <a class="btn" href="{{ url_for('settings') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

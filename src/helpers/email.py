@@ -97,6 +97,31 @@ def reserve_verification_email(to_address: str) -> bool:
     )
 
 
+def send_email(
+    to_address: str, username: str, subject: str, text: str, html: str
+) -> None:
+    """
+    Send an email via MailTrap.
+
+    :param to_address: The recipient's email address.
+    :param username: The recipient's username.
+    :param subject: The subject line.
+    :param text: The content as plain text.
+    :param html: The content as an HTML document.
+    :raises KeyError: If ``MAILTRAP_API_KEY`` is not configured.
+    :raises Exception: Re-raises any error from the MailTrap client.
+    """
+    client = _get_client()
+    mail = mt.Mail(
+        sender=mt.Address(email=_SENDER_EMAIL, name=_SENDER_NAME),
+        to=[mt.Address(email=to_address, name=username)],
+        subject=subject,
+        text=text,
+        html=html,
+    )
+    client.send(mail)
+
+
 def send_verification_email(
     to_address: str, username: str, verify_url: str
 ) -> None:
@@ -109,12 +134,11 @@ def send_verification_email(
     :raises KeyError: If ``MAILTRAP_API_KEY`` is not configured.
     :raises Exception: Re-raises any error from the MailTrap client.
     """
-    client = _get_client()
-
     text_body = (
         f"Hi {username},\n\n"
         "Thanks for signing up for OverAchiever!\n\n"
-        "Please verify your email address by visiting the link below:\n\n"
+        "Please verify your email address by visiting the link below. You need "
+        "the password you signed up with:\n\n"
         f"  {verify_url}\n\n"
         "This link expires in 24 hours.\n\n"
         "If you didn't create an account, you can safely ignore this email.\n\n"
@@ -129,7 +153,8 @@ def send_verification_email(
                padding: 2rem; color: #cdd6f4; background: #1e1e2e;">
     <h2 style="color: #cba6f7;">Welcome to OverAchiever, {html_username}!</h2>
     <p>Thanks for signing up. Click the button below to verify your
-       email address and activate your account.</p>
+       email address and activate your account. You need the password you
+       signed up with.</p>
     <p style="text-align: center; margin: 2rem 0;">
       <a href="{html_url}"
          style="background: #cba6f7; color: #1e1e2e; padding: 0.75rem 1.5rem;
@@ -148,12 +173,10 @@ def send_verification_email(
   </body>
 </html>"""
 
-    mail = mt.Mail(
-        sender=mt.Address(email=_SENDER_EMAIL, name=_SENDER_NAME),
-        to=[mt.Address(email=to_address, name=username)],
-        subject="Verify your OverAchiever email address",
-        text=text_body,
-        html=html_body,
+    send_email(
+        to_address,
+        username,
+        "Verify your OverAchiever email address",
+        text_body,
+        html_body,
     )
-
-    client.send(mail)

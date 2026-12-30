@@ -112,6 +112,17 @@
 </section>
 
 <section class="card">
+    <h2 class="card-header">Email and password</h2>
+    <p>Your email address is <strong>{{ current_user.email }}</strong>.</p>
+    <div class="actions">
+        <a class="btn" href="{{ url_for('change_email') }}">Change email…</a>
+        <a class="btn" href="{{ url_for('change_password') }}"
+            >Change password…</a
+        >
+    </div>
+</section>
+
+<section class="card">
     <h2 class="card-header">Logins</h2>
     <p>
         Log out on every device and browser, for example after using a shared

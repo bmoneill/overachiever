@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import abort
 
 from ..models import db
+from ..models.account_token import AccountToken
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.guide import Guide
 from ..models.guide_rating import GuideRating
@@ -23,6 +24,7 @@ from .transactions import lock_database
 # not enforce foreign keys here, so a model missing from this list would leave
 # its rows behind.
 _OWNED_MODELS: tuple[type[db.Model], ...] = (
+    AccountToken,
     EmailVerificationToken,
     GuideRating,
     LoginSession,
@@ -32,6 +34,22 @@ _OWNED_MODELS: tuple[type[db.Model], ...] = (
     UserAchievement,
     UserTitle,
 )
+
+
+def owns_rows(user_id: int) -> bool:
+    """
+    Return whether deleting a user would delete or change anything of theirs.
+
+    Links that were emailed to them do not count, and neither do followers,
+    since anyone can follow a user.
+
+    :param user_id: The user to check.
+    """
+    models = set(_OWNED_MODELS) - {AccountToken, EmailVerificationToken}
+    return any(
+        model.query.filter_by(user_id=user_id).first()
+        for model in (*models, Guide)
+    ) or bool(UserFollow.query.filter_by(follower_id=user_id).first())
 
 
 def delete_account(user_id: int) -> list[str]:
