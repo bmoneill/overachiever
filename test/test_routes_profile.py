@@ -8,6 +8,7 @@ network I/O occurs during tests.
 
 from __future__ import annotations
 
+import re
 from typing import Callable
 from unittest.mock import patch
 
@@ -42,6 +43,31 @@ class TestProfilePage:
         response = client.get("/profile/alice")
 
         assert response.status_code == 200
+
+    def test_unlocks_without_known_time_are_last(
+        self,
+        client: FlaskClient,
+        make_user,
+        make_achievement,
+        make_user_achievement,
+        db_session,
+    ) -> None:
+        """They have no date, and do not push others out of the list."""
+        user = make_user(username="alice")
+        times = [None, "2024-01-15T10:30:00Z", None, "2024-02-15T10:30:00Z"]
+        for number, time in enumerate(times):
+            make_user_achievement(
+                user=user,
+                achievement=make_achievement(achievement_name=f"No{number}"),
+                time_unlocked=time,
+            )
+        db_session.commit()
+
+        page = client.get("/profile/alice").text
+
+        names = re.findall(r">No(\d)</a", page)
+        assert names == ["3", "1", "2", "0"]
+        assert page.count("Unlocked 20") == page.count("Unlocked ") == 2
 
     @pytest.mark.parametrize("progress", [None, 5])
     def test_pinned_game_with_unknown_progress(

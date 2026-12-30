@@ -21,6 +21,7 @@
 - [Upgrading](#upgrading)
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
+  - [Missing account names](#missing-account-names)
   - [Missing icons](#missing-icons)
   - [Reported guides](#reported-guides)
   - [API response cache](#api-response-cache)
@@ -326,8 +327,13 @@ Docker, rebuild the image afterwards.
 
 `scripts/image_compressor.py` is a small service which shrinks the images that
 the site downloads, such as game covers, achievement icons and avatars. Each one
-is replaced by a JPEG 128 pixels high, with the same aspect ratio, in
-`src/static/img`.
+is replaced by a JPEG, or by a PNG if it is transparent, in `src/static/img`.
+Images higher than 128 pixels are scaled down to that height, with the same
+aspect ratio.
+
+The new version is first written to a file ending in `.compressing` next to the
+image. If the compressor is killed, such a file can remain. It is deleted when
+the compressor next starts, once it is an hour old.
 
 The start script runs it for you. To run it on its own:
 
@@ -491,6 +497,21 @@ it with any ID of the game lists the IDs of all its entries:
 python -m scripts.uncombine_game 34 --dry-run  # preview only
 python -m scripts.uncombine_game 34
 ```
+
+### Missing account names
+
+The names and pictures of platform accounts are stored when users link them.
+Versions from before December 26, 2026 did not do so, and the settings show
+"Linked" in place of the names of such accounts. After upgrading from one of
+these versions, run this once:
+
+```shell
+python -m scripts.backfill_platform_profiles
+```
+
+It asks the platforms for the profile of every account that is missing one. If
+it reports failed requests, run it again later. With Docker, prefix the command
+with `docker compose exec web`.
 
 ### Missing icons
 

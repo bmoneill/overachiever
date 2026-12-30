@@ -14,6 +14,13 @@ PLATFORM_NAME_MAP: dict[str, int] = {
     "steam": PLATFORM_STEAM,
 }
 
+# The column of ``users`` that holds the linked account of each platform.
+ACCOUNT_COLUMNS: dict[int, str] = {
+    PLATFORM_XBOX: "xuid",
+    PLATFORM_STEAM: "steam_id",
+    PLATFORM_PSN: "psn_id",
+}
+
 # Platforms where a locked description marks an achievement as secret.
 SECRET_WHEN_LOCKED: set[int] = {PLATFORM_PSN, PLATFORM_STEAM}
 

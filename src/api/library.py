@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import batched
 
-from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.game_matching import GameMatcher, is_unnamed
 from ..helpers.game_validation import regroup_by_achievements
 from ..helpers.manual_icons import is_manual_icon
+from ..helpers.platform_data import abort_if_unlinked
 from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
 from ..models.title import Title
@@ -37,7 +37,7 @@ class LibraryEntry:
 
 
 def save_library(
-    user_id: int, platform: int, entries: list[LibraryEntry]
+    user_id: int, platform: int, account_id: str, entries: list[LibraryEntry]
 ) -> None:
     """
     Create or update the :class:`Title` and :class:`UserTitle` of every entry.
@@ -50,7 +50,9 @@ def save_library(
 
     :param user_id: The owner of the library.
     :param platform: The platform all entries belong to.
+    :param account_id: The platform account that the library was requested for.
     :param entries: The games in the library.
+    :raises AchievementAPIError: If the account was unlinked in the meantime.
     """
 
     def write() -> None:
@@ -62,7 +64,7 @@ def save_library(
         if unmatched:
             matcher = GameMatcher(platform)
             # The matcher has locked the database, so this stays true.
-            abort_if_deleted(user_id)
+            abort_if_unlinked(user_id, platform, account_id)
             # Another sync may have matched them before the database was
             # locked.  If it added new ones, saving fails and is repeated.
             existing = [
@@ -111,7 +113,7 @@ def save_library(
                     last_played=entry.last_played or None,
                 )
         if matcher is None and has_changes():
-            abort_if_deleted(user_id)
+            abort_if_unlinked(user_id, platform, account_id)
 
     save(write)
 

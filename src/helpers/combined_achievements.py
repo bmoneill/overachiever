@@ -12,7 +12,7 @@ from .combined_games import platform_slugs
 from .manual_icons import preferred_icon
 from .names import normalize_name
 from .platform import SECRET_WHEN_LOCKED
-from .time_format import EARLIEST_REAL_UNLOCK
+from .time_format import known_unlock_time
 
 
 @dataclass
@@ -72,10 +72,10 @@ class CombinedAchievement:
     @property
     def time_unlocked(self) -> str | None:
         """When the player first unlocked this, if known."""
-        times = [m.time_unlocked for m in self._unlocked_members]
-        known = [time for time in times if time]
-        real = [time for time in known if time > EARLIEST_REAL_UNLOCK]
-        return min(real or known, default=None)
+        times = (
+            known_unlock_time(m.time_unlocked) for m in self._unlocked_members
+        )
+        return min(filter(None, times), default=None)
 
     @property
     def name(self) -> str:

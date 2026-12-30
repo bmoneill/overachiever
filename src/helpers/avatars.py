@@ -13,8 +13,13 @@ from ..api.profile import Profile
 from ..models import db
 from ..models.user import User
 from .account_deletion import abort_if_deleted
-from .platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
-from .platform_profiles import ACCOUNT_COLUMNS, get_profile, save_profile
+from .platform import (
+    ACCOUNT_COLUMNS,
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
+from .platform_profiles import get_profile, save_profile
 from .rate_limit import allow
 
 # The order in which the choices are offered.

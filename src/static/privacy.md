@@ -92,7 +92,9 @@ You can block or delete cookies in your browser. Logging in does not work withou
 
 ## 9. Account Linking and Control
 
-You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account. Games and achievements already collected remain, and may stay visible, until you delete your account or ask us to delete them.
+You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account, and deletes the games, achievements and pins that came from it. The same happens if another user shows that the account is theirs.
+
+Unlinking did not delete them before December 29, 2026. If you have any left from an account you unlinked earlier, you can delete them in your settings. Linking an account of the same platform deletes them as well.
 
 ## 10. Your Rights
 

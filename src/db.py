@@ -4,13 +4,15 @@ Initializes the database.
 
 import os
 
-from sqlalchemy import Connection, inspect
+from sqlalchemy import Connection, inspect, update
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateIndex
 
+from .helpers.time_format import EARLIEST_REAL_UNLOCK
 from .models import db
 from .models.title import COMBINED_INTO_INDEX
 from .models.user import PSN_ID_INDEX
+from .models.user_achievement import UserAchievement
 
 _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -54,6 +56,18 @@ def _add_columns(
             )
 
 
+def _clear_placeholder_times(connection: Connection) -> None:
+    """Remove dates such as 0001-01-01, which used to be saved as unlock times.
+
+    Syncs save them as unknown now, see ``known_unlock_time``.
+    """
+    connection.execute(
+        update(UserAchievement)
+        .where(UserAchievement.time_unlocked < EARLIEST_REAL_UNLOCK)
+        .values(time_unlocked=None)
+    )
+
+
 def init_app(app):
     """Configure SQLAlchemy on the Flask application and create tables."""
     app.config.setdefault(
@@ -77,6 +91,7 @@ def init_app(app):
         _add_columns(connection, "pinned_achievements", _NEW_PIN_COLUMNS)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
+        _clear_placeholder_times(connection)
         connection.commit()
 
     # With "gunicorn --preload" this runs before the workers are forked.  SQLite

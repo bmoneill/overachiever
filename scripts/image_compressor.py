@@ -27,6 +27,7 @@ import errno
 import logging
 import os
 import queue
+import secrets
 import selectors
 import signal
 import socket
@@ -67,14 +68,85 @@ log = logging.getLogger("image_compressor")
 # Compression logic
 # ---------------------------------------------------------------------------
 
+# Larger images are scaled down to this height in pixels.
+MAX_HEIGHT: int = 128
+
+# Where the site keeps the images it downloads.
+IMAGE_DIR: str = os.path.join(
+    os.path.dirname(__file__), "..", "src", "static", "img"
+)
+
+# Ending of the files that images are written to until they are complete.
+PARTIAL_SUFFIX: str = ".compressing"
+# Seconds after which such a file is not being written anymore.
+ABANDONED_AFTER: int = 60 * 60
+
+
+def _shrink(img: Image.Image) -> Image.Image:
+    """Return *img* at no more than ``MAX_HEIGHT``.
+
+    The mode is ``RGBA`` if any part of it is transparent, or else ``RGB``.
+    """
+    small = img.convert("RGBA" if img.has_transparency_data else "RGB")
+    if small.mode == "RGBA" and small.getchannel("A").getextrema()[0] == 255:
+        # Many images could be transparent, but are not.
+        small = small.convert("RGB")
+    if small.height <= MAX_HEIGHT:
+        return small
+    width = max(1, int(MAX_HEIGHT * small.width / small.height))
+    return small.resize((width, MAX_HEIGHT))
+
+
+def _is_same_file(image_path: str, opened: os.stat_result) -> bool:
+    """Return whether *image_path* is still the file that was opened."""
+    try:
+        return os.path.samestat(os.stat(image_path), opened)
+    except FileNotFoundError:
+        return False
+
 
 def compress_image(image_path: str, quality: int = 70) -> None:
-    """Resize and compress *image_path* in place."""
-    with Image.open(image_path) as img:
-        rgb_img = img.convert("RGB")
-        ratio = img.width / img.height
-        resized_img = rgb_img.resize((int(128 * ratio), 128))
-        resized_img.save(image_path, "JPEG", optimize=True, quality=quality)
+    """Replace *image_path* with a smaller version of the image.
+
+    It becomes a JPEG, or a PNG if it is transparent.  Browsers tell them apart
+    by their content, since the names of cached images have no extension.
+
+    The new version is complete before it takes the place of the old one, so
+    nobody can receive a part of it.  Nothing happens if the site has replaced
+    or deleted the image in the meantime.
+    """
+    # The name cannot be guessed, because everything in the cache is served.
+    partial_path = f"{image_path}.{secrets.token_hex(8)}{PARTIAL_SUFFIX}"
+    # Open until the end, so that no new file can look like this one.
+    with open(image_path, "rb") as file, Image.open(file) as img:
+        opened = os.fstat(file.fileno())
+        small = _shrink(img)
+        try:
+            if small.mode == "RGBA":
+                small.save(partial_path, "PNG", optimize=True)
+            else:
+                small.save(partial_path, "JPEG", optimize=True, quality=quality)
+            os.chmod(partial_path, opened.st_mode & 0o777)
+            if _is_same_file(image_path, opened):
+                os.replace(partial_path, image_path)
+        finally:
+            if os.path.exists(partial_path):
+                os.remove(partial_path)
+
+
+def remove_abandoned_files(directory: str) -> None:
+    """Delete what a compressor that was killed has left in *directory*."""
+    if not os.path.isdir(directory):
+        return
+    for name in os.listdir(directory):
+        if not name.endswith(PARTIAL_SUFFIX):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if time.time() - os.path.getmtime(path) > ABANDONED_AFTER:
+                os.remove(path)
+        except OSError as exc:
+            log.warning("Could not delete %s: %s", path, exc)
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +299,8 @@ def serve() -> None:
         PORT,
         MAX_WORKERS,
     )
+
+    remove_abandoned_files(IMAGE_DIR)
 
     # -- Event loop ----------------------------------------------------------
     signal.signal(signal.SIGINT, _shutdown)

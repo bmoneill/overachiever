@@ -45,12 +45,13 @@ CacheKey = tuple[str | int | None, ...]
 
 PSN_NPSSO: str | None = os.environ.get("PSN_NPSSO")
 
-# PSN is believed to allow about 300 requests per 15 minutes.  The cap below
-# applies to each process, so two gunicorn workers send at most 200.
+# PSN is believed to allow about 300 requests per 15 minutes.  This cap applies
+# to each process.
 MAX_REQUESTS_PER_WINDOW = 100
 WINDOW_MINUTES = 15
-# These two are counted across all processes.  All requests of a visitor can
-# end up at the same process, so the share is a third of what one may send.
+# These two are counted across all processes, so the first one holds for any
+# number of gunicorn workers.  All requests of a visitor can end up at the same
+# process, so the share is a third of what one may send.
 MAX_SHARED_REQUESTS_PER_WINDOW = 200
 MAX_VISITOR_REQUESTS_PER_WINDOW = MAX_REQUESTS_PER_WINDOW // 3
 

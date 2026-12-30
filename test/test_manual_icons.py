@@ -19,7 +19,12 @@ from src.helpers.manual_icons import (
     preferred_icon,
     read_source,
 )
-from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
+from src.helpers.platform import (
+    ACCOUNT_COLUMNS,
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
 
 
 def _png() -> bytes:
@@ -95,8 +100,9 @@ def test_game_sync_keeps_import(
     url = import_game_icon(title.id, source)
 
     save_library(
-        make_user().id,
+        make_user(**{ACCOUNT_COLUMNS[platform]: "1"}).id,
         platform,
+        "1",
         [LibraryEntry(platform_title_id="10", image_path="/static/img/new")],
     )
 
@@ -235,9 +241,7 @@ def test_script_reports_errors(app, db_session, source):
             import_icon.main(["game", "999", source])
 
 
-def test_script_imports_game_icon(
-    app, db_session, make_title, source, capsys
-):
+def test_script_imports_game_icon(app, db_session, make_title, source, capsys):
     """The script imports and compresses an icon."""
     title = make_title(image_url=None)
     with patch.object(import_icon, "app", app):

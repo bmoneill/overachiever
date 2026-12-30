@@ -13,6 +13,13 @@ _MAX_RELATIVE_DAYS = 30
 EARLIEST_REAL_UNLOCK = "1970-01-02"
 
 
+def known_unlock_time(timestamp: str | None) -> str | None:
+    """Return *timestamp*, or ``None`` if it stands for an unknown time."""
+    if not timestamp or timestamp < EARLIEST_REAL_UNLOCK:
+        return None
+    return timestamp
+
+
 def _plural(count: int, unit: str) -> str:
     """Return *count* and *unit* as an "ago" phrase (``"2 days ago"``)."""
     return f"{count} {unit}{'' if count == 1 else 's'} ago"

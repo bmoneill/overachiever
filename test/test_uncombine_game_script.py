@@ -58,7 +58,12 @@ def test_main_entry(ids: list[int]) -> None:
 def test_stays_separate(ids: list[int], make_user) -> None:
     """Syncing the entry does not combine it again."""
     uncombine_game.main([str(ids[1])])
-    save_library(make_user().id, PLATFORM_STEAM, [LibraryEntry("7", "Halo")])
+    save_library(
+        make_user(steam_id="1").id,
+        PLATFORM_STEAM,
+        "1",
+        [LibraryEntry("7", "Halo")],
+    )
 
     assert _stored(ids) == [None, None, ids[0]]
 
@@ -73,7 +78,12 @@ def test_stays_separate_when_it_gets_a_name(make_user, make_title) -> None:
     db.session.commit()
     ids = [xbox.id, steam.id]
     uncombine_game.main([str(steam.id)])
-    save_library(make_user().id, PLATFORM_STEAM, [LibraryEntry("7", "Halo")])
+    save_library(
+        make_user(steam_id="1").id,
+        PLATFORM_STEAM,
+        "1",
+        [LibraryEntry("7", "Halo")],
+    )
 
     assert steam.name == "Halo"
     assert _stored(ids) == [None, None]
@@ -87,7 +97,9 @@ def test_new_entries_are_not_combined_with_it(make_user, make_title) -> None:
     db.session.commit()
     ids = [steam.id, xbox.id]
     uncombine_game.main([str(steam.id)])
-    save_library(make_user().id, PLATFORM_PSN, [LibraryEntry("7", "Prey")])
+    save_library(
+        make_user(psn_id="1").id, PLATFORM_PSN, "1", [LibraryEntry("7", "Prey")]
+    )
 
     psn = Title.query.filter_by(platform=PLATFORM_PSN).one()
     assert _stored([*ids, psn.id]) == [None, None, ids[1]]

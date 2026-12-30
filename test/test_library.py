@@ -16,7 +16,7 @@ from src.models.user_title import UserTitle
 @pytest.fixture()
 def user(make_user, db_session) -> User:
     """The owner of the library."""
-    user = make_user()
+    user = make_user(xuid="1", steam_id="1")
     db_session.commit()
     return user
 
@@ -40,7 +40,7 @@ class TestSaveLibrary:
 
     def test_creates_rows(self, user: User) -> None:
         """New games get a title and a row for the user."""
-        save_library(user.id, PLATFORM_XBOX, [_entry("7"), _entry("8")])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry("7"), _entry("8")])
 
         row = UserTitle.query.join(Title).filter_by(platform_title_id="7").one()
         assert UserTitle.query.count() == 2
@@ -56,10 +56,11 @@ class TestSaveLibrary:
 
     def test_updates_progress(self, user: User) -> None:
         """Existing rows are updated instead of duplicated."""
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
         save_library(
             user.id,
             PLATFORM_XBOX,
+            "1",
             [
                 _entry(
                     current_achievements=8,
@@ -76,8 +77,8 @@ class TestSaveLibrary:
 
     def test_unknown_values_do_not_overwrite(self, user: User) -> None:
         """Progress is unknown when a request was refused or has failed."""
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
-        save_library(user.id, PLATFORM_XBOX, [LibraryEntry("7", "Game 7")])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [LibraryEntry("7", "Game 7")])
 
         row = UserTitle.query.one()
         assert row.current_achievements == 5
@@ -98,7 +99,7 @@ class TestSaveLibrary:
         )
         db_session.commit()
 
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
 
         assert title.image_url == "/static/img/7"
         assert title.media_type == "Game"
@@ -110,10 +111,10 @@ class TestSaveLibrary:
         )
         db_session.commit()
 
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
         assert title.name == "Game 7"
 
-        save_library(user.id, PLATFORM_XBOX, [LibraryEntry("7")])
+        save_library(user.id, PLATFORM_XBOX, "1", [LibraryEntry("7")])
         assert title.name == "Game 7"
 
     @pytest.mark.parametrize(
@@ -126,16 +127,16 @@ class TestSaveLibrary:
 
         The platforms sometimes report no total, or one that is too low.
         """
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
         save_library(
-            user.id, PLATFORM_XBOX, [_entry(total_achievements=reported)]
+            user.id, PLATFORM_XBOX, "1", [_entry(total_achievements=reported)]
         )
 
         assert Title.query.one().total_achievements == expected
 
     def test_name_is_not_required(self, user: User) -> None:
         """Games are listed even if the platform does not name them."""
-        save_library(user.id, PLATFORM_XBOX, [LibraryEntry("7")])
+        save_library(user.id, PLATFORM_XBOX, "1", [LibraryEntry("7")])
 
         title = Title.query.one()
         assert title.name == "Unknown Title"
@@ -143,10 +144,14 @@ class TestSaveLibrary:
 
     def test_rows_of_others_are_untouched(self, user: User, make_user) -> None:
         """Users share titles, but not their progress.  IDs are per platform."""
-        other = make_user()
-        save_library(other.id, PLATFORM_XBOX, [_entry()])
-        save_library(user.id, PLATFORM_XBOX, [_entry(current_achievements=1)])
-        save_library(user.id, PLATFORM_STEAM, [_entry(current_achievements=2)])
+        other = make_user(xuid="1")
+        save_library(other.id, PLATFORM_XBOX, "1", [_entry()])
+        save_library(
+            user.id, PLATFORM_XBOX, "1", [_entry(current_achievements=1)]
+        )
+        save_library(
+            user.id, PLATFORM_STEAM, "1", [_entry(current_achievements=2)]
+        )
 
         assert Title.query.count() == 2
         row = UserTitle.query.filter_by(user_id=other.id).one()
@@ -154,7 +159,7 @@ class TestSaveLibrary:
 
     def test_repeated_games_are_saved_once(self, user: User) -> None:
         """The platform listing a game twice is not an error."""
-        save_library(user.id, PLATFORM_XBOX, [_entry(), _entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry(), _entry()])
 
         assert UserTitle.query.count() == 1
 
@@ -162,11 +167,11 @@ class TestSaveLibrary:
         self, user: User, record_queries
     ) -> None:
         """Looking at a library must not have to wait for others to write."""
-        save_library(user.id, PLATFORM_XBOX, [_entry()])
+        save_library(user.id, PLATFORM_XBOX, "1", [_entry()])
         user_id = user.id
 
         with record_queries() as queries:
-            save_library(user_id, PLATFORM_XBOX, [_entry()])
+            save_library(user_id, PLATFORM_XBOX, "1", [_entry()])
 
         assert queries
         assert all(query.startswith("SELECT") for query in queries)
@@ -180,7 +185,10 @@ class TestSaveLibrary:
         up thousands of rows one by one in between took far too long.
         """
         save_library(
-            user.id, PLATFORM_XBOX, [_entry(str(i)) for i in range(0, 1200, 2)]
+            user.id,
+            PLATFORM_XBOX,
+            "1",
+            [_entry(str(i)) for i in range(0, 1200, 2)],
         )
         user_id = user.id  # Loaded here, since it would count as a read.
         kinds: list[str] = []
@@ -191,7 +199,7 @@ class TestSaveLibrary:
         entries = [_entry(str(i), current_achievements=6) for i in range(1200)]
         event.listen(db.engine, "before_cursor_execute", record)
         try:
-            save_library(user_id, PLATFORM_XBOX, entries)
+            save_library(user_id, PLATFORM_XBOX, "1", entries)
         finally:
             event.remove(db.engine, "before_cursor_execute", record)
 

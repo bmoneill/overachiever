@@ -24,6 +24,26 @@
         </button>
     </form>
 </div>
+<p class="field-note">
+    Unlinking also deletes the games, achievements and pins that came from this
+    account.
+</p>
+{% endmacro %}
+
+{# Games of an account that was unlinked when that did not delete them yet. #}
+{% macro leftover_games(name, unlink_url, token=none) %}
+<form class="verify-account" method="POST" action="{{ unlink_url }}">
+    {% if token %}
+    <input type="hidden" name="csrf_token" value="{{ token }}" />
+    {% endif %}
+    <p>
+        You still have games from an account that you unlinked. They are deleted
+        if you link one again.
+    </p>
+    <button type="submit" class="btn btn-danger btn-small">
+        Delete games, achievements and pins from {{ name }}
+    </button>
+</form>
 {% endmacro %}
 
 {# Asks for proof that the account being linked belongs to the user. #}
@@ -55,6 +75,9 @@
     {% if current_user.xuid %}
     {{ linked_account(xbox_profile, "Xbox", "XUID", current_user.xuid, url_for('xbox_unlink')) }}
     {% else %}
+    {% if "xbox" in platforms_with_games %}
+    {{ leftover_games("Xbox", url_for('xbox_unlink')) }}
+    {% endif %}
     {% if xbox_pending %}
     {{ verify_account(xbox_pending.gamertag, xbox_pending.code, "your Xbox bio", url_for('xbox_link_verify')) }}
     {% endif %}
@@ -73,6 +96,9 @@
     {% if current_user.steam_id %}
     {{ linked_account(steam_profile, "Steam", "Steam ID", current_user.steam_id, url_for('steam_unlink')) }}
     {% else %}
+    {% if "steam" in platforms_with_games %}
+    {{ leftover_games("Steam", url_for('steam_unlink')) }}
+    {% endif %}
     <form method="POST" action="{{ url_for('steam_link') }}">
         <button type="submit" class="btn btn-primary">
             Sign in through Steam
@@ -86,6 +112,9 @@
     {% if current_user.psn_id %}
     {{ linked_account(psn_profile, "PSN", "Account ID", current_user.psn_id, url_for('psn_unlink'), csrf_token()) }}
     {% else %}
+    {% if "psn" in platforms_with_games %}
+    {{ leftover_games("PlayStation", url_for('psn_unlink'), csrf_token()) }}
+    {% endif %}
     {% if psn_pending %}
     {{ verify_account(psn_pending.online_id, psn_pending.code, 'the "About Me" text of your PSN profile', url_for('psn_link_verify'), csrf_token()) }}
     {% endif %}

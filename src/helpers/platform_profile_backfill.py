@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 from ..models.platform_profile import PlatformProfile
 from ..models.user import User
-from .platform_profiles import ACCOUNT_COLUMNS, save_profile
+from .platform import ACCOUNT_COLUMNS
+from .platform_profiles import save_profile
 
 
 @dataclass

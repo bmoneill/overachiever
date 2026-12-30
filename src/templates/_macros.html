@@ -43,17 +43,20 @@
 {% endmacro %}
 
 {# Cover, achievement icon or avatar. Falls back to the first letter of
-   `label`. With lazy=true, the browser loads it once it is needed. #}
+   `label`, also if it fails to load, see js/thumb-fallback.js. With lazy=true,
+   the browser loads it once it is needed. #}
 {% macro thumb(url, label, lazy=false, class="") %}
+{% set letter = (label or "?")[:1] | upper %}
 {% if url %}
 <img
     class="thumb {{ class }}"
     {% if lazy %}loading="lazy"{% endif %}
     src="{{ url }}"
     alt=""
+    data-letter="{{ letter }}"
 />
 {% else %}
-<span class="thumb {{ class }}" aria-hidden="true">{{ (label or "?")[:1] | upper }}</span>
+<span class="thumb {{ class }}" aria-hidden="true">{{ letter }}</span>
 {% endif %}
 {% endmacro %}
 
