@@ -12,6 +12,7 @@ from src.helpers.email import (
     MAX_EMAILS_PER_ADDRESS,
     MAX_EMAILS_TOTAL,
     _get_client,
+    _setting,
     reserve_verification_email,
     send_verification_email,
 )
@@ -51,6 +52,29 @@ class TestGetClient:
             monkeypatch.setenv("MAILTRAP_USE_SANDBOX", value)
 
         assert _get_client().sandbox is expected
+
+
+class TestSetting:
+    """Tests for :func:`src.helpers.email._setting`."""
+
+    @pytest.mark.parametrize("value", [None, "", "  "])
+    def test_empty_means_unset(
+        self, value: str | None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Regression test: an empty sender was used as it is."""
+        monkeypatch.delenv("MAILTRAP_SENDER_EMAIL", raising=False)
+        if value is not None:
+            monkeypatch.setenv("MAILTRAP_SENDER_EMAIL", value)
+
+        assert _setting("MAILTRAP_SENDER_EMAIL", "a@b.example") == "a@b.example"
+
+    def test_configured_value_is_used(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A value replaces the default."""
+        monkeypatch.setenv("MAILTRAP_SENDER_NAME", "My Site")
+
+        assert _setting("MAILTRAP_SENDER_NAME", "OverAchiever") == "My Site"
 
 
 class TestSendVerificationEmail:

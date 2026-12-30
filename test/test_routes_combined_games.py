@@ -307,7 +307,7 @@ class TestGuides:
         assert "Souls" in page
         assert "Also on other platforms" not in game_page + page
 
-    @patch("src.routes.games.fetch_public_text", return_value="")
+    @patch("src.helpers.guide_metadata.fetch_public_text", return_value="")
     def test_duplicates(
         self, _fetch: MagicMock, auth_client: FlaskClient, game
     ) -> None:

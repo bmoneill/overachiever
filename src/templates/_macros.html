@@ -2,7 +2,7 @@
 
 {# Bump when a file under static/ changes: static files are cached for 14
    days, and a new query string makes browsers fetch the new version. #}
-{% set ASSET_VERSION = "14" %}
+{% set ASSET_VERSION = "15" %}
 
 {% set PLATFORM_NAMES = {"xbox": "Xbox", "steam": "Steam", "psn": "PlayStation"} %}
 
@@ -119,36 +119,77 @@
 </select>
 {% endmacro %}
 
-{% macro guide_card(guide, rating, can_rate) %}
+{# Guides from before the limits can have links and texts of any length. Only the
+   start of such texts is shown, and such links lead nowhere. #}
+{% macro _guide_link(guide, class, text) %}
+<a
+    class="{{ class }}"
+    {% if guide.url | length <= guide.MAX_URL_LENGTH %}
+    href="{{ guide.url }}"
+    target="_blank"
+    rel="noopener noreferrer"
+    {% endif %}
+    >{{ text | truncate(guide.MAX_TITLE_LENGTH, true) }}</a
+>
+{% endmacro %}
+
+{% macro guide_title(guide) %}
+{{ _guide_link(guide, "guide-title", guide.title or guide.url) }}
+{% endmacro %}
+
+{% macro guide_description(guide) %}
+{% if guide.description %}
+<p class="guide-description">{{ guide.description | truncate(guide.MAX_DESCRIPTION_LENGTH, true) }}</p>
+{% endif %}
+{% endmacro %}
+
+{# `user_id` is the ID of the current user, or none for visitors. `page_url` is
+   the address of the page, to return to it. #}
+{% macro guide_card(guide, rating, user_id, page_url) %}
+{% set can_rate = user_id is not none %}
 <article class="guide-card">
-    <a
-        class="guide-title"
-        href="{{ guide.url }}"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ guide.title or guide.url }}</a
-    >
-    <a
-        class="guide-url"
-        href="{{ guide.url }}"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ guide.url }}</a
-    >
-    {% if guide.description %}
-    <p class="guide-description">{{ guide.description }}</p>
-    {% endif %} {% if guide.note %}
-    <p class="guide-note">Note: {{ guide.note }}</p>
+    {{ guide_title(guide) }}
+    {{ _guide_link(guide, "guide-url", guide.url) }}
+    {{ guide_description(guide) }}
+    {% if guide.note %}
+    <p class="guide-note">Note: {{ guide.note | truncate(guide.MAX_NOTE_LENGTH, true) }}</p>
     {% endif %}
     <div class="guide-meta">
         <span>Submitted by {{ guide.author or "Anonymous" }}</span>
         {% if guide.created_at %}<span>{{ guide.created_at[:10] }}</span>{% endif %}
     </div>
-    <div class="guide-rating-bar" data-guide-id="{{ guide.id }}">
+    <div
+        class="guide-rating-bar"
+        data-guide-id="{{ guide.id }}"
+        {% if can_rate %}data-login-url="{{ url_for('login', next=page_url) }}"{% endif %}
+    >
         {{ _rating_button("up", rating.up, rating.user_vote == true, can_rate) }}
         {{ _rating_button("down", rating.down, rating.user_vote == false, can_rate) }}
+        {% if can_rate %}
+        <p class="rating-status" role="status" data-rating-status></p>
+        {% endif %}
     </div>
+    {% if can_rate %}
+    {% if guide.user_id == user_id %}
+    {{ _guide_action("delete_guide", guide, page_url, "Delete", "This also deletes its ratings and cannot be undone.") }}
+    {% else %}
+    {{ _guide_action("report_guide", guide, page_url, "Report", "Report guides that are spam, harmful or in the wrong place.") }}
+    {% endif %}
+    {% endif %}
 </article>
+{% endmacro %}
+
+{# A button that is only shown after opening it, to avoid accidents. #}
+{% macro _guide_action(endpoint, guide, page_url, label, text) %}
+<details class="guide-action">
+    <summary>{{ label }}</summary>
+    <form method="POST" action="{{ url_for(endpoint, guide_id=guide.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="redirect_url" value="{{ page_url }}" />
+        <p>{{ text }}</p>
+        <button class="btn btn-small btn-danger" type="submit">{{ label }} guide</button>
+    </form>
+</details>
 {% endmacro %}
 
 {% macro _rating_button(direction, count, active, can_rate) %}
@@ -165,8 +206,9 @@
 </button>
 {% endmacro %}
 
-{# URL and note fields used wherever a guide can be submitted. #}
-{% macro guide_form(action) %}
+{# URL and note fields used wherever a guide can be submitted. `draft` is a guide
+   with what was entered before, if it was refused. #}
+{% macro guide_form(action, draft) %}
 <section class="section card">
     <h2 class="card-header">Submit a guide</h2>
     <form class="inline-form" method="POST" action="{{ action }}">
@@ -177,7 +219,9 @@
                 type="text"
                 inputmode="url"
                 name="url"
+                value="{{ draft.url or '' }}"
                 placeholder="https://example.com/guide"
+                maxlength="{{ draft.MAX_URL_LENGTH }}"
                 required
             />
         </div>
@@ -187,8 +231,9 @@
                 id="guide-note"
                 type="text"
                 name="note"
-                placeholder="Up to 100 characters"
-                maxlength="100"
+                value="{{ draft.note or '' }}"
+                placeholder="Up to {{ draft.MAX_NOTE_LENGTH }} characters"
+                maxlength="{{ draft.MAX_NOTE_LENGTH }}"
             />
         </div>
         <button class="btn btn-primary" type="submit">Submit guide</button>

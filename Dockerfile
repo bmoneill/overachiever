@@ -20,7 +20,11 @@ USER app
 
 EXPOSE 8001
 
-ENV FLASK_APP=/app/__main__.py
+ENV FLASK_APP=src
 ENV DATABASE=/app/data/overachiever.db
+
+# Docker only reports the result, and does not restart an unhealthy container.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
+    CMD ["python", "-m", "scripts.healthcheck"]
 
 CMD ["bash", "start.sh"]

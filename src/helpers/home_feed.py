@@ -174,6 +174,7 @@ def get_recent_guides(limit: int = 5) -> list[Guide]:
         Guide.query.options(
             joinedload(Guide.user),
             joinedload(Guide.achievement).joinedload(Achievement.title),
+            joinedload(Guide.game),
         )
         .order_by(Guide.created_at.desc())
         .limit(limit)

@@ -23,6 +23,7 @@ Protocol (TCP, plain text):
       items will still be processed.
 """
 
+import errno
 import logging
 import os
 import queue
@@ -30,6 +31,7 @@ import selectors
 import signal
 import socket
 import threading
+import time
 from types import FrameType
 
 from PIL import Image
@@ -43,6 +45,13 @@ HOST: str = os.environ.get("COMPRESSOR_HOST", "127.0.0.1")
 
 # Maximum number of images that can be compressed at the same time.
 MAX_WORKERS: int = int(os.environ.get("COMPRESSOR_WORKERS", "4"))
+
+# Process ID of the parent to stop with, or 0 to run until stopped.  start.sh
+# sets it to that of gunicorn.
+PARENT_PID: int = int(os.environ.get("COMPRESSOR_PARENT_PID") or 0)
+
+# Seconds to wait for the port to become free.
+BIND_TIMEOUT: float = 10
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -166,6 +175,36 @@ def _shutdown(_signum: int = 0, _frame: FrameType | None = None) -> None:
     log.info("Shutdown requested.")
 
 
+def _parent_is_gone() -> bool:
+    """Return whether the process that started the compressor has ended.
+
+    This also notices a parent that was killed and could not tell anyone,
+    because the system then gives the compressor another parent.
+    """
+    return PARENT_PID != 0 and os.getppid() != PARENT_PID
+
+
+def _listen() -> socket.socket:
+    """Open the listening socket.
+
+    After a quick restart, the previous compressor may not have noticed yet that
+    it should stop, so a port that is in use is tried again for a while.
+    """
+    deadline = time.monotonic() + BIND_TIMEOUT
+    while True:
+        server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            server_sock.bind((HOST, PORT))
+            server_sock.listen()
+            return server_sock
+        except OSError as exc:
+            server_sock.close()
+            if exc.errno != errno.EADDRINUSE or time.monotonic() > deadline:
+                raise
+        time.sleep(0.2)
+
+
 def serve() -> None:
     """Start the TCP server and worker threads, then loop until shutdown."""
     global _running
@@ -178,10 +217,7 @@ def serve() -> None:
         workers.append(t)
 
     # -- Create and register the listening socket ----------------------------
-    server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server_sock.bind((HOST, PORT))
-    server_sock.listen()
+    server_sock = _listen()
     server_sock.setblocking(False)
     _selector.register(server_sock, selectors.EVENT_READ, data=None)
 
@@ -206,6 +242,8 @@ def serve() -> None:
                 else:
                     # This is a client socket – read data.
                     _read(key.fileobj, key.data)
+            if _parent_is_gone():
+                _shutdown()
     finally:
         log.info("Closing server socket.")
         _selector.unregister(server_sock)

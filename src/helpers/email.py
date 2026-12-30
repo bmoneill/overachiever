@@ -38,10 +38,21 @@ from .rate_limit import allow
 MAX_EMAILS_PER_ADDRESS: int = 3
 MAX_EMAILS_TOTAL: int = 30
 
-_SENDER_EMAIL: str = os.environ.get(
+
+def _setting(name: str, default: str) -> str:
+    """
+    Return an environment variable, or ``default`` if it is unset or empty.
+
+    :param name: Name of the environment variable.
+    :param default: The value to use instead.
+    """
+    return os.environ.get(name, "").strip() or default
+
+
+_SENDER_EMAIL: str = _setting(
     "MAILTRAP_SENDER_EMAIL", "noreply@overachiever.io"
 )
-_SENDER_NAME: str = os.environ.get("MAILTRAP_SENDER_NAME", "OverAchiever")
+_SENDER_NAME: str = _setting("MAILTRAP_SENDER_NAME", "OverAchiever")
 
 
 def _get_client() -> mt.MailtrapClient:

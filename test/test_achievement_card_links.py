@@ -103,7 +103,8 @@ def test_public_page_takes_guides(auth_client: FlaskClient, game) -> None:
     assert f'action="{PUBLIC_PATH}"' in auth_client.get(PUBLIC_PATH).text
 
     with patch(
-        "src.routes.games.fetch_url_metadata", return_value=(None, None)
+        "src.helpers.guide_submission.fetch_url_metadata",
+        return_value=(None, None),
     ):
         response = auth_client.post(
             PUBLIC_PATH, data={"url": "https://example.com/guide"}
