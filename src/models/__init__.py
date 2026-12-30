@@ -13,6 +13,7 @@ from .cached_response import CachedResponse  # noqa: E402, F401
 from .email_verification_token import EmailVerificationToken  # noqa: E402, F401
 from .guide import Guide  # noqa: E402, F401
 from .guide_rating import GuideRating  # noqa: E402, F401
+from .guide_report import GuideReport  # noqa: E402, F401
 from .login_session import LoginSession  # noqa: E402, F401
 from .pinned_achievement import PinnedAchievement  # noqa: E402, F401
 from .pinned_game import PinnedGame  # noqa: E402, F401

@@ -47,10 +47,10 @@ class TestPublicGameGuides:
     def test_game_guides_invalid_platform_aborts(
         self, client: FlaskClient
     ) -> None:
-        """An unrecognised platform slug should abort with a redirect."""
+        """An unrecognised platform slug should return 404."""
         response = client.get("/guides/invalid/123")
 
-        assert response.status_code == 302
+        assert response.status_code == 404
 
 
 class TestQueryCount:

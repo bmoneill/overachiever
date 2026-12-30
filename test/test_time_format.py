@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from src.helpers.time_format import time_ago
+from src.helpers.time_format import known_unlock_time, time_ago
 
 NOW = datetime(2025, 7, 18, 12, 0, tzinfo=timezone.utc)
 
@@ -43,3 +43,19 @@ def test_treats_naive_timestamps_as_utc() -> None:
 def test_falls_back_to_raw_text() -> None:
     """Unparseable values are shown, cut to the length of a date."""
     assert time_ago("not-a-timestamp", now=NOW) == "not-a-time"
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "is_known"),
+    [
+        ("2025-07-18T09:00:00.8100000Z", True),
+        ("2025-07-18T09:00:00+00:00", True),
+        ("0001-01-01T00:00:00.0000000Z", False),
+        ("1970-01-01T00:00:01+00:00", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_made_up_unlock_times(timestamp: str | None, is_known: bool) -> None:
+    """Platforms send such dates if they do not know the time."""
+    assert known_unlock_time(timestamp) == (timestamp if is_known else None)

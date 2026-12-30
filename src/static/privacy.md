@@ -14,7 +14,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 * Profile bio, display settings and which platform's picture you use as your profile picture
 * When you agreed to the Terms of Service and this policy, and which version
 * Accounts you link (Steam ID, Xbox user ID and gamertag, PSN online ID and account ID)
-* Guides you submit (links and notes) and your ratings of guides
+* Guides you submit (links and notes), your ratings of guides, and which guides you report and when
 * Games and achievements you pin, and users you follow
 
 ### b. Information Collected Automatically
@@ -80,7 +80,7 @@ To avoid asking a platform for your profile more than once a day, we keep its na
 
 Counters that limit repeated actions cover up to an hour, and are deleted after that. If you do not verify your email address within 24 hours of signing up, your account may be deleted when someone else wants to use its username or email address.
 
-Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows and guide ratings from our database. Guides you submitted remain available without your username. If you want them removed as well, contact us before you delete your account, since we cannot tell afterwards which guides were yours.
+Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows, guide ratings and guide reports from our database. Guides you submitted remain available without your username. If you want them removed as well, delete them or contact us before you delete your account, since we cannot tell afterwards which guides were yours. Deleting a guide also deletes its ratings and reports.
 
 ## 8. Cookies
 
@@ -94,7 +94,9 @@ You can block or delete cookies in your browser. Logging in does not work withou
 
 ## 9. Account Linking and Control
 
-You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account. Games and achievements already collected remain, and may stay visible, until you delete your account or ask us to delete them.
+You control the data shared by Steam, Xbox and PlayStation through your privacy settings there. Unlinking an account removes its identifier from your Overachiever account, and deletes the games, achievements and pins that came from it. The same happens if another user shows that the account is theirs.
+
+Unlinking did not delete them before December 29, 2026. If you have any left from an account you unlinked earlier, you can delete them in your settings. Linking an account of the same platform deletes them as well.
 
 ## 10. Your Rights
 
@@ -118,4 +120,4 @@ We may update this policy. The date above shows when it was last changed.
 
 ## 15. Contact
 
-For questions or requests, contact: ben@oneill.sh
+For questions or requests, contact: {contact}

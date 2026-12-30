@@ -142,3 +142,39 @@ def test_avatar_column_added_to_existing_database(tmp_path: Path) -> None:
             "SELECT username, avatar_platform FROM users"
         ).fetchone()
     assert row == ("old", None)
+
+
+def test_made_up_unlock_times_are_removed(tmp_path: Path) -> None:
+    """Such dates were saved before, and every other date is kept."""
+    path = tmp_path / "old.db"
+
+    def start() -> None:
+        """Start an app on the database, as each worker does."""
+        app = Flask(__name__)
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+        db.init_app(app)
+
+    start()
+    times = [
+        "0001-01-01T00:00:00.0000000Z",
+        "2024-06-01T00:00:00Z",
+        None,
+        "1970-01-01T00:00:01+00:00",
+        "2008-01-01T00:00:00+00:00",
+    ]
+    with sqlite3.connect(path) as conn:
+        conn.executemany(
+            "INSERT INTO user_achievements (user_id, achievement_id,"
+            " time_unlocked) VALUES (1, ?, ?)",
+            enumerate(times),
+        )
+
+    start()
+    start()
+
+    with sqlite3.connect(path) as conn:
+        rows = conn.execute(
+            "SELECT time_unlocked FROM user_achievements"
+            " ORDER BY achievement_id"
+        ).fetchall()
+    assert [time for (time,) in rows] == [None, times[1], None, None, times[4]]

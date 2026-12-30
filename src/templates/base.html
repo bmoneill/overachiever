@@ -22,16 +22,20 @@
         {% include "_navbar.html" %}
         <main class="page {% block page_class %}{% endblock %}" id="main">
             {% block before_messages %}{% endblock %}
+            {% block messages %}
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="flash {{ category }}" role="status">{{ message }}</div>
             {% endfor %}
+            {% endblock %}
             {% block content %}{% endblock %}
         </main>
         {% include "_footer.html" %}
         {% if show_cookie_notice %}
         {% include "_cookie_notice.html" %}
         {% endif %}
+        <script src="{{ ui.asset('js/thumb-fallback.js') }}"></script>
         <script src="{{ ui.asset('js/nav.js') }}"></script>
+        <script src="{{ ui.asset('js/confirm.js') }}"></script>
         {% block scripts %}{% endblock %}
     </body>
 </html>

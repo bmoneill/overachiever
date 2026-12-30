@@ -109,15 +109,14 @@ class TestAllGameAchievements:
 
         assert response.status_code == 200
 
-    def test_all_game_achievements_nonexistent_redirects(
+    def test_all_game_achievements_nonexistent_returns_404(
         self,
         client: FlaskClient,
     ) -> None:
-        """A nonexistent title id should redirect to ``/games``."""
+        """A nonexistent title id should return 404."""
         response = client.get("/games/title/999")
 
-        assert response.status_code == 302
-        assert response.headers["Location"].endswith("/games")
+        assert response.status_code == 404
 
     @patch("src.routes.all_games.resolve_xbox_icon_fallbacks")
     def test_all_game_achievements_with_achievements(

@@ -88,7 +88,7 @@
                 >
             </div>
             <div class="row-meta">
-                {{ ui.platform_icon(platform_slugs[title.platform]) }}
+                {{ ui.platform_icon(platform_slugs[title.platform], named=not title.total_achievements) }}
                 {% if title.total_achievements %}
                 {{ game.current_achievements or 0 }} of
                 {{ title.total_achievements }} achievements

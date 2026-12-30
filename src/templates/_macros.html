@@ -43,17 +43,20 @@
 {% endmacro %}
 
 {# Cover, achievement icon or avatar. Falls back to the first letter of
-   `label`. With lazy=true, the browser loads it once it is needed. #}
+   `label`, also if it fails to load, see js/thumb-fallback.js. With lazy=true,
+   the browser loads it once it is needed. #}
 {% macro thumb(url, label, lazy=false, class="") %}
+{% set letter = (label or "?")[:1] | upper %}
 {% if url %}
 <img
     class="thumb {{ class }}"
     {% if lazy %}loading="lazy"{% endif %}
     src="{{ url }}"
     alt=""
+    data-letter="{{ letter }}"
 />
 {% else %}
-<span class="thumb {{ class }}" aria-hidden="true">{{ (label or "?")[:1] | upper }}</span>
+<span class="thumb {{ class }}" aria-hidden="true">{{ letter }}</span>
 {% endif %}
 {% endmacro %}
 
@@ -63,20 +66,30 @@
 <p class="row-text one-line">{{ bio | truncate(200, true) if bio else "No bio yet" }}</p>
 {% endmacro %}
 
-{% macro platform_icon(slug, locked=false) %}
+{# Icon of a platform, or its name if this deployment has no such icon. With
+   named=true, the name is next to the icon anyway and is not repeated. #}
+{% macro platform_icon(slug, locked=false, named=false) %}
+{% if has_platform_icon(slug) %}
 <img
     class="platform-icon{% if locked %} platform-icon-locked{% endif %}"
     src="{{ url_for('static', filename=slug + '.svg') }}"
     alt="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
     title="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
 />
+{% elif not named %}
+<span class="platform-badge{% if locked %} platform-badge-locked{% endif %}">
+    {{- platform_name(slug) -}}
+    {% if locked %}<span class="visually-hidden"> (locked)</span>{% endif -%}
+</span>
+{% endif %}
 {% endmacro %}
 
 {# Icons of several platforms. Those also in `locked` are dimmed. #}
-{% macro platform_icons(slugs, locked=()) %}
-<span class="platform-icons">
-    {% for slug in slugs %}{{ platform_icon(slug, slug in locked) }}{% endfor %}
-</span>
+{% macro platform_icons(slugs, locked=(), named=false) %}
+{% set icons %}
+{% for slug in slugs %}{{ platform_icon(slug, slug in locked, named) }}{% endfor %}
+{% endset %}
+{% if icons | trim %}<span class="platform-icons">{{ icons | trim }}</span>{% endif %}
 {% endmacro %}
 
 {# "Xbox, Steam" #}
@@ -86,9 +99,10 @@
 
 {% macro progress(current, total) %}
 {% set percent = [(current * 100 / total) | round | int, 100] | min if total else 0 %}
-<div class="progress" aria-hidden="true">
-    <div class="progress-fill" style="width: {{ percent }}%"></div>
-</div>
+{# An image, because the security policy does not allow a style attribute. #}
+<svg class="progress" aria-hidden="true">
+    <rect class="progress-fill" width="{{ percent }}%" height="100%" />
+</svg>
 {% endmacro %}
 
 {% macro rarity(percentage, platform=none) %}
@@ -119,36 +133,77 @@
 </select>
 {% endmacro %}
 
-{% macro guide_card(guide, rating, can_rate) %}
+{# Guides from before the limits can have links and texts of any length. Only the
+   start of such texts is shown, and such links lead nowhere. #}
+{% macro _guide_link(guide, class, text) %}
+<a
+    class="{{ class }}"
+    {% if guide.url | length <= guide.MAX_URL_LENGTH %}
+    href="{{ guide.url }}"
+    target="_blank"
+    rel="noopener noreferrer"
+    {% endif %}
+    >{{ text | truncate(guide.MAX_TITLE_LENGTH, true) }}</a
+>
+{% endmacro %}
+
+{% macro guide_title(guide) %}
+{{ _guide_link(guide, "guide-title", guide.title or guide.url) }}
+{% endmacro %}
+
+{% macro guide_description(guide) %}
+{% if guide.description %}
+<p class="guide-description">{{ guide.description | truncate(guide.MAX_DESCRIPTION_LENGTH, true) }}</p>
+{% endif %}
+{% endmacro %}
+
+{# `user_id` is the ID of the current user, or none for visitors. `page_url` is
+   the address of the page, to return to it. #}
+{% macro guide_card(guide, rating, user_id, page_url) %}
+{% set can_rate = user_id is not none %}
 <article class="guide-card">
-    <a
-        class="guide-title"
-        href="{{ guide.url }}"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ guide.title or guide.url }}</a
-    >
-    <a
-        class="guide-url"
-        href="{{ guide.url }}"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ guide.url }}</a
-    >
-    {% if guide.description %}
-    <p class="guide-description">{{ guide.description }}</p>
-    {% endif %} {% if guide.note %}
-    <p class="guide-note">Note: {{ guide.note }}</p>
+    {{ guide_title(guide) }}
+    {{ _guide_link(guide, "guide-url", guide.url) }}
+    {{ guide_description(guide) }}
+    {% if guide.note %}
+    <p class="guide-note">Note: {{ guide.note | truncate(guide.MAX_NOTE_LENGTH, true) }}</p>
     {% endif %}
     <div class="guide-meta">
         <span>Submitted by {{ guide.author or "Anonymous" }}</span>
         {% if guide.created_at %}<span>{{ guide.created_at[:10] }}</span>{% endif %}
     </div>
-    <div class="guide-rating-bar" data-guide-id="{{ guide.id }}">
+    <div
+        class="guide-rating-bar"
+        data-guide-id="{{ guide.id }}"
+        {% if can_rate %}data-login-url="{{ url_for('login', next=page_url) }}"{% endif %}
+    >
         {{ _rating_button("up", rating.up, rating.user_vote == true, can_rate) }}
         {{ _rating_button("down", rating.down, rating.user_vote == false, can_rate) }}
+        {% if can_rate %}
+        <p class="rating-status" role="status" data-rating-status></p>
+        {% endif %}
     </div>
+    {% if can_rate %}
+    {% if guide.user_id == user_id %}
+    {{ _guide_action("delete_guide", guide, page_url, "Delete", "This also deletes its ratings and cannot be undone.") }}
+    {% else %}
+    {{ _guide_action("report_guide", guide, page_url, "Report", "Report guides that are spam, harmful or in the wrong place.") }}
+    {% endif %}
+    {% endif %}
 </article>
+{% endmacro %}
+
+{# A button that is only shown after opening it, to avoid accidents. #}
+{% macro _guide_action(endpoint, guide, page_url, label, text) %}
+<details class="guide-action">
+    <summary>{{ label }}</summary>
+    <form method="POST" action="{{ url_for(endpoint, guide_id=guide.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="redirect_url" value="{{ page_url }}" />
+        <p>{{ text }}</p>
+        <button class="btn btn-small btn-danger" type="submit">{{ label }} guide</button>
+    </form>
+</details>
 {% endmacro %}
 
 {% macro _rating_button(direction, count, active, can_rate) %}
@@ -165,8 +220,9 @@
 </button>
 {% endmacro %}
 
-{# URL and note fields used wherever a guide can be submitted. #}
-{% macro guide_form(action) %}
+{# URL and note fields used wherever a guide can be submitted. `draft` is a guide
+   with what was entered before, if it was refused. #}
+{% macro guide_form(action, draft) %}
 <section class="section card">
     <h2 class="card-header">Submit a guide</h2>
     <form class="inline-form" method="POST" action="{{ action }}">
@@ -177,7 +233,9 @@
                 type="text"
                 inputmode="url"
                 name="url"
+                value="{{ draft.url or '' }}"
                 placeholder="https://example.com/guide"
+                maxlength="{{ draft.MAX_URL_LENGTH }}"
                 required
             />
         </div>
@@ -187,8 +245,9 @@
                 id="guide-note"
                 type="text"
                 name="note"
-                placeholder="Up to 100 characters"
-                maxlength="100"
+                value="{{ draft.note or '' }}"
+                placeholder="Up to {{ draft.MAX_NOTE_LENGTH }} characters"
+                maxlength="{{ draft.MAX_NOTE_LENGTH }}"
             />
         </div>
         <button class="btn btn-primary" type="submit">Submit guide</button>

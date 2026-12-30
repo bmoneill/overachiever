@@ -15,6 +15,7 @@ from src.models.achievement import Achievement
 from src.models.email_verification_token import EmailVerificationToken
 from src.models.guide import Guide
 from src.models.guide_rating import GuideRating
+from src.models.guide_report import GuideReport
 from src.models.platform_profile import PlatformProfile
 from src.models.title import Title
 from src.models.user import User
@@ -54,6 +55,7 @@ def make_full_user(
         user = make_user()
         make_guide(user=user)
         make_guide_rating(user=user)
+        db_session.add(GuideReport(guide_id=make_guide().id, user_id=user.id))
         make_pinned_achievement(user=user)
         make_pinned_game(user=user)
         make_user_achievement(user=user)

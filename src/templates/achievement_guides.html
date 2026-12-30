@@ -17,7 +17,7 @@
 {% endblock %}
 {% block content %}
 {% for guide in guides %}
-{{ ui.guide_card(guide, guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote": none}), is_authenticated) }}
+{{ ui.guide_card(guide, guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote": none}), user_id, page_url) }}
 {% else %}
 <p class="no-results">
     No guides have been submitted for this achievement yet.
@@ -67,7 +67,7 @@
     </ul>
 </section>
 {% endif %}
-{{ ui.guide_form(url_for(endpoint, username=username, platform=platform, title_id=title_id, achievement_id=achievement_id)) }}
+{{ ui.guide_form(page_url, draft) }}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if is_authenticated %}

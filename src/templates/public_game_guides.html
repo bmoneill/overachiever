@@ -10,7 +10,7 @@
 <header class="page-head">
     <h1>{{ game_name }}</h1>
     <p class="lede">
-        {{ ui.platform_icons(platforms) }} Guides for
+        {{ ui.platform_icons(platforms, named=true) }} Guides for
         {{ ui.platform_names(platforms) }}
     </p>
 </header>
@@ -21,11 +21,14 @@
         Game guides <span class="count">{{ game_guides | length }}</span>
     </h2>
     {% for guide in game_guides %}
-    {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), is_authenticated) }}
+    {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), user_id, page_url) }}
     {% else %}
     <p class="no-results">No game-level guides yet.</p>
     {% endfor %}
 </section>
+{% if can_submit %}
+{{ ui.guide_form(page_url, draft) }}
+{% endif %}
 
 <section class="section">
     <h2 class="section-header">Achievement guides</h2>
@@ -39,7 +42,7 @@
         <p class="row-text">{{ group.achievement_description }}</p>
         {% endif %}
         {% for guide in group.guides %}
-        {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), is_authenticated) }}
+        {{ ui.guide_card(guide, guide_ratings.get(guide.id, no_votes), user_id, page_url) }}
         {% endfor %}
     </div>
     {% else %}

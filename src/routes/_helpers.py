@@ -1,6 +1,6 @@
 """Shared route helpers and constants."""
 
-from flask import abort, flash, redirect, url_for
+from flask import abort
 
 from .. import login_manager
 from ..config import env_flag
@@ -15,29 +15,26 @@ ALLOW_REGISTRATION: bool = env_flag("ALLOW_REGISTRATION", default=False)
 MAX_ID: int = 2**63 - 1
 
 
-def get_platform_or_abort(platform: str, redirect_to: str = "my_games") -> int:
+def get_platform_or_abort(platform: str) -> int:
     """Return the platform with the given name, or abort with a 404 if not found."""
     if platform not in PLATFORM_NAME_MAP:
-        flash("Platform not found.", "error")
-        abort(redirect(url_for(redirect_to)))
+        abort(404, "There is no such platform.")
     return PLATFORM_NAME_MAP[platform]
 
 
-def get_user_or_abort(username: str, redirect_to: str = "my_games") -> User:
+def get_user_or_abort(username: str) -> User:
     """Return the user with the given username, or abort with a 404 if not found."""
     user = get_user_by_username(username)
     if user is None:
-        flash("User not found.", "error")
-        abort(redirect(url_for(redirect_to)))
+        abort(404, "There is no player with this name.")
     return user
 
 
 def get_title_or_abort(platform_id: int, title_id: str) -> Title:
-    """Return the title with the given platform ID, or abort if not found."""
+    """Return a title by its platform and ID, or abort with a 404."""
     title = Title.find_by_platform(platform_id, title_id)
     if title is None:
-        flash("Game not found.", "error")
-        abort(redirect(url_for("all_games")))
+        abort(404, "This game was not found.")
     return title
 
 

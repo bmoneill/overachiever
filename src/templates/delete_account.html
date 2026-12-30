@@ -19,11 +19,13 @@
     <ul>
         <li>Your profile and the links to your platform accounts</li>
         <li>Your games, unlocked achievements and showcase</li>
-        <li>Your followers, the players you follow and your guide ratings</li>
+        <li>Your followers and the players you follow</li>
+        <li>Your ratings and reports of guides</li>
     </ul>
     <p>
-        Guides you submitted stay available, but no longer show your name. Your
-        Xbox, Steam and PlayStation accounts are not affected.
+        Guides you submitted stay available, but no longer show your name. If
+        you do not want that, delete them first. Your Xbox, Steam and
+        PlayStation accounts are not affected.
     </p>
     <form method="POST" action="{{ url_for('delete_account') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

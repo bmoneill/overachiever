@@ -12,7 +12,13 @@ from src.api.achievement_api import AchievementData
 from src.api.library import LibraryEntry, save_library
 from src.api.sync import _upsert_title, sync_title_achievements
 from src.helpers.game_matching import combine_titles, uncombine_title
-from src.helpers.platform import PLATFORM_PSN, PLATFORM_STEAM, PLATFORM_XBOX
+from src.helpers.platform import (
+    ACCOUNT_COLUMNS,
+    PLATFORM_PSN,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
+from src.models import db
 from src.models.title import Title
 
 SKYRIM = "The Elder Scrolls V: Skyrim Special Edition"
@@ -21,7 +27,12 @@ SKYRIM = "The Elder Scrolls V: Skyrim Special Edition"
 def _sync(user, platform: int, *names: str | None) -> list[Title]:
     """Save a library with games of the given names, and return its titles."""
     entries = [LibraryEntry(str(i), name) for i, name in enumerate(names)]
-    save_library(user.id, platform, entries)
+    # Only libraries of linked accounts are saved.
+    column = ACCOUNT_COLUMNS[platform]
+    if getattr(user, column) is None:
+        setattr(user, column, str(user.id))
+        db.session.commit()
+    save_library(user.id, platform, getattr(user, column), entries)
     return (
         Title.query.filter_by(platform=platform)
         .order_by(Title.platform_title_id)

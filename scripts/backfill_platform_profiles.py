@@ -9,12 +9,20 @@ Usage:
     python -m scripts.backfill_platform_profiles
 """
 
+import argparse
+
 from src import app
 from src.helpers.platform_profile_backfill import backfill_platform_profiles
 
 
-def main() -> None:
-    """Run the backfill and print a summary."""
+def main(argv: list[str] | None = None) -> None:
+    """Parse arguments, run the backfill and print a summary."""
+    parser = argparse.ArgumentParser(
+        description="Store the names and pictures of platform accounts that "
+        "are already linked."
+    )
+    parser.parse_args(argv)
+
     # Pictures are stored as site paths, which need a request context.
     with app.test_request_context():
         result = backfill_platform_profiles()

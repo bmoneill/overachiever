@@ -15,7 +15,7 @@
 {% endblock %}
 {% block content %}
 {% for guide in guides %}
-{{ ui.guide_card(guide, guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote": none}), is_authenticated) }}
+{{ ui.guide_card(guide, guide_ratings.get(guide.id, {"up": 0, "down": 0, "user_vote": none}), user_id, page_url) }}
 {% else %}
 <p class="no-results">No guides have been submitted for this game yet.</p>
 {% endfor %}
@@ -46,7 +46,7 @@
     </ul>
 </section>
 {% endif %}
-{{ ui.guide_form(url_for('game_guides', username=username, platform=platform, title_id=title_id)) }}
+{{ ui.guide_form(page_url, draft) }}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if is_authenticated %}
