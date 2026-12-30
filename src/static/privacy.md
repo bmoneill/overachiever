@@ -116,4 +116,4 @@ We may update this policy. The date above shows when it was last changed.
 
 ## 15. Contact
 
-For questions or requests, contact: ben@oneill.sh
+For questions or requests, contact: {contact}

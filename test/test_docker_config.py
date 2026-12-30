@@ -1,7 +1,12 @@
 """Tests for the files that build the Docker image and run it."""
 
+import importlib
 import re
 from pathlib import Path
+
+from flask import Flask
+
+from scripts import healthcheck
 
 ROOT = Path(__file__).parent.parent
 
@@ -60,3 +65,51 @@ def test_port_is_only_published_locally() -> None:
 
     assert ports
     assert all(port.startswith("127.0.0.1:") for port in ports), ports
+
+
+def test_gunicorn_trusts_the_proxy() -> None:
+    """The proxy's requests come from the Docker network, not from loopback.
+
+    See :func:`test_port_is_only_published_locally` for what makes this safe.
+    """
+    assert 'FORWARDED_ALLOW_IPS: "*"' in config_lines("compose.yaml")
+
+
+def test_volumes_are_used_by_the_image() -> None:
+    """Regression test: a folder was mounted where nothing reads it."""
+    dockerfile = "\n".join(config_lines("Dockerfile"))
+    targets = [volume.split(":")[1] for volume in compose_list("volumes")]
+
+    assert targets
+    for target in targets:
+        assert f"mkdir -p {target} " in dockerfile
+
+
+def test_flask_commands_find_the_application() -> None:
+    """Regression test: FLASK_APP named a file that does not exist."""
+    prefix = "ENV FLASK_APP="
+    lines = config_lines("Dockerfile")
+    (name,) = [
+        line.removeprefix(prefix) for line in lines if line.startswith(prefix)
+    ]
+
+    assert isinstance(importlib.import_module(name).app, Flask)
+
+
+def test_health_check_uses_the_port_of_the_site() -> None:
+    """The image has a health check, which asks where gunicorn listens."""
+    dockerfile = "\n".join(config_lines("Dockerfile"))
+
+    assert 'CMD ["python", "-m", "scripts.healthcheck"]' in dockerfile
+    assert f"EXPOSE {healthcheck.PORT}" in dockerfile
+
+
+def test_sample_settings_are_not_mistaken_for_real_ones() -> None:
+    """Regression test: emails were sent from the address "sender email"."""
+    settings = dict(line.split("=", 1) for line in config_lines(".env.example"))
+
+    # The site refuses to start with this one, see src/config.py.
+    del settings["SECRET_KEY"]
+    assert settings["MAILTRAP_SENDER_EMAIL"] == ""
+    assert settings["MAILTRAP_INBOX_ID"] == ""
+    assert not [value for value in settings.values() if "your" in value]

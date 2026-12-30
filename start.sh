@@ -16,7 +16,9 @@ if [[ -f .venv/bin/activate ]]; then
     source .venv/bin/activate
 fi
 
-python -m scripts.image_compressor &
+# The compressor stops once this process ends, which "exec" below turns into
+# gunicorn. Nothing else would stop it, as gunicorn does not know about it.
+COMPRESSOR_PARENT_PID=$$ python -m scripts.image_compressor &
 
 # "exec" lets signals, such as the one "docker stop" sends, reach gunicorn.
 exec gunicorn --bind "$GUNICORN_BIND" --workers "$GUNICORN_WORKERS" \
