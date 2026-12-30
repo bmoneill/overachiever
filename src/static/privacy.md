@@ -14,7 +14,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 * Profile bio, display settings and which platform's picture you use as your profile picture
 * When you agreed to the Terms of Service and this policy, and which version
 * Accounts you link (Steam ID, Xbox user ID and gamertag, PSN online ID and account ID)
-* Guides you submit (links and notes) and your ratings of guides
+* Guides you submit (links and notes), your ratings of guides, and which guides you report and when
 * Games and achievements you pin, and users you follow
 
 ### b. Information Collected Automatically
@@ -78,7 +78,7 @@ We keep data as long as needed to provide the Service, comply with law, or resol
 
 To avoid asking a platform for your profile more than once a day, we keep its name and picture address for 24 hours, also if you unlink the account in that time. Copies of platform avatars are deleted once nothing uses them.
 
-Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows and guide ratings from our database. Guides you submitted remain available without your username. If you want them removed as well, contact us before you delete your account, since we cannot tell afterwards which guides were yours.
+Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows, guide ratings and guide reports from our database. Guides you submitted remain available without your username. If you want them removed as well, delete them or contact us before you delete your account, since we cannot tell afterwards which guides were yours. Deleting a guide also deletes its ratings and reports.
 
 ## 8. Cookies
 

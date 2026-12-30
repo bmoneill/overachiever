@@ -11,8 +11,10 @@ response.  :func:`fetch_public_text` guards against this:
   and DNS answers that change between lookups are therefore covered too.
 * Only the usual ports for websites are contacted, so that the server cannot be
   used to look for other services.
-* A deadline applies to the whole fetch, rather than to each socket read.
-* Only the first part of the body is read.
+* A deadline applies to the whole fetch, rather than to each socket read.  Only
+  looking up host names and opening the last connection can go beyond it.
+* Only the first part of the body is read, and nothing of the bodies that come
+  with redirects.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from urllib3.exceptions import NewConnectionError
 from urllib3.poolmanager import PoolManager
 
 SOCKET_TIMEOUT: float = 5
-TOTAL_TIMEOUT: float = 10
+TOTAL_TIMEOUT: float = 5
 MAX_BYTES: int = 1024 * 1024
 MAX_REDIRECTS: int = 5
 ALLOWED_PORTS: Container[int] = frozenset({80, 443})
@@ -220,6 +222,27 @@ class _GuardedAdapter(HTTPAdapter):
         )
 
 
+class _GuardedSession(requests.Session):
+    """Requests session that does not read the bodies of redirects."""
+
+    def get_redirect_target(self, resp: requests.Response) -> str | None:
+        """
+        Return where ``resp`` redirects to, and discard its body if it does.
+
+        Requests would otherwise load the whole body into memory, however large
+        it is, before it follows the redirect.  It also does so if it is told
+        not to follow redirects.
+
+        :param resp: The response, whose body has not been read yet.
+        """
+        target = super().get_redirect_target(resp)
+        if target is not None:
+            resp.close()
+            # Requests only reads a body that has not been set.
+            resp._content = b""  # pylint: disable=protected-access
+        return target
+
+
 def _read_text(response: requests.Response) -> str:
     """Decode at most :data:`MAX_BYTES` of the response body."""
     body = bytearray()
@@ -251,7 +274,7 @@ def fetch_public_text(url: str) -> str:
     if not _WEB_URL.fullmatch(url):
         raise UnsafeURLError("URL is not a plain web address.")
 
-    with _Deadline(TOTAL_TIMEOUT) as deadline, requests.Session() as session:
+    with _Deadline(TOTAL_TIMEOUT) as deadline, _GuardedSession() as session:
         # Proxies from the environment would bypass the address check.
         session.trust_env = False
         session.max_redirects = MAX_REDIRECTS

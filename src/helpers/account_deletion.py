@@ -8,6 +8,7 @@ from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.guide import Guide
 from ..models.guide_rating import GuideRating
+from ..models.guide_report import GuideReport
 from ..models.login_session import LoginSession
 from ..models.pinned_achievement import PinnedAchievement
 from ..models.pinned_game import PinnedGame
@@ -25,6 +26,7 @@ from .transactions import lock_database
 _OWNED_MODELS: tuple[type[db.Model], ...] = (
     EmailVerificationToken,
     GuideRating,
+    GuideReport,
     LoginSession,
     PinnedAchievement,
     PinnedGame,

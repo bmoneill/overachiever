@@ -44,7 +44,7 @@ class TestGuideSubmission:
         ["", "example.com", "javascript:alert(1)", "data:text/html,x"]
         + ["ftp://example.com/", "https://", "http://["],
     )
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_only_web_links_are_accepted(
         self,
         mock_fetch: MagicMock,
@@ -55,11 +55,11 @@ class TestGuideSubmission:
         """Regression test: ``javascript:`` links could be submitted."""
         response = auth_client.post(path, data={"url": url})
 
-        assert response.status_code == 302
+        assert "Please provide a" in response.text
         mock_fetch.assert_not_called()
         assert Guide.query.count() == 0
 
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_anonymous_submission_fetches_nothing(
         self, mock_fetch: MagicMock, client: FlaskClient, path: str
     ) -> None:
@@ -71,7 +71,7 @@ class TestGuideSubmission:
         mock_fetch.assert_not_called()
         assert Guide.query.count() == 0
 
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_logged_in_submission_stores_metadata(
         self, mock_fetch: MagicMock, auth_client: FlaskClient, path: str
     ) -> None:
@@ -100,7 +100,7 @@ class TestUnknownGames:
 
     @pytest.mark.parametrize("path", GUIDE_PATHS)
     @pytest.mark.parametrize("game_exists", [False, True])
-    @patch("src.routes.games.fetch_public_text", return_value="")
+    @patch("src.helpers.guide_metadata.fetch_public_text", return_value="")
     def test_nothing_can_be_made_up(
         self,
         mock_fetch: MagicMock,

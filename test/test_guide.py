@@ -228,10 +228,20 @@ class TestGuideConvenienceProperties:
 
         assert guide.game_name == "Halo Infinite"
 
-    def test_game_name_returns_none_without_achievement(
-        self, db_session
+    def test_game_name_without_achievement(
+        self, db_session, make_title
     ) -> None:
-        """``game_name`` should return ``None`` when there is no achievement."""
+        """``game_name`` should be found by the platform and title ID."""
+        make_title(name="Halo", platform=1, platform_title_id="42")
+        make_title(name="Portal", platform=2, platform_title_id="42")
+        guide = Guide(url="https://example.com/g", platform_id=2, title_id="42")
+        db_session.add(guide)
+        db_session.flush()
+
+        assert guide.game_name == "Portal"
+
+    def test_game_name_returns_none_for_unknown_title(self, db_session) -> None:
+        """``game_name`` should return ``None`` when the title is unknown."""
         guide = Guide(
             url="https://example.com/g",
             platform_id=1,

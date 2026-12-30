@@ -22,6 +22,7 @@
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
   - [Missing icons](#missing-icons)
+  - [Reported guides](#reported-guides)
   - [API response cache](#api-response-cache)
 
 
@@ -484,6 +485,26 @@ python -m scripts.import_icon achievement <game_id> <achievement_id_or_name> <ur
 
 `<game_id>` is the number in the game's `/games/title/<game_id>` address. With
 Docker, see [Running scripts](#running-scripts).
+
+### Reported guides
+
+Users can delete their own guides and report those of others. Nobody is notified
+of reports, so check for them from time to time:
+
+```shell
+python -m scripts.moderate_guides list
+```
+
+Remove a guide by the ID in that list. This also deletes its ratings and reports,
+and cannot be undone. If a guide can stay, dismiss its reports instead:
+
+```shell
+python -m scripts.moderate_guides remove 12 --dry-run  # preview only
+python -m scripts.moderate_guides remove 12
+python -m scripts.moderate_guides dismiss 12
+```
+
+With Docker, prefix the commands with `docker compose exec web`.
 
 ### API response cache
 
