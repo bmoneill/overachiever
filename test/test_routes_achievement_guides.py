@@ -39,7 +39,8 @@ def test_redirect_does_not_reveal_secret(
     db_session.commit()
 
     with patch(
-        "src.routes.games.fetch_url_metadata", return_value=(None, None)
+        "src.helpers.guide_submission.fetch_url_metadata",
+        return_value=(None, None),
     ):
         response = auth_client.post(
             f"/games/{auth_user.username}/{slug}/T1/achievement/7/guides"
@@ -47,8 +48,10 @@ def test_redirect_does_not_reveal_secret(
             data={"url": guide_url},
         )
 
-    assert response.status_code == 302
-    query = parse_qs(urlparse(response.headers["Location"]).query)
+    # Without a URL, the form is shown again.
+    assert response.status_code == (302 if guide_url else 200)
+    assert SECRET not in response.text
+    query = parse_qs(urlparse(response.headers.get("Location", "")).query)
     assert "achievement_description" not in query
     assert SECRET not in str(query)
     assert Guide.query.count() == (1 if guide_url else 0)
@@ -60,7 +63,8 @@ def test_unknown_achievement_is_not_created(
 ) -> None:
     """Anyone could otherwise add any text to the public list of games."""
     with patch(
-        "src.routes.games.fetch_url_metadata", return_value=(None, None)
+        "src.helpers.guide_submission.fetch_url_metadata",
+        return_value=(None, None),
     ):
         auth_client.post(
             f"/games/{auth_user.username}/psn/T2/achievement/1/guides"

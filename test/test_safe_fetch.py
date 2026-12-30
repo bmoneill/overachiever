@@ -7,9 +7,11 @@ contact, those tests use the ``allow_loopback`` fixture to lift that one rule.
 
 from __future__ import annotations
 
+import gzip
 import socket
 import threading
 import time
+import tracemalloc
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Generator
 from unittest.mock import patch
@@ -23,6 +25,14 @@ from src.helpers.safe_fetch import (
     fetch_public_text,
     is_public_address,
 )
+
+# Bodies of redirects, which are far larger than what may be kept in memory.
+# The second one is small until it is decompressed.
+_BODY_SIZE = 16 * safe_fetch.MAX_BYTES
+_REDIRECT_BODIES: dict[str, tuple[str, bytes]] = {
+    "/redirect-huge": ("identity", bytes(_BODY_SIZE)),
+    "/redirect-gzip": ("gzip", gzip.compress(bytes(_BODY_SIZE))),
+}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -45,6 +55,17 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "/loop")
             self.end_headers()
+            return
+        if self.path in _REDIRECT_BODIES:
+            encoding, body = _REDIRECT_BODIES[self.path]
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.send_header("Content-Encoding", encoding)
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except OSError:
+                pass  # The client does not read it.
             return
         if self.path == "/drip-headers":
             self._drip(b"HTTP/1.1 200 OK\r\nX-Slow: ")
@@ -321,6 +342,22 @@ class TestFetchLimits:
             fetch_public_text(_url(server, "/loop"))
 
         assert len(server.paths) == safe_fetch.MAX_REDIRECTS + 1
+
+    @pytest.mark.parametrize("path", _REDIRECT_BODIES)
+    def test_redirect_bodies_are_not_read(
+        self, server: ThreadingHTTPServer, path: str
+    ) -> None:
+        """A redirect is followed without loading its body into memory."""
+        tracemalloc.start()
+        try:
+            text = fetch_public_text(_url(server, path))
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+
+        assert text == "<title>Café</title>"
+        assert server.paths == [path, "/"]
+        assert peak < 2 * safe_fetch.MAX_BYTES
 
     @pytest.mark.parametrize("path", ["/drip-body", "/drip-headers"])
     def test_slow_response_is_aborted(

@@ -2,10 +2,12 @@
  * Guide rating: wires up the thumbs-up / thumbs-down buttons.
  *
  * Sends a POST to /api/guides/<id>/rate with {"rating": true/false}, then
- * updates the counts and the active state in place.
+ * updates the counts and the active state in place.  If that fails, a message
+ * next to the buttons says so.
  */
 document.querySelectorAll(".guide-rating-bar").forEach((bar) => {
     const buttons = bar.querySelectorAll(".rating-btn");
+    const status = bar.querySelector("[data-rating-status]");
 
     /** Mark the button matching the user's vote (true, false or null). */
     function showVote(vote) {
@@ -18,8 +20,18 @@ document.querySelectorAll(".guide-rating-bar").forEach((bar) => {
         });
     }
 
+    /** Ask the user to log in, which leads back to this page. */
+    function showLogin() {
+        const link = document.createElement("a");
+        link.href = bar.dataset.loginUrl;
+        link.textContent = "Log in";
+        status.replaceChildren("Your login has expired. ", link);
+    }
+
     buttons.forEach((button) => {
         button.addEventListener("click", async () => {
+            // Also makes screen readers announce the same message again.
+            status.replaceChildren();
             try {
                 const response = await fetch(
                     `/api/guides/${bar.dataset.guideId}/rate`,
@@ -31,7 +43,13 @@ document.querySelectorAll(".guide-rating-bar").forEach((bar) => {
                         }),
                     },
                 );
-                if (!response.ok) return;
+                if (response.status === 401) {
+                    showLogin();
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(`Status ${response.status}`);
+                }
                 const data = await response.json();
 
                 bar.querySelector(".up-count").textContent = data.up;
@@ -39,6 +57,9 @@ document.querySelectorAll(".guide-rating-bar").forEach((bar) => {
                 showVote(data.user_vote);
             } catch (error) {
                 console.error("Rating failed:", error);
+                status.replaceChildren(
+                    "Could not save your rating. Try again.",
+                );
             }
         });
     });

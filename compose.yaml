@@ -7,10 +7,15 @@ services:
       - "127.0.0.1:8001:8001"
     env_file:
       - .env
+    environment:
+      # Lets the reverse proxy tell gunicorn that a visitor uses HTTPS. Its
+      # requests come from an address of the Docker network, which is not fixed.
+      # Trusting any address is safe only because the port above cannot be
+      # reached from other machines.
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - db-data:/app/data
       - image-cache:/app/src/static/img
-      - ./static:/app/static
     restart: unless-stopped
 
 volumes:

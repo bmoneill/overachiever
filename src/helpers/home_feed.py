@@ -117,7 +117,7 @@ def get_popular_games(limit: int = 6) -> list[PopularGame]:
     """
     main_title = aliased(Title)
     # Players who have a game on several platforms only count once.
-    players = func.count(UserTitle.user_id.distinct())
+    players = func.count(UserTitle.user_id.distinct())  # pylint: disable=not-callable
     rows = (
         db.session.query(main_title, players)
         .join(Title, Title.game_id == main_title.id)
@@ -144,7 +144,7 @@ def get_community_stats() -> CommunityStats:
     """Return site-wide totals, counting only verified players."""
     players, achievements = (
         db.session.query(
-            func.count(User.id),
+            func.count(User.id),  # pylint: disable=not-callable
             func.coalesce(func.sum(User.achievement_count), 0),
         )
         .filter(User.email_verified.is_(True))
@@ -174,6 +174,7 @@ def get_recent_guides(limit: int = 5) -> list[Guide]:
         Guide.query.options(
             joinedload(Guide.user),
             joinedload(Guide.achievement).joinedload(Achievement.title),
+            joinedload(Guide.game),
         )
         .order_by(Guide.created_at.desc())
         .limit(limit)

@@ -142,7 +142,9 @@ def _find_achievement(title: Title, key: str) -> Achievement:
         f"  {a.achievement_id}: {a.achievement_name}"
         for a in matches or [a for t in titles for a in t.achievements]
     )
-    raise IconImportError(f"{problem} {key!r}. Use one of these IDs:\n{choices}")
+    raise IconImportError(
+        f"{problem} {key!r}. Use one of these IDs:\n{choices}"
+    )
 
 
 def import_achievement_icon(
