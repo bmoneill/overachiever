@@ -116,6 +116,6 @@ def test_templates_have_nothing_inline(template: Path) -> None:
     """
     html = template.read_text(encoding="utf-8")
 
-    assert re.findall(r"<script(?![^>]*\ssrc=)[^>]*>|<style", html) == []
-    assert re.findall(r"""\s(?:on[a-z]+|style)=["']""", html) == []
-    assert "javascript:" not in html
+    assert re.findall(r"(?i)<script(?![^>]*\ssrc=)[^>]*>|<style", html) == []
+    assert re.findall(r"""(?i)\s(?:on[a-z]+|style)=["']""", html) == []
+    assert "javascript:" not in html.lower()
