@@ -12,6 +12,7 @@ from . import (  # noqa: F401
     games,
     guide_rating_routes,
     guides,
+    health,
     index,
     legal,
     link_psn,
