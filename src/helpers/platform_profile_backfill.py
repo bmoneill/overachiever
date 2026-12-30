@@ -9,7 +9,6 @@ from ..models.user import User
 from .platform import ACCOUNT_COLUMNS
 from .platform_profiles import save_profile
 
-
 @dataclass
 class BackfillResult:
     """How many profiles were stored and how many could not be fetched."""
