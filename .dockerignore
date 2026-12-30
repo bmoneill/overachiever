@@ -2,7 +2,19 @@
 **/.env
 **/.env.*
 
+# Data of the checkout. The container has volumes for its own.
+**/*.db
+**/*.db-*
+src/static/img
+
 # Not needed in the image
+.claude
 .git
+.github
 .venv
-*.db
+**/__pycache__
+**/.DS_Store
+**/.pytest_cache
+**/.ruff_cache
+doc
+test

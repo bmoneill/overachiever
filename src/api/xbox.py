@@ -224,7 +224,7 @@ class XboxAchievementAPI(AchievementAPI):
         rewards = raw.get("rewards") or []
         try:
             gamerscore = int(rewards[0]["value"]) if rewards else None
-        except (ValueError, KeyError, IndexError) as e:
+        except (ValueError, KeyError, IndexError):
             gamerscore = None
 
         rarity = raw.get("rarity")
@@ -322,6 +322,7 @@ class XboxAchievementAPI(AchievementAPI):
 class XboxProfileAPI(ProfileAPI):
     """Fetch Xbox user profiles from the OpenXBL API."""
 
+    @staticmethod
     def get_xuid_from_gamertag(gamertag: str) -> str:
         """Return the XUID for the given gamertag."""
         gamertag = gamertag.strip()

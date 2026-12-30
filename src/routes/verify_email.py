@@ -9,7 +9,7 @@ Handles three concerns:
 
 from __future__ import annotations
 
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, session, url_for
 
 from .. import app
 from ..helpers.account_deletion import abort_if_deleted
