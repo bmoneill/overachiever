@@ -14,9 +14,8 @@ each platform it was combined from.
 from collections import defaultdict
 from typing import Union
 
-from flask import flash, redirect, render_template, url_for
+from flask import abort, render_template
 from sqlalchemy import func
-from werkzeug.wrappers import Response
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
@@ -139,11 +138,10 @@ def _count_combined_achievements() -> dict[int, int]:
 
 
 @app.route(f"/games/title/<int(max={MAX_ID}):title_id>")
-def all_game_achievements(title_id: int) -> Union[str, Response]:
+def all_game_achievements(title_id: int) -> str:
     """Render all achievements for the game that *title_id* belongs to.
 
-    If the :class:`Title` does not exist an error is flashed and the
-    user is redirected to :func:`all_games`.
+    Aborts with a 404 if the :class:`Title` does not exist.
 
     Achievements that exist on several platforms are listed once.  Missing
     Xbox icons are filled in by :func:`resolve_xbox_icon_fallbacks`.
@@ -152,14 +150,13 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
         title_id: Primary-key ``id`` of any :class:`Title` of the game.
 
     Returns:
-        Rendered HTML string, or a redirect response on error.
+        Rendered HTML string.
     """
 
-    title: Union[Title, None] = Title.query.get(title_id)
+    title: Union[Title, None] = db.session.get(Title, title_id)
 
     if title is None:
-        flash("Game not found.", "error")
-        return redirect(url_for("all_games"))
+        abort(404, "This game was not found.")
 
     titles = title.game_titles()
     main_title = titles[0]

@@ -98,6 +98,10 @@ Public address of the site, including `http://` or `https://`. This is used for
 the share option for game/achievement progress. If you are hosting on your own
 public web server, edit this.
 
+If it starts with `https://`, the site also tells browsers to use only HTTPS for
+its host name for the next 180 days (HSTS). Browsers that have visited it cannot
+open it over plain HTTP in that time, even if you change this back.
+
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 
 Allow new users to be registered. 
@@ -182,8 +186,24 @@ empty if `MAILTRAP_USE_SANDBOX` is `false`, or no emails can be sent.
 
 ## Platform icons
 
-SVG platform icons for Steam, Xbox, and PlayStation should be placed in
-`src/static/[steam|psn|xbox].svg` respectively.
+The logos of Steam, Xbox and PlayStation are not part of the repository, so the
+site shows the names of the platforms instead. To use icons, add square SVG
+files with these names. Any of them can be left out.
+
+| File                   | Platform    |
+| ---------------------- | ----------- |
+| `src/static/steam.svg` | Steam       |
+| `src/static/xbox.svg`  | Xbox        |
+| `src/static/psn.svg`   | PlayStation |
+
+Without Docker, they appear on the next page view. The Docker image contains a
+copy of `src/static`, so rebuild it after adding or changing an icon:
+
+```shell
+docker compose up --build
+```
+
+Browsers keep icons for 14 days, so visitors may see a replaced one later.
 
 ## Launching
 

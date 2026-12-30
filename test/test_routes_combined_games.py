@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable, Iterator
 from unittest.mock import MagicMock, patch
@@ -13,7 +14,11 @@ from flask.testing import FlaskClient
 
 from src.api.achievement_api import AchievementAPIError
 from src.helpers import home_feed
-from src.helpers.platform import PLATFORM_STEAM, PLATFORM_XBOX
+from src.helpers.platform import (
+    PLATFORM_NAME_MAP,
+    PLATFORM_STEAM,
+    PLATFORM_XBOX,
+)
 from src.helpers.share import DEFAULT_PUBLIC_BASE_URL
 from src.models.guide import Guide
 
@@ -47,6 +52,13 @@ def mock_sync() -> Iterator[MagicMock]:
     """Keep the pages from contacting the platforms."""
     with patch("src.routes.games.sync_title_achievements") as mock:
         yield mock
+
+
+@pytest.fixture(autouse=True)
+def platform_icons(icon_dir: Path) -> None:
+    """Have an icon for every platform."""
+    for slug in PLATFORM_NAME_MAP:
+        (icon_dir / f"{slug}.svg").touch()
 
 
 def _icons(html: str) -> list[str]:
@@ -253,7 +265,6 @@ class TestPlayerPages:
 
         assert "In showcase" in _part(page, "Dragon Soul")
         assert "In showcase" not in _part(page, "Only Xbox")
-
 
     def test_sharing(self, auth_client: FlaskClient, game, owner) -> None:
         """Links lead to platforms where there is something to share."""

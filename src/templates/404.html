@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Not found — Overachiever{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{# Messages are for the page that the visitor sees next. Browsers can also ask
+   for a missing file in the background, which nobody would see them on. #}
+{% block messages %}{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>Not found</h1>
+    <p class="lede">{{ message }}</p>
+</header>
+<div class="actions">
+    <a class="btn btn-primary" href="{{ url_for('index') }}">Go to the home page</a>
+    <a class="btn" href="{{ url_for('all_games') }}">Browse games</a>
+    <a class="btn" href="{{ url_for('user_search') }}">Find a player</a>
+</div>
+{% endblock %}

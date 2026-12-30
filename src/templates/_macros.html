@@ -63,20 +63,30 @@
 <p class="row-text one-line">{{ bio | truncate(200, true) if bio else "No bio yet" }}</p>
 {% endmacro %}
 
-{% macro platform_icon(slug, locked=false) %}
+{# Icon of a platform, or its name if this deployment has no such icon. With
+   named=true, the name is next to the icon anyway and is not repeated. #}
+{% macro platform_icon(slug, locked=false, named=false) %}
+{% if has_platform_icon(slug) %}
 <img
     class="platform-icon{% if locked %} platform-icon-locked{% endif %}"
     src="{{ url_for('static', filename=slug + '.svg') }}"
     alt="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
     title="{{ platform_name(slug) }}{% if locked %} (locked){% endif %}"
 />
+{% elif not named %}
+<span class="platform-badge{% if locked %} platform-badge-locked{% endif %}">
+    {{- platform_name(slug) -}}
+    {% if locked %}<span class="visually-hidden"> (locked)</span>{% endif -%}
+</span>
+{% endif %}
 {% endmacro %}
 
 {# Icons of several platforms. Those also in `locked` are dimmed. #}
-{% macro platform_icons(slugs, locked=()) %}
-<span class="platform-icons">
-    {% for slug in slugs %}{{ platform_icon(slug, slug in locked) }}{% endfor %}
-</span>
+{% macro platform_icons(slugs, locked=(), named=false) %}
+{% set icons %}
+{% for slug in slugs %}{{ platform_icon(slug, slug in locked, named) }}{% endfor %}
+{% endset %}
+{% if icons | trim %}<span class="platform-icons">{{ icons | trim }}</span>{% endif %}
 {% endmacro %}
 
 {# "Xbox, Steam" #}
@@ -86,9 +96,10 @@
 
 {% macro progress(current, total) %}
 {% set percent = [(current * 100 / total) | round | int, 100] | min if total else 0 %}
-<div class="progress" aria-hidden="true">
-    <div class="progress-fill" style="width: {{ percent }}%"></div>
-</div>
+{# An image, because the security policy does not allow a style attribute. #}
+<svg class="progress" aria-hidden="true">
+    <rect class="progress-fill" width="{{ percent }}%" height="100%" />
+</svg>
 {% endmacro %}
 
 {% macro rarity(percentage, platform=none) %}

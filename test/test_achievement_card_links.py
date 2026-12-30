@@ -61,9 +61,7 @@ def test_all_games_card(client: FlaskClient, game) -> None:
     assert "has-card-link" in page
 
 
-def test_player_game_card(
-    auth_client: FlaskClient, auth_user, game
-) -> None:
+def test_player_game_card(auth_client: FlaskClient, auth_user, game) -> None:
     """The card links to the guides, and has no button for them."""
     page = auth_client.get(f"/games/{auth_user.username}/steam/T1").text
 
@@ -114,9 +112,7 @@ def test_public_page_takes_guides(auth_client: FlaskClient, game) -> None:
     assert Guide.query.one().achievement.achievement_id == "7"
 
 
-def test_public_page_needs_login_to_submit(
-    client: FlaskClient, game
-) -> None:
+def test_public_page_needs_login_to_submit(client: FlaskClient, game) -> None:
     """Visitors cannot submit guides."""
     response = client.post(
         PUBLIC_PATH, data={"url": "https://example.com/guide"}
@@ -127,7 +123,8 @@ def test_public_page_needs_login_to_submit(
 
 
 def test_unknown_achievement(client: FlaskClient, game) -> None:
-    """The visitor is sent to the guides of the game."""
+    """There is no page for an achievement that does not exist."""
     response = client.get("/guides/steam/T1/achievement/missing")
 
-    assert response.headers["Location"] == "/guides/steam/T1"
+    assert response.status_code == 404
+    assert "This achievement was not found." in response.text

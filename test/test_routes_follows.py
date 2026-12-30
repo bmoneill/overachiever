@@ -60,7 +60,7 @@ def test_empty_list(
 @pytest.mark.parametrize("kind", ["followers", "following"])
 def test_unknown_user(kind: str, client: FlaskClient) -> None:
     """There is no list for a user who does not exist."""
-    assert client.get(f"/profile/nobody/{kind}").status_code == 302
+    assert client.get(f"/profile/nobody/{kind}").status_code == 404
 
 
 def test_pages(client: FlaskClient, network) -> None:

@@ -162,7 +162,7 @@ def test_nothing_to_share(auth_client: FlaskClient) -> None:
 
 def test_unknown_player(client: FlaskClient) -> None:
     """An unknown player is handled as on the other player pages."""
-    assert client.get("/stats/nobody").status_code == 302
+    assert client.get("/stats/nobody").status_code == 404
 
 
 def test_links(auth_client: FlaskClient, make_user, db_session) -> None:

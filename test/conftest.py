@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Callable, Generator, Iterator
 from unittest.mock import patch
 
@@ -144,6 +145,17 @@ def no_psn_token() -> Generator:
     """Ignore any real ``PSN_NPSSO`` so tests never contact PSN."""
     with patch("src.api.psn_client.PSN_NPSSO", None):
         yield
+
+
+@pytest.fixture()
+def icon_dir(tmp_path: Path) -> Generator[Path]:
+    """Look for platform icons in an empty directory, which is returned.
+
+    A checkout may or may not have icons, since they are not part of the
+    repository.
+    """
+    with patch("src.helpers.platform_icons.STATIC_DIR", str(tmp_path)):
+        yield tmp_path
 
 
 # ------------------------------------------------------------------
@@ -865,7 +877,9 @@ def route_app(app) -> Flask:
         cookie_notice,
         csrf,
         deleted_rows,
+        error_pages,
         persistent_login,
+        platform_icons,
         profile_expiry,
     )
 
@@ -878,6 +892,8 @@ def route_app(app) -> Flask:
     persistent_login.init_app(app)
     cookie_notice.init_app(app)
     deleted_rows.init_app(app)
+    error_pages.init_app(app)
+    platform_icons.init_app(app)
     profile_expiry.init_app(app)
 
     # Flask-Login

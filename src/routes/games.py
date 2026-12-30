@@ -9,7 +9,7 @@ Every route follows a **sync-then-query** pattern:
 No raw API response dicts are touched inside this module.
 """
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func
 from sqlalchemy.orm import contains_eager, joinedload
@@ -31,6 +31,7 @@ from ..helpers.guide_ratings import build_guide_ratings
 from ..helpers.library_games import combine_library
 from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.platform_profiles import ACCOUNT_COLUMNS
 from ..helpers.share import ShareLinks
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -163,6 +164,13 @@ def games(username: str):
         all_games=library,
         platforms=sorted({slug for g in library for slug in g.platforms}),
         username=target_user.username,
+        is_own_page=(
+            current_user.is_authenticated and current_user.id == target_user.id
+        ),
+        has_linked_account=any(
+            getattr(target_user, column) for column in ACCOUNT_COLUMNS.values()
+        ),
+        sync_failed=bool(errors),
     )
 
 
@@ -411,15 +419,7 @@ def achievement_guides(
 
     db_ach = Achievement.find_by_platform(platform_id, title_id, achievement_id)
     if db_ach is None:
-        flash("Achievement not found.", "error")
-        return redirect(
-            url_for(
-                "game_guides" if username else "public_game_guides",
-                username=username,
-                platform=platform,
-                title_id=title_id,
-            )
-        )
+        abort(404, "This achievement was not found.")
     achievement_name = db_ach.achievement_name
     combined = find_combined(db_ach, game_title.game_titles())
 

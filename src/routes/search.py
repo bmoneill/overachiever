@@ -9,12 +9,17 @@ from ..models.user import User
 
 @app.route("/search")
 def user_search():
-    """Search for users by Overachiever username."""
+    """Search for users with a verified account by Overachiever username."""
     q = request.args.get("q", "").strip()
     results = []
     if q:
         results = (
-            User.query.filter(User.username.ilike(f"%{q}%"))
+            User.query.filter(
+                # Escaped, since "%" and "_" would match anything.
+                User.username.icontains(q, autoescape=True),
+                # Nobody has shown yet that they own these accounts.
+                User.email_verified.is_(True),
+            )
             .order_by(User.username)
             .limit(20)
             .all()
