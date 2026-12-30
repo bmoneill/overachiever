@@ -42,7 +42,7 @@ def test_terms_name_a_jurisdiction(client: FlaskClient, db_session) -> None:
     """Regression test: the terms left open whose law applies."""
     html = client.get("/terms").text
 
-    assert "governed by the laws of the United States" in html
+    assert "laws of the Commonwealth of Massachusetts, United States" in html
 
 
 def test_footer_links_to_both_documents(
