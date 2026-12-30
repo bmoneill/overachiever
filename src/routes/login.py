@@ -7,10 +7,11 @@ from werkzeug.security import check_password_hash
 from .. import app
 from ..helpers import login_sessions
 from ..helpers.account_deletion import abort_if_deleted
+from ..helpers.account_lookup import find_by_username
 from ..helpers.password_attempts import TOO_MANY_ATTEMPTS, allow_login
 from ..helpers.redirects import local_path_or
 from ..models import db
-from ._helpers import ALLOW_REGISTRATION, get_user_by_username
+from ._helpers import ALLOW_REGISTRATION
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -37,7 +38,7 @@ def login():
             flash(TOO_MANY_ATTEMPTS, "error")
             return redirect(url_for("login", next=next_page))
 
-        user = get_user_by_username(username)
+        user = find_by_username(username)
         if user is None or not check_password_hash(
             user.password_hash, password
         ):

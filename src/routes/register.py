@@ -2,8 +2,6 @@
 
 from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
-from sqlalchemy.exc import IntegrityError
-from werkzeug.security import generate_password_hash
 
 from .. import app
 from ..helpers.client_address import get_client_address
@@ -12,12 +10,15 @@ from ..helpers.email import (
     send_verification_email,
 )
 from ..helpers.rate_limit import allow
+from ..helpers.registration import (
+    RegistrationError,
+    check_details,
+    create_user,
+)
 from ..helpers.share import public_url
 from ..helpers.terms import record_acceptance
-from ..helpers.usernames import USERNAME_RULES, is_valid_username
 from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
-from ..models.user import User
 from ._helpers import ALLOW_REGISTRATION
 
 # Accounts that can be made per hour from one address.  The emails they cause
@@ -60,8 +61,10 @@ def register():
             )
             return redirect(url_for("register"))
 
-        if not is_valid_username(username):
-            flash(USERNAME_RULES, "error")
+        try:
+            email = check_details(username, email, password)
+        except RegistrationError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("register"))
 
         address = get_client_address()
@@ -75,29 +78,12 @@ def register():
             )
             return redirect(url_for("register"))
 
-        existing = User.query.filter(
-            db.or_(User.username == username, User.email == email)
-        ).first()
-        if existing:
-            flash("Username or email is already taken.", "error")
-            return redirect(url_for("register"))
-
-        new_user = User(
-            username=username,
-            email=email,
-            password_hash=generate_password_hash(password),
-            email_verified=False,
-        )
-        record_acceptance(new_user)
-        db.session.add(new_user)
         try:
-            # Flush to obtain new_user.id before committing.
-            db.session.flush()
-        except IntegrityError:
-            # Another request was faster, e.g. because of a double click.
-            db.session.rollback()
-            flash("Username or email is already taken.", "error")
+            new_user = create_user(username, email, password)
+        except RegistrationError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("register"))
+        record_acceptance(new_user)
 
         token_record = EmailVerificationToken.create_for_user(new_user.id)
         db.session.commit()

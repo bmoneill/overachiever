@@ -8,6 +8,7 @@ from sqlalchemy import Connection, inspect
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateIndex
 
+from .helpers.name_collisions import enforce_unique_names
 from .models import db
 from .models.title import COMBINED_INTO_INDEX
 from .models.user import PSN_ID_INDEX
@@ -77,6 +78,7 @@ def init_app(app):
         _add_columns(connection, "pinned_achievements", _NEW_PIN_COLUMNS)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
+        enforce_unique_names(connection)
         connection.commit()
 
     # With "gunicorn --preload" this runs before the workers are forked.  SQLite

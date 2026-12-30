@@ -107,9 +107,9 @@ def test_terms_columns_added_to_existing_database(tmp_path: Path) -> None:
     with sqlite3.connect(path) as conn:
         conn.execute(
             "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR,"
-            " psn_id VARCHAR)"
+            " email VARCHAR, psn_id VARCHAR)"
         )
-        conn.execute("INSERT INTO users VALUES (1, 'old', NULL)")
+        conn.execute("INSERT INTO users VALUES (1, 'old', 'a@b.c', NULL)")
 
     for _ in range(2):
         app = Flask(__name__)
@@ -129,9 +129,9 @@ def test_avatar_column_added_to_existing_database(tmp_path: Path) -> None:
     with sqlite3.connect(path) as conn:
         conn.execute(
             "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR,"
-            " psn_id VARCHAR)"
+            " email VARCHAR, psn_id VARCHAR)"
         )
-        conn.execute("INSERT INTO users VALUES (1, 'old', NULL)")
+        conn.execute("INSERT INTO users VALUES (1, 'old', 'a@b.c', NULL)")
 
     app = Flask(__name__)
     app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"

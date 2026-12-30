@@ -15,6 +15,7 @@
   - [Games on multiple platforms](#games-on-multiple-platforms)
   - [Missing icons](#missing-icons)
   - [API response cache](#api-response-cache)
+  - [Duplicate accounts](#duplicate-accounts)
 
 
 ## API keys
@@ -314,3 +315,19 @@ Responses of OpenXBL and Steam are cached in the database for an hour, and
 failures for a minute. All worker processes share this cache, so their number
 does not affect how many requests are sent. To clear it, delete all rows of the
 `cached_responses` table.
+
+### Duplicate accounts
+
+Usernames and email addresses must differ in more than upper and lower case. If
+older accounts do not, the log lists their IDs at every start. The accounts keep
+working, and their users have to log in with the exact spelling of their
+username.
+
+Decide which of them to keep. Ask the user of another one to change its email
+address or delete it in the settings, or rename it in the database:
+
+```sql
+UPDATE users SET username = 'new_name' WHERE id = 12;
+```
+
+The message disappears once the site was restarted after that.

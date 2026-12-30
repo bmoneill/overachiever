@@ -16,6 +16,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from src.helpers import rate_limit
+from src.helpers.passwords import MIN_PASSWORD_LENGTH
 from src.helpers.terms import TERMS_VERSION
 from src.models.user import User
 from src.routes.register import MAX_REGISTRATIONS_PER_ADDRESS
@@ -70,6 +71,7 @@ class TestRegisterPostDuplicate:
             username="taken",
             email="original@example.com",
             password_hash="hash",
+            email_verified=True,
         )
         db_session.commit()
 
@@ -97,6 +99,7 @@ class TestRegisterPostDuplicate:
             username="origuser",
             email="taken@example.com",
             password_hash="hash",
+            email_verified=True,
         )
         db_session.commit()
 
@@ -185,6 +188,46 @@ class TestRegisterUsernames:
         assert response.headers["Location"].endswith("/register")
         assert User.query.count() == 0
         mock_send.assert_not_called()
+
+
+class TestRegisterRules:
+    """The browser checks these too, but that can be bypassed."""
+
+    @pytest.mark.parametrize(
+        ("email", "password", "message"),
+        [
+            ("notanemail", "secret123", "valid email address"),
+            ("someone@example.com", "a", "at least 8 characters long"),
+        ],
+    )
+    def test_unsuitable_details_are_rejected(
+        self,
+        client: FlaskClient,
+        db_session,
+        email: str,
+        password: str,
+        message: str,
+    ) -> None:
+        """Regression test: both of these created an account."""
+        response = client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": email,
+                "password": password,
+                "accept_terms": "on",
+            },
+            follow_redirects=True,
+        )
+
+        assert message in response.text
+        assert User.query.count() == 0
+
+    def test_form_states_the_password_length(self, client: FlaskClient) -> None:
+        """The number in the form has to match the rule."""
+        assert (
+            f'minlength="{MIN_PASSWORD_LENGTH}"' in client.get("/register").text
+        )
 
 
 class TestRegistrationLimit:
@@ -294,7 +337,10 @@ class TestVerificationLink:
 
     @pytest.mark.parametrize(
         ("configured", "expected"),
-        [("", "http://localhost:8001"), ("https://a.example", "https://a.example")],
+        [
+            ("", "http://localhost:8001"),
+            ("https://a.example", "https://a.example"),
+        ],
     )
     @patch("src.routes.register.send_verification_email")
     def test_address(
