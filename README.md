@@ -69,7 +69,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The site will be available at <http://localhost:8001>.
+The site will be available at <http://localhost:8001>. Registration is disabled
+by default, so create a user to log in with:
+
+```shell
+docker compose exec web python -m scripts.manage_user create <username> <email>
+```
 
 See [DEPLOYING.md](doc/DEPLOYING.md) for a more detailed guide.
 

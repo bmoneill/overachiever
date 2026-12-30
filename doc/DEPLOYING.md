@@ -10,6 +10,7 @@
   - [With Docker](#with-docker)
   - [Without Docker](#without-docker)
   - [The start script](#the-start-script)
+- [Creating users](#creating-users)
 - [Image compressor](#image-compressor)
 - [Troubleshooting](#troubleshooting)
   - [Games on multiple platforms](#games-on-multiple-platforms)
@@ -95,7 +96,8 @@ public web server, or on another port, edit this.
 
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 
-Allow new users to be registered. 
+Allow new users to be registered. If this is disabled, you can still
+[create users](#creating-users) yourself.
 
 #### f. `TRUSTED_PROXY_COUNT` (optional, default=`0`)
 
@@ -218,6 +220,25 @@ published port expects the default.
 | `COMPRESSOR_WORKERS` | `4`            | Images compressed at the same time   |
 
 Before raising `GUNICORN_WORKERS`, see [PlayStation setup](#playstation-setup).
+
+## Creating users
+
+If registration is disabled, or if the site cannot send emails, create users on
+the command line. The script asks for a password, and the user can log in right
+away:
+
+```shell
+python -m scripts.manage_user create <username> <email>
+```
+
+If someone has registered but did not receive the verification email, let them
+log in without it:
+
+```shell
+python -m scripts.manage_user verify <username>
+```
+
+With Docker, prefix the commands with `docker compose exec web`.
 
 ## Image compressor
 
