@@ -38,6 +38,13 @@ def test_page_shows_the_configured_contact(
     assert "{contact}" not in html
 
 
+def test_terms_name_a_jurisdiction(client: FlaskClient, db_session) -> None:
+    """Regression test: the terms left open whose law applies."""
+    html = client.get("/terms").text
+
+    assert "laws of the Commonwealth of Massachusetts, United States" in html
+
+
 def test_footer_links_to_both_documents(
     client: FlaskClient, db_session
 ) -> None:

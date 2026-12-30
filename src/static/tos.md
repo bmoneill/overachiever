@@ -1,6 +1,6 @@
 # OverAchiever Terms of Service
 
-Last Updated: December 29, 2026
+Last Updated: December 30, 2026
 
 ## 1. Acceptance of Terms
 
@@ -56,7 +56,7 @@ We may update these Terms at any time. Continued use constitutes acceptance of t
 
 ## 14. Governing Law
 
-These Terms are governed by the laws of the applicable jurisdiction without regard to conflict of law principles.
+These Terms are governed by the laws of the Commonwealth of Massachusetts, United States, without regard to conflict of law principles.
 
 ## 15. Contact
 

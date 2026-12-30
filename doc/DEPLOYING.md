@@ -338,7 +338,7 @@ different for you. In particular, check:
 
 - the services that receive data, such as MailTrap and your hosting provider
 - how long you keep data, including server logs and backups
-- the governing law, for which the terms do not name a jurisdiction
+- the governing law, which is that of Massachusetts in the terms
 
 When you change them, update the date at the top of both, and `TERMS_VERSION` in
 `src/helpers/terms.py`, which is stored for each user who agrees to them. With
