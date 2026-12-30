@@ -960,6 +960,15 @@ class TestXboxProfileAPIGamertag:
         assert result == "2535428000000000"
 
     @patch("src.api.xbox.xbl_get")
+    def test_works_on_an_instance(self, mock_get: MagicMock) -> None:
+        """The gamertag is not mistaken for the instance."""
+        mock_get.return_value = {
+            "people": [{"gamertag": "CoolGamer", "xuid": "2535428000000000"}]
+        }
+        result = XboxProfileAPI().get_xuid_from_gamertag("CoolGamer")
+        assert result == "2535428000000000"
+
+    @patch("src.api.xbox.xbl_get")
     def test_non_exact_match_raises(self, mock_get: MagicMock) -> None:
         """Should raise ``ProfileAPIError`` when the returned gamertag
         doesn't match exactly."""

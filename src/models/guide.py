@@ -12,6 +12,12 @@ class Guide(db.Model):
 
     __tablename__ = "guides"
 
+    # Most characters that new guides can have.  Older ones may be longer.
+    MAX_URL_LENGTH = 2000
+    MAX_TITLE_LENGTH = 200
+    MAX_DESCRIPTION_LENGTH = 500
+    MAX_NOTE_LENGTH = 100
+
     id = db.Column(db.Integer, primary_key=True)
     url = db.Column(db.String, nullable=False)
     title = db.Column(db.String, default=None)
@@ -31,6 +37,12 @@ class Guide(db.Model):
         "Achievement", backref=db.backref("guides", lazy="dynamic")
     )
     user = db.relationship("User", backref=db.backref("guides", lazy="dynamic"))
+    game = db.relationship(
+        "Title",
+        primaryjoin="and_(Title.platform == foreign(Guide.platform_id), "
+        "Title.platform_title_id == foreign(Guide.title_id))",
+        viewonly=True,
+    )
 
     # Convenience properties so templates can use guide.author, guide.game_name, etc.
     @property
@@ -43,14 +55,13 @@ class Guide(db.Model):
     @property
     def game_name(self) -> str | None:
         """
-        Returns the name of the game the guide is for by traversing the achievement's
-        associated title, or None if the guide has no achievement or title.
+        Returns the name of the game the guide is for. This is the title of the
+        achievement, or of the guide itself if it has no achievement. None if the title is
+        unknown.
         """
-        return (
-            self.achievement.title.name
-            if self.achievement and self.achievement.title
-            else None
-        )
+        if self.achievement and self.achievement.title:
+            return self.achievement.title.name
+        return self.game.name if self.game else None
 
     @property
     def achievement_name(self) -> str | None:

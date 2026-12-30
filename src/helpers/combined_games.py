@@ -26,7 +26,7 @@ def platforms_by_game(main_titles: list[Title]) -> dict[int, list[str]]:
     """
     found: dict[int, set[int]] = {t.id: {t.platform} for t in main_titles}
     rows = Title.query.with_entities(Title.game_id, Title.platform).filter(
-        Title.game_id.in_(found)
+        Title.game_id.in_(found)  # pylint: disable=no-member
     )
     for game_id, platform in rows:
         found[game_id].add(platform)

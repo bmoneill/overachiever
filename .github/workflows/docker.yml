@@ -1,0 +1,24 @@
+name: Docker
+
+on:
+  push:
+    branches: [main, testing]
+  pull_request:
+    branches: [main, testing]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build --tag overachiever .
+      - name: Import the application in the image
+        # Fails if requirements.txt or the image lacks something it needs.
+        run: |
+          docker run --rm --env SECRET_KEY=ci overachiever \
+            python -c "import src, scripts.image_compressor"

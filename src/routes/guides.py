@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import render_template
+from flask import render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import and_
 from sqlalchemy.orm import contains_eager, joinedload
+from werkzeug.wrappers import Response
 
 from .. import app
 from ..helpers.combined_achievements import (
@@ -15,51 +16,34 @@ from ..helpers.combined_achievements import (
     load_achievements,
 )
 from ..helpers.combined_games import guides_of, platform_slugs
+from ..helpers.guide_ratings import build_guide_ratings
 from ..models.achievement import Achievement
 from ..models.guide import Guide
-from ..models.guide_rating import GuideRating
 from ..models.title import Title
-from ._helpers import get_platform_or_abort
+from ._guide_helpers import handle_guide_form
+from ._helpers import get_platform_or_abort, get_title_or_abort
 
 
-def _build_guide_ratings(
-    guides: list[Any], user_id: int | None
-) -> dict[int, dict[str, Any]]:
+@app.route("/guides/<platform>/<title_id>", methods=["GET", "POST"])
+def public_game_guides(platform: str, title_id: str) -> str | Response:
     """
-    Build a mapping of guide_id to rating counts and the current user's vote.
+    Show all guides for a game, and submit those for no specific achievement.
 
-    :param guides: List of Guide objects to compute ratings for.
-    :param user_id: ID of the currently authenticated user, or None.
-    :return: Dict mapping guide_id to {"up": int, "down": int, "user_vote": bool | None}.
+    :param platform: Name of the platform of the game.
+    :param title_id: The platform's ID of the game.
     """
-    if not guides:
-        return {}
-
-    guide_ids = [g.id for g in guides]
-
-    # Fetch all ratings for the relevant guides in a single query.
-    all_ratings = GuideRating.query.filter(
-        GuideRating.guide_id.in_(guide_ids)
-    ).all()
-
-    counts: dict[int, dict[str, Any]] = {
-        gid: {"up": 0, "down": 0, "user_vote": None} for gid in guide_ids
-    }
-    for r in all_ratings:
-        if r.rating:
-            counts[r.guide_id]["up"] += 1
-        else:
-            counts[r.guide_id]["down"] += 1
-        if user_id is not None and r.user_id == user_id:
-            counts[r.guide_id]["user_vote"] = r.rating
-
-    return counts
-
-
-@app.route("/guides/<platform>/<title_id>")
-def public_game_guides(platform, title_id):
-    """Public game guides."""
     platform_id = get_platform_or_abort(platform)
+    page_url = url_for(
+        "public_game_guides", platform=platform, title_id=title_id
+    )
+
+    draft = Guide()
+    if request.method == "POST":
+        game_title = get_title_or_abort(platform_id, title_id)
+        result = handle_guide_form(page_url, game_title)
+        if isinstance(result, Response):
+            return result
+        draft = result
 
     title_row = Title.find_by_platform(platform_id, title_id)
     titles = title_row.game_titles() if title_row else []
@@ -123,7 +107,7 @@ def public_game_guides(platform, title_id):
     # Compute rating counts and current user's vote for every guide on the page.
     all_guides = game_guides + achievement_guides
     user_id = current_user.id if current_user.is_authenticated else None
-    guide_ratings = _build_guide_ratings(all_guides, user_id)
+    guide_ratings = build_guide_ratings(all_guides, user_id)
 
     return render_template(
         "public_game_guides.html",
@@ -132,5 +116,10 @@ def public_game_guides(platform, title_id):
         achievement_groups=list(groups.values()),
         platforms=platform_slugs(t.platform for t in titles) or [platform],
         guide_ratings=guide_ratings,
+        user_id=user_id,
+        page_url=page_url,
+        # Guides can only be submitted for games that are known.
+        can_submit=user_id is not None and title_row is not None,
+        draft=draft,
         is_authenticated=current_user.is_authenticated,
     )

@@ -14,9 +14,8 @@ each platform it was combined from.
 from collections import defaultdict
 from typing import Union
 
-from flask import flash, redirect, render_template, url_for
+from flask import abort, render_template
 from sqlalchemy import func
-from werkzeug.wrappers import Response
 
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
@@ -63,13 +62,16 @@ def all_games() -> str:
     guide_counts: dict[tuple[int, str], int] = {
         (platform_id, title_id): count
         for platform_id, title_id, count in Guide.query.with_entities(
-            Guide.platform_id, Guide.title_id, func.count()
+            Guide.platform_id,
+            Guide.title_id,
+            func.count(),  # pylint: disable=not-callable
         ).group_by(Guide.platform_id, Guide.title_id)
     }
     achievement_counts: dict[int, int] = {
         title_id: count
         for title_id, count in Achievement.query.with_entities(
-            Achievement.title_id, func.count()
+            Achievement.title_id,
+            func.count(),  # pylint: disable=not-callable
         ).group_by(Achievement.title_id)
     }
 
@@ -118,7 +120,7 @@ def _count_combined_achievements() -> dict[int, int]:
         .with_entities(
             Title.game_id, Achievement.title_id, Achievement.achievement_name
         )
-        .filter(Title.game_id.in_(combined_ids))
+        .filter(Title.game_id.in_(combined_ids))  # pylint: disable=no-member
         .order_by(Achievement.id)
     )
     achievements: dict[int, list] = defaultdict(list)
@@ -136,11 +138,10 @@ def _count_combined_achievements() -> dict[int, int]:
 
 
 @app.route(f"/games/title/<int(max={MAX_ID}):title_id>")
-def all_game_achievements(title_id: int) -> Union[str, Response]:
+def all_game_achievements(title_id: int) -> str:
     """Render all achievements for the game that *title_id* belongs to.
 
-    If the :class:`Title` does not exist an error is flashed and the
-    user is redirected to :func:`all_games`.
+    Aborts with a 404 if the :class:`Title` does not exist.
 
     Achievements that exist on several platforms are listed once.  Missing
     Xbox icons are filled in by :func:`resolve_xbox_icon_fallbacks`.
@@ -149,14 +150,13 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
         title_id: Primary-key ``id`` of any :class:`Title` of the game.
 
     Returns:
-        Rendered HTML string, or a redirect response on error.
+        Rendered HTML string.
     """
 
-    title: Union[Title, None] = Title.query.get(title_id)
+    title: Union[Title, None] = db.session.get(Title, title_id)
 
     if title is None:
-        flash("Game not found.", "error")
-        return redirect(url_for("all_games"))
+        abort(404, "This game was not found.")
 
     titles = title.game_titles()
     main_title = titles[0]
@@ -168,7 +168,8 @@ def all_game_achievements(title_id: int) -> Union[str, Response]:
     guide_counts: dict[int, int] = {
         achievement_id: count
         for achievement_id, count in Guide.query.with_entities(
-            Guide.achievement_id, func.count()
+            Guide.achievement_id,
+            func.count(),  # pylint: disable=not-callable
         )
         .join(Guide.achievement)
         .filter(Achievement.title_id.in_([t.id for t in titles]))

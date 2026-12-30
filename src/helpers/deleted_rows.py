@@ -13,16 +13,18 @@ the user they belong to is gone, for which see
 from __future__ import annotations
 
 from flask import Flask, current_app
+from flask.typing import ResponseReturnValue
 from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 from werkzeug.exceptions import NotFound
 
 
-def _answer_not_found(error: Exception) -> NotFound:
+def _answer_not_found(error: Exception) -> ResponseReturnValue:
     """Answer with a 404 instead of a server error, but keep a record of it."""
     current_app.logger.warning(
         "A row was deleted during the request", exc_info=error
     )
-    return NotFound("This has been deleted.")
+    # Shown like any other 404.
+    return current_app.handle_http_exception(NotFound("This has been deleted."))
 
 
 def init_app(app: Flask) -> None:

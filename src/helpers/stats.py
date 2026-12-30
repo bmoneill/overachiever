@@ -198,7 +198,7 @@ def _is_partial(user: User, saved: dict[int, int]) -> bool:
 def _achievement_totals(title_ids: list[int]) -> dict[int, int]:
     """Return the number of achievements of each of the given titles."""
     saved = dict(
-        Achievement.query.with_entities(Achievement.title_id, func.count())
+        Achievement.query.with_entities(Achievement.title_id, func.count())  # pylint: disable=not-callable
         .filter(Achievement.title_id.in_(title_ids))
         .group_by(Achievement.title_id)
         .all()

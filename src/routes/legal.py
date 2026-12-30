@@ -8,6 +8,7 @@ from flask import render_template
 
 from .. import app
 from ..helpers.markdown_page import render_markdown
+from ..helpers.operator_contact import insert_contact
 
 
 def _legal_page(filename: str, title: str) -> str:
@@ -19,7 +20,7 @@ def _legal_page(filename: str, title: str) -> str:
     """
     path = os.path.join(app.root_path, "static", filename)
     with open(path, encoding="utf-8") as document:
-        content = render_markdown(document.read())
+        content = insert_contact(render_markdown(document.read()))
     return render_template("legal.html", title=title, content=content)
 
 

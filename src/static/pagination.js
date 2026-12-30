@@ -317,7 +317,7 @@ function OAPagination(opts) {
                 }
 
                 if (groupPage[key].length > 0) {
-                    headerEl.style.display = "";
+                    headerEl.hidden = false;
                     if (cntEl) {
                         cntEl.textContent = "(" + groupTotals[key] + ")";
                     }
@@ -327,7 +327,7 @@ function OAPagination(opts) {
                         showCard(groupPage[key][j]);
                     }
                 } else {
-                    headerEl.style.display = "none";
+                    headerEl.hidden = true;
                 }
             }
         } else {
@@ -340,7 +340,7 @@ function OAPagination(opts) {
                         sections.headers[sections.order[k]].headerId,
                     );
                     if (headerEl) {
-                        headerEl.style.display = "none";
+                        headerEl.hidden = true;
                     }
                 }
             }
@@ -357,7 +357,7 @@ function OAPagination(opts) {
         /* -- 3. no-results message -- */
         if (noResultsEl) {
             container.appendChild(noResultsEl);
-            noResultsEl.style.display = total === 0 ? "" : "none";
+            noResultsEl.hidden = total > 0;
         }
 
         /* -- 4. visible-count label -- */
@@ -368,7 +368,7 @@ function OAPagination(opts) {
 
         /* -- 5. pagination controls -- */
         if (paginationEl) {
-            paginationEl.style.display = totalPages <= 1 ? "none" : "";
+            paginationEl.hidden = totalPages <= 1;
         }
         if (pageInfoEl) {
             pageInfoEl.textContent =

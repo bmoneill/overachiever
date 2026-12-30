@@ -11,7 +11,8 @@
     <div class="game-head-text">
         <h1>{{ game_name }}</h1>
         <p class="lede">
-            {{ ui.platform_icons(platforms) }} {{ ui.platform_names(platforms) }}
+            {{ ui.platform_icons(platforms, named=true) }}
+            {{ ui.platform_names(platforms) }}
         </p>
     </div>
     <a
@@ -72,7 +73,7 @@
         {{ ui.score(a.gamerscore) }}
     </article>
     {% endfor %}
-    <p class="no-results" id="no-results" style="display: none">
+    <p class="no-results" id="no-results" hidden>
         No achievements match your search.
     </p>
 </div>
@@ -83,31 +84,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ ui.asset('pagination.js') }}"></script>
-<script>
-    OAPagination({
-        containerId: "achievements-container",
-        cardSelector: ".achievement",
-        pageSize: 50,
-        searchInputId: "achievement-search",
-        searchAttrs: ["data-name", "data-desc"],
-        sortSelectId: "achievement-sort",
-        sortModes: {
-            az: { attr: "data-name", dir: "asc" },
-            gamerscore: {
-                attr: "data-gamerscore",
-                type: "number",
-                dir: "desc",
-            },
-            rarity: {
-                attr: "data-rarity",
-                type: "number",
-                dir: "asc",
-                defaultVal: 100,
-            },
-        },
-        noResultsId: "no-results",
-        countId: "achievement-count",
-        countSuffix: "achievement",
-    });
-</script>
+<script src="{{ ui.asset('js/all-game-achievements.js') }}"></script>
 {% endblock %}

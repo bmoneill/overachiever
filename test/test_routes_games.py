@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Callable
+import re
+from typing import Callable, Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -13,6 +14,7 @@ from http_fakes import make_response
 from src.models.achievement import Achievement
 from src.models.guide import Guide
 from src.models.title import Title
+from src.models.user import User
 from src.models.user_achievement import UserAchievement
 from src.models.user_title import UserTitle
 from src.routes.games import (
@@ -44,7 +46,7 @@ class TestGuideSubmission:
         ["", "example.com", "javascript:alert(1)", "data:text/html,x"]
         + ["ftp://example.com/", "https://", "http://["],
     )
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_only_web_links_are_accepted(
         self,
         mock_fetch: MagicMock,
@@ -55,11 +57,11 @@ class TestGuideSubmission:
         """Regression test: ``javascript:`` links could be submitted."""
         response = auth_client.post(path, data={"url": url})
 
-        assert response.status_code == 302
+        assert "Please provide a" in response.text
         mock_fetch.assert_not_called()
         assert Guide.query.count() == 0
 
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_anonymous_submission_fetches_nothing(
         self, mock_fetch: MagicMock, client: FlaskClient, path: str
     ) -> None:
@@ -71,7 +73,7 @@ class TestGuideSubmission:
         mock_fetch.assert_not_called()
         assert Guide.query.count() == 0
 
-    @patch("src.routes.games.fetch_public_text")
+    @patch("src.helpers.guide_metadata.fetch_public_text")
     def test_logged_in_submission_stores_metadata(
         self, mock_fetch: MagicMock, auth_client: FlaskClient, path: str
     ) -> None:
@@ -100,7 +102,7 @@ class TestUnknownGames:
 
     @pytest.mark.parametrize("path", GUIDE_PATHS)
     @pytest.mark.parametrize("game_exists", [False, True])
-    @patch("src.routes.games.fetch_public_text", return_value="")
+    @patch("src.helpers.guide_metadata.fetch_public_text", return_value="")
     def test_nothing_can_be_made_up(
         self,
         mock_fetch: MagicMock,
@@ -162,6 +164,88 @@ class TestLibraryPage:
         assert len(queries) <= 10
 
 
+class TestEmptyLibrary:
+    """Tests for what the games page says if there are no games."""
+
+    @pytest.fixture(autouse=True)
+    def mock_sync(self) -> Iterator[MagicMock]:
+        """Keep the page from contacting the platforms."""
+        with patch("src.routes.games.sync_user_games", return_value=[]) as mock:
+            yield mock
+
+    def _message(self, client: FlaskClient) -> str:
+        """Return the message on the page of ``testuser``."""
+        page = client.get("/games/testuser").text
+        [message] = re.findall(r'<p class="no-results">(.*?)</p>', page, re.S)
+        return " ".join(message.split())
+
+    def test_owner_without_linked_account(
+        self, auth_client: FlaskClient
+    ) -> None:
+        """Only the owner can do something about it."""
+        message = self._message(auth_client)
+
+        assert "Link an account in" in message
+        assert 'href="/settings"' in message
+
+    @pytest.mark.parametrize("column", ["xuid", "steam_id", "psn_id"])
+    def test_owner_with_linked_account(
+        self, auth_client: FlaskClient, db_session, column: str
+    ) -> None:
+        """Private profiles look like empty ones."""
+        setattr(auth_client._user, column, "1")
+        db_session.commit()
+
+        message = self._message(auth_client)
+
+        assert "Your linked accounts returned no games" in message
+        assert "privacy settings" in message
+
+    @pytest.mark.parametrize("logged_in", [True, False])
+    @pytest.mark.parametrize("steam_id", ["1", None])
+    def test_others(
+        self,
+        client: FlaskClient,
+        auth_user: User,
+        make_user,
+        switch_user: Callable[[FlaskClient, User], None],
+        logged_in: bool,
+        steam_id: str | None,
+    ) -> None:
+        """Regression test: everyone was told to link an account.
+
+        The message does not tell whether the player has linked one.
+        """
+        auth_user.steam_id = steam_id
+        if logged_in:
+            switch_user(client, make_user())
+
+        message = self._message(client)
+
+        assert message.startswith("testuser has no games to show.")
+        assert "/settings" not in message
+
+    def test_failed_sync(
+        self, auth_client: FlaskClient, mock_sync: MagicMock
+    ) -> None:
+        """An outage has nothing to do with the settings of the account."""
+        mock_sync.return_value = ["Steam: Failed to reach Steam API."]
+
+        assert "could not be loaded" in self._message(auth_client)
+
+    def test_only_games_without_achievements(
+        self, auth_client: FlaskClient, make_title, make_user_title
+    ) -> None:
+        """Regression test: such games are not listed, so the page was empty."""
+        auth_client._user.steam_id = "1"
+        make_user_title(
+            user=auth_client._user,
+            title=make_title(platform=2, total_achievements=0),
+        )
+
+        assert "no games with achievements" in self._message(auth_client)
+
+
 class TestMediaTypeIsNotTakenFromTheUrl:
     """Regression test: a link could remove a player's achievements."""
 
@@ -179,7 +263,9 @@ class TestMediaTypeIsNotTakenFromTheUrl:
         db_session.add(UserTitle(user_id=user.id, title_id=title.id))
         db_session.commit()
 
-        def fake_request(_method: str, url: str, **_kwargs) -> requests.Response:
+        def fake_request(
+            _method: str, url: str, **_kwargs
+        ) -> requests.Response:
             achievements = [
                 {"id": "1", "name": "A", "progressState": "Achieved"}
             ]

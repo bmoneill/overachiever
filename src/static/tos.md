@@ -60,4 +60,4 @@ These Terms are governed by the laws of the applicable jurisdiction without rega
 
 ## 15. Contact
 
-For questions about these Terms, contact: ben@oneill.sh
+For questions about these Terms, contact: {contact}

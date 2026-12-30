@@ -186,16 +186,9 @@ in {{ unlock.achievement.game_name }}, {{ unlock.when }}
     <div class="guides-grid">
     {% for guide in recent_guides %}
     <article class="guide-card">
-        <a
-            class="guide-title"
-            href="{{ guide.url }}"
-            target="_blank"
-            rel="noopener noreferrer"
-            >{{ guide.title or guide.url }}</a
-        >
-        {% if guide.description %}
-        <p class="guide-description">{{ guide.description }}</p>
-        {% endif %} {% if guide.game_name %}
+        {{ ui.guide_title(guide) }}
+        {{ ui.guide_description(guide) }}
+        {% if guide.game_name %}
         <div class="guide-context">
             <a
                 href="{{ url_for('public_game_guides', platform=platform_slugs[guide.platform_id], title_id=guide.title_id) }}"

@@ -7,7 +7,25 @@ on:
 permissions: {}
 
 jobs:
+  pytest:
+    uses: ./.github/workflows/pytest.yml
+    permissions:
+      contents: read
+
+  pylint:
+    uses: ./.github/workflows/pylint.yml
+    permissions:
+      contents: read
+
+  ruff:
+    uses: ./.github/workflows/ruff.yml
+    permissions:
+      contents: read
+
   update:
+    needs: [pytest, pylint, ruff]
+    # The server runs main, so checks of another branch say nothing about it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -21,11 +39,18 @@ jobs:
           passphrase: ${{ secrets.sshpass }}
           port: 22
           # "set -e" keeps a failed step, such as a dependency that does not
-          # install, from reloading the app.
+          # install, from reloading the app. The commit is the one that the
+          # jobs above checked, even if main has moved on since.
           script: |
             set -e
             cd overachiever
-            git stash
-            git pull --force origin main
+            changes=$(git status --porcelain --untracked-files=no)
+            if [ -n "$changes" ]; then
+                echo "Not deployed, since files were edited on the server:"
+                echo "$changes"
+                echo "Commit the edits to main or discard them, then try again."
+                exit 1
+            fi
+            git pull --ff-only origin ${{ github.sha }}
             .venv/bin/pip install -r requirements.txt
             sudo reload-overachiever

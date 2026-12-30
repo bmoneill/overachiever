@@ -121,8 +121,6 @@
 
 {% block scripts %}
 <script src="{{ ui.asset('pagination.js') }}"></script>
-<script>
-    OAPagination({ containerId: "unlocks", cardSelector: ".row", pageSize: 50 });
-</script>
+<script src="{{ ui.asset('js/stats.js') }}"></script>
 <script src="{{ ui.asset('js/share.js') }}"></script>
 {% endblock %}

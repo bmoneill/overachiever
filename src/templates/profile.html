@@ -107,7 +107,8 @@
                     <a href="{{ account.url }}">{{ account.name }}</a>
                 </div>
                 <div class="row-meta">
-                    {{ ui.platform_icon(slug) }} {{ ui.platform_name(slug) }}
+                    {{ ui.platform_icon(slug, named=true) }}
+                    {{ ui.platform_name(slug) }}
                 </div>
             </div>
         </li>
