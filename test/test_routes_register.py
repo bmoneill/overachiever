@@ -7,14 +7,18 @@ successful account creation, and the ``ALLOW_REGISTRATION`` toggle.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 
+from src.helpers import rate_limit
 from src.helpers.terms import TERMS_VERSION
 from src.models.user import User
+from src.routes.register import MAX_REGISTRATIONS_PER_ADDRESS
 
 
 class TestRegisterGet:
@@ -181,6 +185,46 @@ class TestRegisterUsernames:
         assert response.headers["Location"].endswith("/register")
         assert User.query.count() == 0
         mock_send.assert_not_called()
+
+
+class TestRegistrationLimit:
+    """One client cannot use up the emails for all new users."""
+
+    @staticmethod
+    def _register(client: FlaskClient, number: int, address: str) -> str:
+        """Sign up from the given address and return the resulting page."""
+        return client.post(
+            "/register",
+            data={
+                "username": f"newcomer{number}",
+                "email": f"{number}@example.com",
+                "password": "secret123",
+                "accept_terms": "on",
+            },
+            headers={"X-Forwarded-For": address},
+            follow_redirects=True,
+        ).text
+
+    @pytest.mark.parametrize("proxies", [0, 1])
+    def test_limit_per_address(
+        self,
+        route_app: Flask,
+        client: FlaskClient,
+        db_session,
+        monkeypatch: pytest.MonkeyPatch,
+        proxies: int,
+    ) -> None:
+        """Without the setting, nobody can sign up for all the others."""
+        monkeypatch.setattr(rate_limit, "time", SimpleNamespace(time=lambda: 0))
+        monkeypatch.setitem(route_app.config, "TRUSTED_PROXY_COUNT", proxies)
+
+        for i in range(MAX_REGISTRATIONS_PER_ADDRESS):
+            self._register(client, i, "1.1.1.1")
+        page = self._register(client, 100, "1.1.1.1")
+        assert ("Too many accounts" in page) is bool(proxies)
+
+        self._register(client, 101, "2.2.2.2")
+        assert User.query.filter_by(username="newcomer101").count() == 1
 
 
 class TestRegisterTwice:

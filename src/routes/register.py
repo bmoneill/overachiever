@@ -6,10 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .. import app
+from ..helpers.client_address import get_client_address
 from ..helpers.email import (
     reserve_verification_email,
     send_verification_email,
 )
+from ..helpers.rate_limit import allow
 from ..helpers.share import public_url
 from ..helpers.terms import record_acceptance
 from ..helpers.usernames import USERNAME_RULES, is_valid_username
@@ -17,6 +19,10 @@ from ..models import db
 from ..models.email_verification_token import EmailVerificationToken
 from ..models.user import User
 from ._helpers import ALLOW_REGISTRATION
+
+# Accounts that can be made per hour from one address.  The emails they cause
+# are limited for all visitors together, see helpers/email.py.
+MAX_REGISTRATIONS_PER_ADDRESS: int = 10
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -56,6 +62,17 @@ def register():
 
         if not is_valid_username(username):
             flash(USERNAME_RULES, "error")
+            return redirect(url_for("register"))
+
+        address = get_client_address()
+        if address and not allow(
+            f"register:{address}", MAX_REGISTRATIONS_PER_ADDRESS
+        ):
+            flash(
+                "Too many accounts were created from your network. Please try "
+                "again in an hour.",
+                "error",
+            )
             return redirect(url_for("register"))
 
         existing = User.query.filter(

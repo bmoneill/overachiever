@@ -55,7 +55,10 @@ class TestSteamLink:
 
     @pytest.mark.parametrize(
         ("configured", "expected"),
-        [("", "http://localhost:8001"), ("https://a.example/", "https://a.example")],
+        [
+            ("", "http://localhost:8001"),
+            ("https://a.example/", "https://a.example"),
+        ],
     )
     def test_steam_returns_to_the_public_address(
         self,

@@ -11,6 +11,10 @@ from .. import app
 from ..helpers import account_deletion
 from ..helpers.avatar_files import remove_unused
 from ..helpers.csrf import csrf_required
+from ..helpers.password_attempts import (
+    TOO_MANY_ATTEMPTS,
+    allow_password_prompt,
+)
 from ..models import db
 
 
@@ -26,6 +30,10 @@ def delete_account() -> str | Response:
     """
     if request.method != "POST":
         return render_template("delete_account.html")
+
+    if not allow_password_prompt(current_user.id):
+        flash(TOO_MANY_ATTEMPTS, "error")
+        return redirect(url_for("delete_account"))
 
     password = request.form.get("password", "")
     if not check_password_hash(current_user.password_hash, password):

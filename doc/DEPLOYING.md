@@ -96,6 +96,21 @@ public web server, or on another port, edit this.
 
 Allow new users to be registered. 
 
+#### f. `TRUSTED_PROXY_COUNT` (optional, default=`0`)
+
+Number of reverse proxies in front of the site. Logins, registrations and
+password resets are limited per visitor, who can only be told apart by the
+`X-Forwarded-For` header that a proxy adds. With one proxy, set this to `1`.
+Each proxy must add the address it was contacted from to the end of the header,
+or replace the header with it.
+
+Visitors can send this header as well. Only set this if they cannot reach
+gunicorn without going through the proxy, or they can get around the limits.
+
+If this is `0`, the header is ignored. Visitors who seem to come from a private
+address, such as that of a proxy on the same machine, are then not limited
+individually. Passwords are still limited to 10 attempts per account in 15
+minutes.
 
 ### 2. Xbox
 

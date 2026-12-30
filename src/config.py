@@ -6,6 +6,7 @@ import os
 
 from flask import Flask
 
+from .helpers.client_address import get_trusted_proxy_count
 from .helpers.trusted_hosts import get_trusted_hosts
 
 # The value in .env.example, which is public and must not be used.
@@ -48,6 +49,7 @@ def configure(app: Flask) -> None:
     """Apply the configuration to the Flask application."""
     app.secret_key = get_secret_key()
     app.config["TRUSTED_HOSTS"] = get_trusted_hosts()
+    app.config["TRUSTED_PROXY_COUNT"] = get_trusted_proxy_count()
     # Browsers then do not send the session over plain HTTP.  See
     # helpers/csrf.py for the setting that keeps it from other websites.
     app.config["SESSION_COOKIE_SECURE"] = env_flag(

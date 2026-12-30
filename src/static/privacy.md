@@ -1,6 +1,6 @@
 # Overachiever Privacy Policy
 
-Last Updated: December 27, 2026
+Last Updated: December 29, 2026
 
 ## 1. Introduction
 
@@ -20,7 +20,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 ### b. Information Collected Automatically
 
 * Server logs, including IP address, browser type, pages requested and timestamps
-* Counters used to limit how often actions can be repeated, which may include your account number or email address
+* Counters used to limit how often actions can be repeated, which may include your account number, email address or IP address
 * A record of each login and when it expires, so that it can be ended
 * Cookies (see section 8)
 
@@ -77,6 +77,8 @@ We do not sell your personal information or share it for advertising. The Servic
 We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You can delete your account in your settings at any time, or ask us to do it.
 
 To avoid asking a platform for your profile more than once a day, we keep its name and picture address for 24 hours, also if you unlink the account in that time. Copies of platform avatars are deleted once nothing uses them.
+
+Counters that limit repeated actions cover up to an hour, and are deleted after that.
 
 Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows and guide ratings from our database. Guides you submitted remain available without your username. If you want them removed as well, contact us before you delete your account, since we cannot tell afterwards which guides were yours.
 

@@ -7,6 +7,7 @@ from werkzeug.security import check_password_hash
 from .. import app
 from ..helpers import login_sessions
 from ..helpers.account_deletion import abort_if_deleted
+from ..helpers.password_attempts import TOO_MANY_ATTEMPTS, allow_login
 from ..helpers.redirects import local_path_or
 from ..models import db
 from ._helpers import ALLOW_REGISTRATION, get_user_by_username
@@ -30,6 +31,10 @@ def login():
 
         if not username or not password:
             flash("Please fill in all fields.", "error")
+            return redirect(url_for("login", next=next_page))
+
+        if not allow_login(username):
+            flash(TOO_MANY_ATTEMPTS, "error")
             return redirect(url_for("login", next=next_page))
 
         user = get_user_by_username(username)

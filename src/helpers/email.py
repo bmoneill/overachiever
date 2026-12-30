@@ -32,11 +32,14 @@ import mailtrap as mt
 from ..config import env_flag
 from .rate_limit import allow
 
-# Verification emails allowed per hour, to one address and overall.  They go to
-# addresses that anyone can enter, so these limits are what protects strangers
-# from being flooded, and our reputation as a sender.
+# Emails allowed per hour, to one address and overall.  They go to addresses
+# that anyone can enter, so these limits are what protects strangers from being
+# flooded, and our reputation as a sender.
 MAX_EMAILS_PER_ADDRESS: int = 3
 MAX_EMAILS_TOTAL: int = 30
+# How many of them can be verification emails.  The rest is left for users who
+# have an account already, however many others sign up.
+MAX_VERIFICATION_EMAILS: int = 20
 
 _SENDER_EMAIL: str = os.environ.get(
     "MAILTRAP_SENDER_EMAIL", "noreply@overachiever.io"
@@ -62,19 +65,36 @@ def _get_client() -> mt.MailtrapClient:
     )
 
 
-def reserve_verification_email(to_address: str) -> bool:
-    """
-    Check that another verification email may be sent, and count it.
+def _allow_address(to_address: str) -> bool:
+    """Count an email to this address and return whether it is within limits."""
+    return allow(f"email:{to_address.lower()}", MAX_EMAILS_PER_ADDRESS)
 
-    Call this before :func:`send_verification_email`, and before making any
-    uncommitted changes (see :func:`src.helpers.rate_limit.allow`).
+
+def reserve_email(to_address: str) -> bool:
+    """
+    Check that another email may be sent, and count it.
+
+    Call this before sending the email, and before making any uncommitted
+    changes (see :func:`src.helpers.rate_limit.allow`).
 
     :param to_address: The recipient's email address.
     :return: ``False`` if the email must not be sent.
     """
-    return allow(
-        f"email:{to_address.lower()}", MAX_EMAILS_PER_ADDRESS
-    ) and allow("email", MAX_EMAILS_TOTAL)
+    return _allow_address(to_address) and allow("email", MAX_EMAILS_TOTAL)
+
+
+def reserve_verification_email(to_address: str) -> bool:
+    """
+    Do the same as :func:`reserve_email` for a verification email.
+
+    :param to_address: The recipient's email address.
+    :return: ``False`` if the email must not be sent.
+    """
+    return (
+        _allow_address(to_address)
+        and allow("email-verification", MAX_VERIFICATION_EMAILS)
+        and allow("email", MAX_EMAILS_TOTAL)
+    )
 
 
 def send_verification_email(
