@@ -14,6 +14,7 @@ from ..api.steam_openid import (
 from ..helpers.account_link import claim_account
 from ..helpers.platform import PLATFORM_STEAM
 from ..helpers.platform_profiles import save_profile
+from ..helpers.share import public_url
 
 _SESSION_KEY = "steam_link"
 
@@ -28,14 +29,14 @@ def steam_link():
 
     # The random part ties the answer to this session.  Without it, someone
     # could get another user to open their own answer from Steam.
-    return_to = url_for(
-        "steam_link_callback", state=secrets.token_urlsafe(16), _external=True
+    return_to = public_url(
+        "steam_link_callback", state=secrets.token_urlsafe(16)
     )
     session[_SESSION_KEY] = {
         "user_id": current_user.id,
         "return_to": return_to,
     }
-    return redirect(build_login_url(return_to, realm=request.url_root))
+    return redirect(build_login_url(return_to, realm=public_url("index")))
 
 
 @app.route("/settings/steam/callback")

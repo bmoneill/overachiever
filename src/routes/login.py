@@ -1,15 +1,15 @@
 """Login route."""
 
 from flask import flash, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_user
+from flask_login import current_user
 from werkzeug.security import check_password_hash
 
 from .. import app
-from ..helpers import login_sessions
-from ..helpers.account_deletion import abort_if_deleted
+from ..helpers.account_lookup import find_by_username
+from ..helpers.login import log_in
+from ..helpers.password_attempts import TOO_MANY_ATTEMPTS, allow_login
 from ..helpers.redirects import local_path_or
-from ..models import db
-from ._helpers import ALLOW_REGISTRATION, get_user_by_username
+from ._helpers import ALLOW_REGISTRATION
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -32,7 +32,11 @@ def login():
             flash("Please fill in all fields.", "error")
             return redirect(url_for("login", next=next_page))
 
-        user = get_user_by_username(username)
+        if not allow_login(username):
+            flash(TOO_MANY_ATTEMPTS, "error")
+            return redirect(url_for("login", next=next_page))
+
+        user = find_by_username(username)
         if user is None or not check_password_hash(
             user.password_hash, password
         ):
@@ -49,10 +53,9 @@ def login():
             )
             return redirect(url_for("verify_email_sent"))
 
-        user.login_token = login_sessions.create(user.id)
-        abort_if_deleted(user.id)
-        db.session.commit()
-        login_user(user, remember=request.form.get("remember") == "on")
+        if not log_in(user, remember=request.form.get("remember") == "on"):
+            flash("Invalid username or password.", "error")
+            return redirect(url_for("login", next=next_page))
         return redirect(local_path_or(next_page, url_for("my_games")))
 
     return render_template(

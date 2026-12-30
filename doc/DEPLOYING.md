@@ -13,6 +13,7 @@
   - [The start script](#the-start-script)
   - [Health check](#health-check)
 - [Terms and privacy policy](#terms-and-privacy-policy)
+- [Creating users](#creating-users)
 - [Image compressor](#image-compressor)
 - [Running scripts](#running-scripts)
 - [Your data](#your-data)
@@ -25,6 +26,7 @@
   - [Missing icons](#missing-icons)
   - [Reported guides](#reported-guides)
   - [API response cache](#api-response-cache)
+  - [Duplicate accounts](#duplicate-accounts)
 
 
 ## API keys
@@ -96,8 +98,10 @@ Comma-separated host names this site is served under, such as
 #### d. `PUBLIC_BASE_URL` (optional, default=`http://localhost:8001`)
 
 Public address of the site, including `http://` or `https://`. This is used for
-the share option for game/achievement progress. If you are hosting on your own
-public web server, edit this.
+links in emails, for the share option for game/achievement progress, and as the
+address Steam returns to when users link their account. Linking a Steam account
+only works for visitors who use this address. If you are hosting on your own
+public web server, or on another port, edit this.
 
 If it starts with `https://`, the site also tells browsers to use only HTTPS for
 its host name for the next 180 days (HSTS). Browsers that have visited it cannot
@@ -105,7 +109,8 @@ open it over plain HTTP in that time, even if you change this back.
 
 #### e. `ALLOW_REGISTRATION` (optional, default=`false`)
 
-Allow new users to be registered. 
+Allow new users to be registered. If this is disabled, you can still
+[create users](#creating-users) yourself.
 
 #### f. `OPERATOR_CONTACT` (optional)
 
@@ -120,6 +125,21 @@ Path of the SQLite database, by default in the root of the repository. Leave
 this unset with Docker, where the database has to stay in its volume. See
 [Your data](#your-data).
 
+#### h. `TRUSTED_PROXY_COUNT` (optional, default=`0`)
+
+Number of reverse proxies in front of the site. Logins, registrations and
+password resets are limited per visitor, who can only be told apart by the
+`X-Forwarded-For` header that a proxy adds. With one proxy, set this to `1`.
+Each proxy must add the address it was contacted from to the end of the header,
+or replace the header with it.
+
+Visitors can send this header as well. Only set this if they cannot reach
+gunicorn without going through the proxy, or they can get around the limits.
+
+If this is `0`, the header is ignored. Visitors who seem to come from a private
+address, such as that of a proxy on the same machine, are then not limited
+individually. Passwords are still limited to 10 attempts per account in 15
+minutes.
 
 ### 2. Xbox
 
@@ -151,8 +171,9 @@ to disable PlayStation syncing.
 
 ### 5. MailTrap
 
-All parameters here are ignored if `ALLOW_REGISTRATION` is false.
-MailTrap is used for email verification for new accounts.
+MailTrap is used for email verification for new accounts, for resetting
+forgotten passwords and for changing email addresses. If you do not need any of
+these, all parameters here can be left out.
 
 If registration is enabled, set:
 
@@ -322,6 +343,25 @@ different for you. In particular, check:
 When you change them, update the date at the top of both, and `TERMS_VERSION` in
 `src/helpers/terms.py`, which is stored for each user who agrees to them. With
 Docker, rebuild the image afterwards.
+
+## Creating users
+
+If registration is disabled, or if the site cannot send emails, create users on
+the command line. The script asks for a password, and the user can log in right
+away:
+
+```shell
+python -m scripts.manage_user create <username> <email>
+```
+
+If someone has registered but did not receive the verification email, let them
+log in without it:
+
+```shell
+python -m scripts.manage_user verify <username>
+```
+
+With Docker, prefix the commands with `docker compose exec web`.
 
 ## Image compressor
 
@@ -553,3 +593,19 @@ Responses of OpenXBL and Steam are cached in the database for an hour, and
 failures for a minute. All worker processes share this cache, so their number
 does not affect how many requests are sent. To clear it, delete all rows of the
 `cached_responses` table.
+
+### Duplicate accounts
+
+Usernames and email addresses must differ in more than upper and lower case. If
+older accounts do not, the log lists their IDs at every start. The accounts keep
+working, and their users have to log in with the exact spelling of their
+username.
+
+Decide which of them to keep. Ask the user of another one to change its email
+address or delete it in the settings, or rename it in the database:
+
+```sql
+UPDATE users SET username = 'new_name' WHERE id = 12;
+```
+
+The message disappears once the site was restarted after that.

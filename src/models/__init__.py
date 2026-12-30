@@ -7,6 +7,7 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 
 
+from .account_token import AccountToken  # noqa: E402, F401
 from .achievement import Achievement  # noqa: E402, F401
 from .cached_response import CachedResponse  # noqa: E402, F401
 from .email_verification_token import EmailVerificationToken  # noqa: E402, F401

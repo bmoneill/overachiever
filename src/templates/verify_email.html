@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Verify your email — Overachiever{% endblock %}
+{% block page_class %}page-auth{% endblock %}
+{% block before_messages %}
+<header class="page-head">
+    <h1>Verify your email</h1>
+    <p class="lede">
+        Enter the password of the account
+        <strong>{{ user.username }}</strong> to activate it.
+    </p>
+</header>
+{% endblock %}
+{% block content %}
+<form
+    class="form-stack"
+    method="POST"
+    action="{{ url_for('verify_email', token=token) }}"
+>
+    <div class="field">
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            required
+        />
+    </div>
+    <button class="btn btn-primary" type="submit">Verify and log in</button>
+</form>
+<p class="auth-foot">
+    Did you not sign up yourself, or forget the password?
+    <a href="{{ url_for('forgot_password') }}">Choose a new one</a>
+</p>
+{% endblock %}

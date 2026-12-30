@@ -7,14 +7,19 @@ successful account creation, and the ``ALLOW_REGISTRATION`` toggle.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 
+from src.helpers import rate_limit
+from src.helpers.passwords import MIN_PASSWORD_LENGTH
 from src.helpers.terms import TERMS_VERSION
 from src.models.user import User
+from src.routes.register import MAX_REGISTRATIONS_PER_ADDRESS
 
 
 class TestRegisterGet:
@@ -66,6 +71,7 @@ class TestRegisterPostDuplicate:
             username="taken",
             email="original@example.com",
             password_hash="hash",
+            email_verified=True,
         )
         db_session.commit()
 
@@ -93,6 +99,7 @@ class TestRegisterPostDuplicate:
             username="origuser",
             email="taken@example.com",
             password_hash="hash",
+            email_verified=True,
         )
         db_session.commit()
 
@@ -183,6 +190,86 @@ class TestRegisterUsernames:
         mock_send.assert_not_called()
 
 
+class TestRegisterRules:
+    """The browser checks these too, but that can be bypassed."""
+
+    @pytest.mark.parametrize(
+        ("email", "password", "message"),
+        [
+            ("notanemail", "secret123", "valid email address"),
+            ("someone@example.com", "a", "at least 8 characters long"),
+        ],
+    )
+    def test_unsuitable_details_are_rejected(
+        self,
+        client: FlaskClient,
+        db_session,
+        email: str,
+        password: str,
+        message: str,
+    ) -> None:
+        """Regression test: both of these created an account."""
+        response = client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": email,
+                "password": password,
+                "accept_terms": "on",
+            },
+            follow_redirects=True,
+        )
+
+        assert message in response.text
+        assert User.query.count() == 0
+
+    def test_form_states_the_password_length(self, client: FlaskClient) -> None:
+        """The number in the form has to match the rule."""
+        assert (
+            f'minlength="{MIN_PASSWORD_LENGTH}"' in client.get("/register").text
+        )
+
+
+class TestRegistrationLimit:
+    """One client cannot use up the emails for all new users."""
+
+    @staticmethod
+    def _register(client: FlaskClient, number: int, address: str) -> str:
+        """Sign up from the given address and return the resulting page."""
+        return client.post(
+            "/register",
+            data={
+                "username": f"newcomer{number}",
+                "email": f"{number}@example.com",
+                "password": "secret123",
+                "accept_terms": "on",
+            },
+            headers={"X-Forwarded-For": address},
+            follow_redirects=True,
+        ).text
+
+    @pytest.mark.parametrize("proxies", [0, 1])
+    def test_limit_per_address(
+        self,
+        route_app: Flask,
+        client: FlaskClient,
+        db_session,
+        monkeypatch: pytest.MonkeyPatch,
+        proxies: int,
+    ) -> None:
+        """Without the setting, nobody can sign up for all the others."""
+        monkeypatch.setattr(rate_limit, "time", SimpleNamespace(time=lambda: 0))
+        monkeypatch.setitem(route_app.config, "TRUSTED_PROXY_COUNT", proxies)
+
+        for i in range(MAX_REGISTRATIONS_PER_ADDRESS):
+            self._register(client, i, "1.1.1.1")
+        page = self._register(client, 100, "1.1.1.1")
+        assert ("Too many accounts" in page) is bool(proxies)
+
+        self._register(client, 101, "2.2.2.2")
+        assert User.query.filter_by(username="newcomer101").count() == 1
+
+
 class TestRegisterTwice:
     """The form can be submitted twice, e.g. by a double click."""
 
@@ -243,6 +330,43 @@ class TestRegisterEmailLimit:
         mock_send.assert_not_called()
         assert User.query.filter_by(username="newcomer").count() == 1
         assert "couldn&#39;t send the verification" in response.text
+
+
+class TestVerificationLink:
+    """The link in the email leads to the public address of the site."""
+
+    @pytest.mark.parametrize(
+        ("configured", "expected"),
+        [
+            ("", "http://localhost:8001"),
+            ("https://a.example", "https://a.example"),
+        ],
+    )
+    @patch("src.routes.register.send_verification_email")
+    def test_address(
+        self,
+        mock_send: MagicMock,
+        client: FlaskClient,
+        monkeypatch: pytest.MonkeyPatch,
+        configured: str,
+        expected: str,
+    ) -> None:
+        """Regression test: it had the scheme and host of the request."""
+        monkeypatch.setenv("PUBLIC_BASE_URL", configured)
+
+        client.post(
+            "/register",
+            data={
+                "username": "newcomer",
+                "email": "someone@example.com",
+                "password": "secret123",
+                "accept_terms": "on",
+            },
+        )
+
+        assert mock_send.call_args.args[2].startswith(
+            f"{expected}/verify-email/"
+        )
 
 
 class TestRegisterDisabled:

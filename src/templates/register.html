@@ -41,8 +41,11 @@
             id="password"
             name="password"
             autocomplete="new-password"
+            minlength="8"
+            aria-describedby="password-note"
             required
         />
+        <p class="field-note" id="password-note">At least 8 characters.</p>
     </div>
     <label class="check">
         <input type="checkbox" name="accept_terms" required />

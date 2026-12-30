@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateIndex
 
 from .helpers.time_format import EARLIEST_REAL_UNLOCK
+from .helpers.name_collisions import enforce_unique_names
 from .models import db
 from .models.title import COMBINED_INTO_INDEX
 from .models.user import PSN_ID_INDEX
@@ -92,6 +93,7 @@ def init_app(app):
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))
         connection.execute(CreateIndex(PSN_ID_INDEX, if_not_exists=True))
         _clear_placeholder_times(connection)
+        enforce_unique_names(connection)
         connection.commit()
 
     # With "gunicorn --preload" this runs before the workers are forked.  SQLite

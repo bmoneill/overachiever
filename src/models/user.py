@@ -50,3 +50,13 @@ class User(UserMixin, db.Model):
 # An index, unlike a column constraint, can be added to an existing SQLite
 # table.  Any number of users may still have no PSN account.
 PSN_ID_INDEX = db.Index("uq_users_psn_id", User.psn_id, unique=True)
+
+# SQLite ignores the case of ASCII letters only, which is enough for the names
+# and addresses that new accounts can have.  Older databases do not have these
+# indexes if their rows prevent it, see helpers/name_collisions.py.
+USERNAME_INDEX = db.Index(
+    "uq_users_username_nocase", User.username.collate("NOCASE"), unique=True
+)
+EMAIL_INDEX = db.Index(
+    "uq_users_email_nocase", User.email.collate("NOCASE"), unique=True
+)

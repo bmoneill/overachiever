@@ -1,6 +1,8 @@
 """
 Links and post text for sharing progress on X and Facebook.
 
+Also builds the public address of a page, see :func:`public_url`.
+
 X lets a link fill in the text of a post.  Facebook does not: it builds a
 preview from the Open Graph tags of the shared page, so the page to be shared
 describes the progress itself, and the text is offered for copying.
@@ -123,8 +125,10 @@ def public_url(endpoint: str, **values: str) -> str:
     """
     Return the absolute URL of a route, as other websites should see it.
 
-    The address of the site is taken from ``PUBLIC_BASE_URL``, which has to be
-    set if the site is public, and is ``DEFAULT_PUBLIC_BASE_URL`` otherwise.
+    Use this for links in emails too.  The host and scheme of a request are not
+    reliable for that, since a proxy or the visitor may have chosen them.  The
+    address of the site is taken from ``PUBLIC_BASE_URL``, which has to be set
+    if the site is public, and is ``DEFAULT_PUBLIC_BASE_URL`` otherwise.
 
     :param endpoint: Name of the route.
     :param values: Arguments of the route.

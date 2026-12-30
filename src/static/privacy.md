@@ -20,7 +20,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 ### b. Information Collected Automatically
 
 * Server logs, including IP address, browser type, pages requested and timestamps
-* Counters used to limit how often actions can be repeated, which may include your account number or email address
+* Counters used to limit how often actions can be repeated, which may include your account number, email address or IP address
 * A record of each login and when it expires, so that it can be ended
 * Cookies (see section 8)
 
@@ -63,7 +63,7 @@ Your platform profile names and avatars are shown on your profile only if you tu
 We share information only as needed to run the Service:
 
 * Our hosting provider
-* Mailtrap, which delivers our verification emails and receives your email address and username
+* Mailtrap, which delivers our emails about your account and receives your email address and username
 * Steam, Microsoft Xbox (through OpenXBL) and PlayStation Network, which receive the account identifiers we use to request your data
 * Google Fonts: your browser loads fonts from Google, which receives your IP address and browser details
 * Legal authorities if required
@@ -77,6 +77,8 @@ We do not sell your personal information or share it for advertising. The Servic
 We keep data as long as needed to provide the Service, comply with law, or resolve disputes. You can delete your account in your settings at any time, or ask us to do it.
 
 To avoid asking a platform for your profile more than once a day, we keep its name and picture address for 24 hours, also if you unlink the account in that time. Copies of platform avatars are deleted once nothing uses them.
+
+Counters that limit repeated actions cover up to an hour, and are deleted after that. If you do not verify your email address within 24 hours of signing up, your account may be deleted when someone else wants to use its username or email address.
 
 Deleting your account removes your profile, logins, linked accounts, games, achievements, pins, follows, guide ratings and guide reports from our database. Guides you submitted remain available without your username. If you want them removed as well, delete them or contact us before you delete your account, since we cannot tell afterwards which guides were yours. Deleting a guide also deletes its ratings and reports.
 

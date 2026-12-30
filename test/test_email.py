@@ -11,8 +11,10 @@ from src.helpers import email, rate_limit
 from src.helpers.email import (
     MAX_EMAILS_PER_ADDRESS,
     MAX_EMAILS_TOTAL,
+    MAX_VERIFICATION_EMAILS,
     _get_client,
     _setting,
+    reserve_email,
     reserve_verification_email,
     send_verification_email,
 )
@@ -95,6 +97,14 @@ class TestSendVerificationEmail:
         assert "&lt;a href=" in mail.html
         assert 'href="https://overachiever.io/verify-email/abc"' in mail.html
 
+    def test_recipient_is_not_printed(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Regression test: addresses ended up in the output of the server."""
+        send_verification_email("someone@example.com", "a", "https://a.example")
+
+        assert capsys.readouterr().out == ""
+
 
 @pytest.mark.usefixtures("db_session")
 class TestReserveVerificationEmail:
@@ -115,7 +125,22 @@ class TestReserveVerificationEmail:
     def test_total_limit(self) -> None:
         """Using many addresses does not get around the limit."""
         results = [
-            reserve_verification_email(f"{i}@example.com")
+            reserve_email(f"{i}@example.com")
             for i in range(MAX_EMAILS_TOTAL + 5)
         ]
         assert results.count(True) == MAX_EMAILS_TOTAL
+
+    def test_sign_ups_leave_emails_for_others(self) -> None:
+        """Regression test: signing up often enough stopped all emails."""
+        results = [
+            reserve_verification_email(f"{i}@example.com")
+            for i in range(MAX_EMAILS_TOTAL + 5)
+        ]
+        assert results.count(True) == MAX_VERIFICATION_EMAILS
+        assert reserve_email("someone@example.com")
+
+    def test_refused_resends_do_not_count_for_others(self) -> None:
+        """One new user cannot use up the emails by asking again."""
+        for _ in range(2 * MAX_EMAILS_TOTAL):
+            reserve_verification_email("a@example.com")
+        assert reserve_verification_email("b@example.com")

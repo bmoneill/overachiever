@@ -32,11 +32,14 @@ import mailtrap as mt
 from ..config import env_flag
 from .rate_limit import allow
 
-# Verification emails allowed per hour, to one address and overall.  They go to
-# addresses that anyone can enter, so these limits are what protects strangers
-# from being flooded, and our reputation as a sender.
+# Emails allowed per hour, to one address and overall.  They go to addresses
+# that anyone can enter, so these limits are what protects strangers from being
+# flooded, and our reputation as a sender.
 MAX_EMAILS_PER_ADDRESS: int = 3
 MAX_EMAILS_TOTAL: int = 30
+# How many of them can be verification emails.  The rest is left for users who
+# have an account already, however many others sign up.
+MAX_VERIFICATION_EMAILS: int = 20
 
 
 def _setting(name: str, default: str) -> str:
@@ -73,19 +76,61 @@ def _get_client() -> mt.MailtrapClient:
     )
 
 
-def reserve_verification_email(to_address: str) -> bool:
-    """
-    Check that another verification email may be sent, and count it.
+def _allow_address(to_address: str) -> bool:
+    """Count an email to this address and return whether it is within limits."""
+    return allow(f"email:{to_address.lower()}", MAX_EMAILS_PER_ADDRESS)
 
-    Call this before :func:`send_verification_email`, and before making any
-    uncommitted changes (see :func:`src.helpers.rate_limit.allow`).
+
+def reserve_email(to_address: str) -> bool:
+    """
+    Check that another email may be sent, and count it.
+
+    Call this before sending the email, and before making any uncommitted
+    changes (see :func:`src.helpers.rate_limit.allow`).
 
     :param to_address: The recipient's email address.
     :return: ``False`` if the email must not be sent.
     """
-    return allow(
-        f"email:{to_address.lower()}", MAX_EMAILS_PER_ADDRESS
-    ) and allow("email", MAX_EMAILS_TOTAL)
+    return _allow_address(to_address) and allow("email", MAX_EMAILS_TOTAL)
+
+
+def reserve_verification_email(to_address: str) -> bool:
+    """
+    Do the same as :func:`reserve_email` for a verification email.
+
+    :param to_address: The recipient's email address.
+    :return: ``False`` if the email must not be sent.
+    """
+    return (
+        _allow_address(to_address)
+        and allow("email-verification", MAX_VERIFICATION_EMAILS)
+        and allow("email", MAX_EMAILS_TOTAL)
+    )
+
+
+def send_email(
+    to_address: str, username: str, subject: str, text: str, html: str
+) -> None:
+    """
+    Send an email via MailTrap.
+
+    :param to_address: The recipient's email address.
+    :param username: The recipient's username.
+    :param subject: The subject line.
+    :param text: The content as plain text.
+    :param html: The content as an HTML document.
+    :raises KeyError: If ``MAILTRAP_API_KEY`` is not configured.
+    :raises Exception: Re-raises any error from the MailTrap client.
+    """
+    client = _get_client()
+    mail = mt.Mail(
+        sender=mt.Address(email=_SENDER_EMAIL, name=_SENDER_NAME),
+        to=[mt.Address(email=to_address, name=username)],
+        subject=subject,
+        text=text,
+        html=html,
+    )
+    client.send(mail)
 
 
 def send_verification_email(
@@ -100,12 +145,11 @@ def send_verification_email(
     :raises KeyError: If ``MAILTRAP_API_KEY`` is not configured.
     :raises Exception: Re-raises any error from the MailTrap client.
     """
-    client = _get_client()
-
     text_body = (
         f"Hi {username},\n\n"
         "Thanks for signing up for OverAchiever!\n\n"
-        "Please verify your email address by visiting the link below:\n\n"
+        "Please verify your email address by visiting the link below. You need "
+        "the password you signed up with:\n\n"
         f"  {verify_url}\n\n"
         "This link expires in 24 hours.\n\n"
         "If you didn't create an account, you can safely ignore this email.\n\n"
@@ -120,7 +164,8 @@ def send_verification_email(
                padding: 2rem; color: #cdd6f4; background: #1e1e2e;">
     <h2 style="color: #cba6f7;">Welcome to OverAchiever, {html_username}!</h2>
     <p>Thanks for signing up. Click the button below to verify your
-       email address and activate your account.</p>
+       email address and activate your account. You need the password you
+       signed up with.</p>
     <p style="text-align: center; margin: 2rem 0;">
       <a href="{html_url}"
          style="background: #cba6f7; color: #1e1e2e; padding: 0.75rem 1.5rem;
@@ -139,14 +184,10 @@ def send_verification_email(
   </body>
 </html>"""
 
-    print(f"Sending mail to {to_address}")
-
-    mail = mt.Mail(
-        sender=mt.Address(email=_SENDER_EMAIL, name=_SENDER_NAME),
-        to=[mt.Address(email=to_address, name=username)],
-        subject="Verify your OverAchiever email address",
-        text=text_body,
-        html=html_body,
+    send_email(
+        to_address,
+        username,
+        "Verify your OverAchiever email address",
+        text_body,
+        html_body,
     )
-
-    client.send(mail)

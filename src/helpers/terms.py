@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from ..models.user import User
+from .clock import utc_now
 
 # The "Last Updated" date of src/static/tos.md and privacy.md.  Change it
 # together with those documents.
@@ -19,6 +18,5 @@ def record_acceptance(user: User) -> None:
 
     :param user: The user who agreed.
     """
-    # SQLite keeps no time zone, so the time is stored as UTC without one.
-    user.terms_accepted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    user.terms_accepted_at = utc_now()
     user.terms_version = TERMS_VERSION

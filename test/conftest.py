@@ -130,6 +130,27 @@ def _mock_mail_client() -> Generator:
 
 
 @pytest.fixture(autouse=True)
+def _no_background_threads() -> Generator:
+    """Finish background work before the request ends.
+
+    The in-memory database has a single connection, which threads cannot share.
+    """
+    targets = [
+        "src.routes.change_email.run_in_background",
+        "src.routes.forgot_password.run_in_background",
+    ]
+    patches = [
+        patch(target, side_effect=lambda function, *args: function(*args))
+        for target in targets
+    ]
+    for p in patches:
+        p.start()
+    yield
+    for p in patches:
+        p.stop()
+
+
+@pytest.fixture(autouse=True)
 def _clear_icon_lookup() -> Generator:
     """Keep cached data from leaking into other tests.
 

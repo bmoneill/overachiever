@@ -157,6 +157,15 @@ h3 {
     text-decoration: none;
     white-space: nowrap;
 }
+button.nav-link {
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: left;
+    cursor: pointer;
+}
 .nav-link:hover {
     color: var(--oa-fg);
     background: var(--oa-surface);

@@ -18,10 +18,14 @@ def init_app(app: Flask) -> None:
     Tokens are only checked on routes that use :func:`csrf_required`.  The
     ``SameSite`` setting protects the remaining forms, because browsers then
     leave the login cookies out of form posts made by other sites.
+
+    Tokens last as long as the session.  With a time limit, logging out from a
+    page that has been open for a while would fail.
     """
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["REMEMBER_COOKIE_SAMESITE"] = "Lax"
     app.config["WTF_CSRF_CHECK_DEFAULT"] = False
+    app.config["WTF_CSRF_TIME_LIMIT"] = None
     csrf.init_app(app)
 
 
