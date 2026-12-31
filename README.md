@@ -12,6 +12,9 @@
     <a href="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml">
     <img alt="Pytest Status" src="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml/badge.svg?branch=main" />
     </a>
+    <a href="https://coveralls.io/github/bmoneill/overachiever?branch=main">
+    <img alt="Coverage status" src="https://coveralls.io/repos/github/bmoneill/overachiever/badge.svg?branch=main" />
+    </a>
 </div>
 
 ## Table of contents

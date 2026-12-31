@@ -2,6 +2,7 @@
 -r requirements.txt
 astroid==4.0.4
 basedpyright==1.39.0
+coverage==7.18.1
 dill==0.4.1
 iniconfig==2.3.0
 isort==8.0.1
@@ -12,5 +13,6 @@ pluggy==1.6.0
 Pygments==2.20.0
 pylint==4.0.9
 pytest==9.0.3
+pytest-cov==7.1.0
 ruff==0.15.9
 tomlkit==0.14.0
