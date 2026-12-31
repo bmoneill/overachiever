@@ -29,6 +29,11 @@ class Achievement(db.Model):
     gamerscore: int | None = db.Column(db.Integer, default=None)
     rarity: float | None = db.Column(db.Float, default=None)
     image_url: str | None = db.Column(db.String, default=None)
+    # Set if the platform no longer lists it.  The row is kept, since unlocks,
+    # pins and guides refer to it.
+    removed: bool = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
 
     title = db.relationship("Title", back_populates="achievements")
 

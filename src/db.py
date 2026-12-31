@@ -45,6 +45,12 @@ _NEW_PIN_COLUMNS: dict[str, str] = {
 }
 
 
+# And for ``achievements``.
+_NEW_ACHIEVEMENT_COLUMNS: dict[str, str] = {
+    "removed": "BOOLEAN NOT NULL DEFAULT 0",
+}
+
+
 def _add_columns(
     connection: Connection, table: str, columns: dict[str, str]
 ) -> None:
@@ -88,6 +94,7 @@ def init_app(app):
         # already exist.
         _add_columns(connection, "titles", _NEW_TITLE_COLUMNS)
         _add_columns(connection, "users", _NEW_USER_COLUMNS)
+        _add_columns(connection, "achievements", _NEW_ACHIEVEMENT_COLUMNS)
         _add_columns(connection, "pinned_games", _NEW_PIN_COLUMNS)
         _add_columns(connection, "pinned_achievements", _NEW_PIN_COLUMNS)
         connection.execute(CreateIndex(COMBINED_INTO_INDEX, if_not_exists=True))

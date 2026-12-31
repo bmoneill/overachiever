@@ -360,10 +360,17 @@ class TestTitleSync:
             " achievement_name) VALUES ('A', 1, 'First')",
         )
         schema = {"achievements": [{"name": "A", "displayName": "First"}]}
+        player = {
+            "success": True,
+            "achievements": [{"apiname": "A", "achieved": 0}],
+        }
 
         with patch(
             "src.api.steam.steam_get",
-            return_value={"game": {"availableGameStats": schema}},
+            return_value={
+                "game": {"availableGameStats": schema},
+                "playerstats": player,
+            },
         ):
             sync_title_achievements(user, PLATFORM_STEAM, "1")
 

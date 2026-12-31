@@ -525,3 +525,77 @@ class TestUnexpectedInput:
 
         assert PinnedGame.query.count() == 0
         assert PinnedAchievement.query.count() == 0
+
+
+@pytest.mark.parametrize("pinned_title", ["another", "same"])
+def test_game_pinned_by_a_simultaneous_request(
+    auth_client: FlaskClient,
+    auth_user,
+    make_title,
+    db_session,
+    run_before_query,
+    pinned_title: str,
+) -> None:
+    """Regression test: the limit and duplicate check could be bypassed."""
+    titles = [make_title(platform_title_id=str(i)) for i in range(6)]
+    pinned = titles[:4] if pinned_title == "another" else []
+    for title in pinned:
+        db_session.add(PinnedGame(user_id=auth_user.id, title_id=title.id))
+    db_session.commit()
+    other = titles[4] if pinned_title == "another" else titles[5]
+    done = run_before_query(
+        "BEGIN IMMEDIATE",
+        "INSERT INTO pinned_games (user_id, title_id)"
+        f" VALUES ({auth_user.id}, {other.id})",
+    )
+
+    auth_client.post(
+        "/showcase/add-game",
+        data={"platform_id": str(titles[5].platform), "title_id": "5"},
+    )
+
+    assert done
+    assert PinnedGame.query.count() == len(pinned) + 1
+
+
+@pytest.mark.parametrize("pinned_achievement", ["another", "same"])
+def test_achievement_pinned_by_a_simultaneous_request(
+    auth_client: FlaskClient,
+    auth_user,
+    make_title,
+    make_achievement,
+    db_session,
+    run_before_query,
+    pinned_achievement: str,
+) -> None:
+    """The same applies to pinned achievements."""
+    title = make_title(platform_title_id="1")
+    achievements = [
+        make_achievement(title=title, achievement_id=str(i)) for i in range(6)
+    ]
+    pinned = achievements[:4] if pinned_achievement == "another" else []
+    for achievement in pinned:
+        db_session.add(
+            PinnedAchievement(
+                user_id=auth_user.id, achievement_id=achievement.id
+            )
+        )
+    db_session.commit()
+    other = achievements[4 if pinned_achievement == "another" else 5]
+    done = run_before_query(
+        "BEGIN IMMEDIATE",
+        "INSERT INTO pinned_achievements (user_id, achievement_id)"
+        f" VALUES ({auth_user.id}, {other.id})",
+    )
+
+    auth_client.post(
+        "/showcase/add-achievement",
+        data={
+            "platform_id": str(title.platform),
+            "title_id": "1",
+            "achievement_id": "5",
+        },
+    )
+
+    assert done
+    assert PinnedAchievement.query.count() == len(pinned) + 1
