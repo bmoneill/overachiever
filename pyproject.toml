@@ -1,6 +1,11 @@
 [tool.bandit]
 exclude_dirs = ["test"]
 
+[tool.coverage.run]
+source = ["src"]
+# Coveralls matches the report's paths against the files of the repository.
+relative_files = true
+
 [tool.ruff]
 exclude = [
     ".git",
