@@ -13,6 +13,7 @@ from flask import abort, render_template
 from .. import app
 from ..api.sync import resolve_xbox_icon_fallbacks
 from ..helpers.platform import PLATFORM_NAME_MAP
+from ..helpers.removed_achievements import is_listed_for
 from ..helpers.share import (
     ShareLinks,
     achievement_noun,
@@ -93,7 +94,9 @@ def _load_progress(
 
     # The library sync can learn of new achievements before they are saved.
     total = max(
-        Achievement.query.filter_by(title_id=title.id).count(),
+        Achievement.query.filter_by(title_id=title.id)
+        .filter(is_listed_for(user.id))
+        .count(),
         title.total_achievements or 0,
     )
     unlocked = (
@@ -142,7 +145,8 @@ def share_game(username: str, platform: str, title_id: str):
 
 
 @app.route(
-    "/share/<username>/<platform>/<title_id>/achievement/<achievement_id>"
+    "/share/<username>/<platform>/<title_id>"
+    "/achievement/<slashed:achievement_id>"
 )
 def share_achievement(
     username: str, platform: str, title_id: str, achievement_id: str

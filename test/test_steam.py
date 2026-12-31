@@ -441,17 +441,33 @@ class TestSteamAchievementAPIUserTitle:
         # Schema + player = 2 calls; second invocation = 0 more
         assert mock_get.call_count == 2
 
+    @pytest.mark.parametrize(
+        "playerstats",
+        [
+            {"success": False},
+            {"success": True},
+            {"success": True, "achievements": []},
+        ],
+    )
     @patch("src.api.steam.steam_get")
-    def test_player_stats_not_success(self, mock_get: MagicMock) -> None:
-        """When ``playerstats.success`` is falsy, all should be locked."""
-        mock_get.side_effect = [
-            SCHEMA_RESPONSE,
-            {"playerstats": {"success": False}},
-        ]
+    def test_missing_progress_is_an_error(
+        self, mock_get: MagicMock, playerstats: dict
+    ) -> None:
+        """Regression test: it must not be read as everything being locked."""
+        mock_get.side_effect = [SCHEMA_RESPONSE, {"playerstats": playerstats}]
         api = SteamAchievementAPI()
 
-        result = api.get_user_achievements_for_title("u", "440")
-        assert all(not a.unlocked for a in result)
+        with pytest.raises(AchievementAPIError):
+            api.get_user_achievements_for_title("u", "440")
+
+    @patch("src.api.steam.steam_get")
+    def test_game_without_achievements(self, mock_get: MagicMock) -> None:
+        """There is no progress to ask about, so none is missing."""
+        mock_get.return_value = {"game": {}}
+        api = SteamAchievementAPI()
+
+        assert api.get_user_achievements_for_title("u", "440") == []
+        assert mock_get.call_count == 1
 
 
 # ===================================================================

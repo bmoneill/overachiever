@@ -21,6 +21,7 @@ from ..models.title import Title
 from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
+from .removed_achievements import is_listed_for
 from .time_format import EARLIEST_REAL_UNLOCK
 
 # The periods that end now: their key, length and the same in days.
@@ -169,7 +170,7 @@ def load_history(user: User, now: datetime | None = None) -> History:
         if title_id not in last_unlocks or time > last_unlocks[title_id]:
             last_unlocks[title_id] = time
 
-    totals = _achievement_totals(list(last_unlocks))
+    totals = _achievement_totals(user.id, list(last_unlocks))
     completions = [
         Completion(title_id, time)
         for title_id, time in last_unlocks.items()
@@ -195,11 +196,11 @@ def _is_partial(user: User, saved: dict[int, int]) -> bool:
     return any(count > saved.get(title_id, 0) for title_id, count in reported)
 
 
-def _achievement_totals(title_ids: list[int]) -> dict[int, int]:
+def _achievement_totals(user_id: int, title_ids: list[int]) -> dict[int, int]:
     """Return the number of achievements of each of the given titles."""
     saved = dict(
         Achievement.query.with_entities(Achievement.title_id, func.count())  # pylint: disable=not-callable
-        .filter(Achievement.title_id.in_(title_ids))
+        .filter(Achievement.title_id.in_(title_ids), is_listed_for(user_id))
         .group_by(Achievement.title_id)
         .all()
     )

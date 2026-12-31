@@ -1411,3 +1411,21 @@ class TestResolveXboxIconFallbacks:
         resolve_xbox_icon_fallbacks([ach])
 
         assert ach.image_url == "/static/img/test.png"
+
+
+def test_failed_achievement_counts_are_reported(db_session) -> None:
+    """Regression test: new games were hidden without saying why."""
+    user = _create_user(db_session, steam_id="7")
+
+    def steam(path: str, params: dict | None = None) -> dict:
+        """List one game, and fail to count its achievements."""
+        if "GetOwnedGames" in path:
+            return {"games": [{"appid": 1, "name": "New"}]}
+        raise AchievementAPIError("Steam API returned status 500.")
+
+    with patch("src.api.sync.steam_get", side_effect=steam):
+        errors = sync_user_games(user)
+
+    assert len(errors) == 1
+    assert "Achievement counts could not be loaded" in errors[0]
+    assert UserTitle.query.count() == 1  # the rest is still saved

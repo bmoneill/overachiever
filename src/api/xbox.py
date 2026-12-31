@@ -73,6 +73,26 @@ def _path_segment(value: str) -> str:
     return quote(value, safe="")
 
 
+def _achievement_list(content: object) -> list[dict]:
+    """Return the achievements in an OpenXBL response.
+
+    Raises :class:`AchievementAPIError` if it has no list of them, which must
+    not be mistaken for there being none.
+    """
+    achievements = (
+        content.get("achievements") if isinstance(content, dict) else None
+    )
+    if not isinstance(achievements, list):
+        raise AchievementAPIError("OpenXBL did not report the achievements.")
+    return achievements
+
+
+def _has_more_pages(content: dict) -> bool:
+    """Return whether an OpenXBL response holds only part of a list."""
+    paging = content.get("pagingInfo")
+    return isinstance(paging, dict) and bool(paging.get("continuationToken"))
+
+
 def xbl_get(path: str, fresh: bool = False) -> dict:
     """Make an authenticated GET request to the OpenXBL API.
 
@@ -167,21 +187,17 @@ class XboxAchievementAPI(AchievementAPI):
             )
         else:
             content = xbl_get(f"/v2/achievements/player/{xuid}/{title_id}")
-            title_content = {}
 
-        raw = (
-            content.get("achievements", []) if isinstance(content, dict) else []
-        )
+        raw = _achievement_list(content)
+        # Xbox 360 achievements cannot be removed, and the two lists they come
+        # from are not known to be complete.
+        self.complete_list = not (self.is_x360 or _has_more_pages(content))
 
         if self.is_x360:
-            fill_x360_icons(
-                title_id, raw + title_content.get("achievements", [])
-            )
+            title_raw = _achievement_list(title_content)
+            fill_x360_icons(title_id, raw + title_raw)
             player = [_normalize_x360_achievement(a) for a in raw]
-            title = [
-                _normalize_x360_achievement(a)
-                for a in title_content.get("achievements", [])
-            ]
+            title = [_normalize_x360_achievement(a) for a in title_raw]
             player_ids = {a["id"] for a in player}
             raw = player + [a for a in title if a["id"] not in player_ids]
 

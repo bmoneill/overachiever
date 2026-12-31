@@ -178,3 +178,28 @@ def test_made_up_unlock_times_are_removed(tmp_path: Path) -> None:
             " ORDER BY achievement_id"
         ).fetchall()
     assert [time for (time,) in rows] == [None, times[1], None, None, times[4]]
+
+
+def test_removed_column_added_to_existing_database(tmp_path: Path) -> None:
+    """Achievements of older databases count as still listed."""
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "CREATE TABLE achievements (id INTEGER PRIMARY KEY,"
+            " achievement_id VARCHAR NOT NULL, title_id INTEGER NOT NULL,"
+            " achievement_name VARCHAR NOT NULL, description TEXT,"
+            " locked_description TEXT, gamerscore INTEGER, rarity FLOAT,"
+            " image_url VARCHAR)"
+        )
+        connection.execute(
+            "INSERT INTO achievements (achievement_id, title_id,"
+            " achievement_name) VALUES ('a', 1, 'A')"
+        )
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{path}"
+
+    db.init_app(app)
+
+    with sqlite3.connect(path) as connection:
+        rows = connection.execute("SELECT removed FROM achievements").fetchall()
+    assert rows == [(0,)]

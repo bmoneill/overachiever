@@ -129,6 +129,9 @@ class SteamAchievementAPI(AchievementAPI):
         ``unlocktime`` for every achievement.  Returns **all**
         achievements (both unlocked and locked) keyed by their internal
         API name.
+
+        Raises :class:`AchievementAPIError` if Steam does not report them,
+        which must not be mistaken for none being unlocked.
         """
         data = steam_get(
             "/ISteamUserStats/GetPlayerAchievements/v0001",
@@ -139,8 +142,12 @@ class SteamAchievementAPI(AchievementAPI):
         )
 
         playerstats = data.get("playerstats", {})
-        if not playerstats.get("success"):
-            return {}
+        if not playerstats.get("success") or not playerstats.get(
+            "achievements"
+        ):
+            raise AchievementAPIError(
+                "Steam did not report the player's achievements."
+            )
 
         # The endpoint also returns the game name — use it if we
         # haven't resolved one yet.
@@ -149,7 +156,7 @@ class SteamAchievementAPI(AchievementAPI):
             self.game_name = game_name
 
         result: dict[str, dict] = {}
-        for ach in playerstats.get("achievements", []):
+        for ach in playerstats["achievements"]:
             apiname = ach.get("apiname", "")
             if apiname:
                 result[apiname] = ach
@@ -208,7 +215,12 @@ class SteamAchievementAPI(AchievementAPI):
             return self._cache[cache_key]
 
         schema = self._fetch_title_schema(title_id)
-        user_map = self._fetch_user_player_achievements(user_id, title_id)
+        # A game without achievements has no progress to ask about.
+        user_map = (
+            self._fetch_user_player_achievements(user_id, title_id)
+            if schema
+            else {}
+        )
 
         achievements: list[AchievementData] = []
         for raw in schema:
