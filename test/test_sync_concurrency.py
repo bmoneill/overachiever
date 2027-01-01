@@ -16,6 +16,7 @@ import pytest
 import requests
 from flask import Flask
 from sqlalchemy import event
+from sqlalchemy.exc import OperationalError
 from werkzeug.exceptions import NotFound
 
 from src.api.achievement_api import AchievementAPIError, AchievementData
@@ -247,7 +248,7 @@ class TestLibrarySync:
         self, user: User, db_path: Path
     ) -> None:
         """Nobody can change the games between reading and writing."""
-        with pytest.raises(sqlite3.OperationalError, match="locked"):
+        with pytest.raises(OperationalError, match="locked"):
             _once_before(
                 "INSERT INTO titles ",
                 db_path,
