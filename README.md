@@ -1,3 +1,4 @@
+<!-- markdownlint-disable MD013 -- badges may be longer -->
 <div align="center">
     <h1><b><a href="https://overachiever.io">Overachiever</a>: A multi-platform achievement manager</b></h1>
     <a href="https://github.com/bmoneill/overachiever/actions/workflows/deploy.yml">
@@ -16,6 +17,7 @@
     <img alt="Coverage status" src="https://coveralls.io/repos/github/bmoneill/overachiever/badge.svg?branch=main" />
     </a>
 </div>
+<!-- markdownlint-enable MD013 -->
 
 ## Table of contents
 
