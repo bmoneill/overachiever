@@ -28,3 +28,14 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+
+  # commitlint, which checks commit messages
+  - package-ecosystem: "npm"
+    directory: "/.github/commitlint"
+    schedule:
+      interval: "weekly"
+    groups:
+      commitlint-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"

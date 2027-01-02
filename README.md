@@ -141,6 +141,25 @@ development tools, so you do not need your own.
 SQLAlchemy, such as `func.count()`, as errors although they work. Disable the
 message on that line only.
 
+### Commit messages
+
+Commit messages and pull request titles follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), such as
+`fix(sync): keep saved unlocks`. The types are `build`, `chore`, `ci`, `docs`,
+`feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`. The first line
+can have up to 100 characters, including the `(#123)` that a squash merge adds
+to a title.
+
+CI checks every commit of a pull request except merge commits, so reword
+`fixup!` commits and Git's `Revert "..."` messages. To check a branch yourself
+(needs Node.js 22.18 or newer):
+
+```shell
+npm ci --ignore-scripts --prefix .github/commitlint
+PR_NUMBER=0 PR_TITLE="feat: your title" BASE_SHA=origin/main HEAD_SHA=HEAD \
+    .github/commitlint/check.sh
+```
+
 ## Bugs
 
 If you find a bug, submit an issue, PR, or email me with a description and/or patch.

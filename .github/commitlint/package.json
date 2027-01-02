@@ -1,0 +1,9 @@
+{
+  "name": "overachiever-commitlint",
+  "private": true,
+  "description": "Checks commit messages in CI",
+  "devDependencies": {
+    "@commitlint/cli": "21.4.0",
+    "@commitlint/config-conventional": "21.4.0"
+  }
+}
