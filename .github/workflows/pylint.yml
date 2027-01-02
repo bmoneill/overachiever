@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # The server runs 3.13, and the Docker image 3.14.
+        # The server runs 3.13.
         python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7

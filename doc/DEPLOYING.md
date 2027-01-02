@@ -239,7 +239,7 @@ machine itself, at <http://localhost:8001>.
 
 ### Without Docker
 
-Python 3.13 or newer is required (the Docker image uses 3.14). Install the
+Python 3.13 or newer is required (the Docker image uses 3.15). Install the
 requirements into a virtual environment in `.venv`, then run the start script:
 
 ```shell
