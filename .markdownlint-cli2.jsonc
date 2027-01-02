@@ -1,0 +1,17 @@
+// Settings for markdownlint-cli2. To run it from the repository's root:
+//     npx markdownlint-cli2
+{
+    "config": {
+        // Line length. Paragraphs, such as those of the terms and the privacy
+        // policy, are not all wrapped, and links and badges cannot be.
+        "MD013": false,
+        // Inline HTML is allowed.
+        "MD033": false,
+        // README.md opens with an HTML banner instead of a heading.
+        "MD041": false
+    },
+    "globs": ["**/*.md"],
+    // Skips .venv and other files that .gitignore lists.
+    "gitignore": true,
+    "ignores": ["**/node_modules/**"]
+}

@@ -28,7 +28,6 @@
   - [API response cache](#api-response-cache)
   - [Duplicate accounts](#duplicate-accounts)
 
-
 ## API keys
 
 Overachiever utilizes four APIs:

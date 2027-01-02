@@ -1,0 +1,20 @@
+name: Markdownlint
+
+on:
+  push:
+    branches: [main, testing]
+  pull_request:
+    branches: [main, testing]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint the Markdown files
+        # The files and rules are set in .markdownlint-cli2.jsonc.
+        uses: DavidAnson/markdownlint-cli2-action@v25
