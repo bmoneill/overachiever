@@ -24,6 +24,15 @@ def test_allows_html(rule: str) -> None:
     assert load_config()["config"][rule] is False
 
 
+@pytest.mark.parametrize(
+    "setting",
+    ["line_length", "heading_line_length", "code_block_line_length"],
+)
+def test_limits_lines_to_100_characters(setting: str) -> None:
+    """Text, headings and code blocks have the same line length limit."""
+    assert load_config()["config"]["MD013"][setting] == 100
+
+
 def test_lints_every_markdown_file() -> None:
     """Markdown files in every directory are linted."""
     assert load_config()["globs"] == ["**/*.md"]

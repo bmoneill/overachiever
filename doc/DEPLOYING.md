@@ -479,7 +479,8 @@ Start the site again afterwards. With Docker:
 
 ```shell
 docker compose stop web
-docker compose run --rm -T web sh -c 'rm -f data/overachiever.db-journal && cat > data/overachiever.db' < backup.db
+docker compose run --rm -T web \
+    sh -c 'rm -f data/overachiever.db-journal && cat > data/overachiever.db' < backup.db
 docker compose run --rm -T web tar -C src/static/img -xf - < images.tar
 docker compose up -d
 ```

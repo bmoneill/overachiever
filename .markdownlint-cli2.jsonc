@@ -2,9 +2,13 @@
 //     npx markdownlint-cli2
 {
     "config": {
-        // Line length. Paragraphs, such as those of the terms and the privacy
-        // policy, are not all wrapped, and links and badges cannot be.
-        "MD013": false,
+        // Line length. A link or badge URL that runs past the limit is allowed,
+        // as long as no space follows it there.
+        "MD013": {
+            "line_length": 100,
+            "heading_line_length": 100,
+            "code_block_line_length": 100
+        },
         // Inline HTML is allowed.
         "MD033": false,
         // README.md opens with an HTML banner instead of a heading.
