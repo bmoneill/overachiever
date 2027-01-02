@@ -122,7 +122,7 @@ flask --app src run --debug --port 8001
 ```
 
 Run the tests and linters before opening a PR. CI runs the same commands, with
-the tests and Pylint on both Python 3.13 and 3.14:
+the tests on Python 3.13, 3.14 and 3.15, and Pylint on 3.13 and 3.14:
 
 ```shell
 python -m pytest test
