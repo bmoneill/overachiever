@@ -17,6 +17,7 @@ from .helpers import (
     platform_icons,
     profile_expiry,
     security_headers,
+    url_converters,
 )
 
 load_dotenv()
@@ -32,6 +33,7 @@ error_pages.init_app(app)
 platform_icons.init_app(app)
 profile_expiry.init_app(app)
 security_headers.init_app(app)
+url_converters.init_app(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)

@@ -14,6 +14,7 @@ from .. import app
 from ..helpers.account_deletion import abort_if_deleted
 from ..helpers.platform import PLATFORM_ID_MAP
 from ..helpers.redirects import local_path_or
+from ..helpers.transactions import lock_database
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.pinned_achievement import PinnedAchievement
@@ -44,6 +45,8 @@ def showcase_add_game():
         flash("Game not found in the database.", "error")
         return redirect(redirect_url)
 
+    # Otherwise simultaneous requests would all pass the checks below.
+    lock_database()
     count = PinnedGame.query.filter_by(user_id=current_user.id).count()
 
     if count >= MAX_PINNED_GAMES:
@@ -115,6 +118,8 @@ def showcase_add_achievement():
         flash("Achievement not found in the database.", "error")
         return redirect(redirect_url)
 
+    # Otherwise simultaneous requests would all pass the checks below.
+    lock_database()
     count = PinnedAchievement.query.filter_by(user_id=current_user.id).count()
 
     if count >= MAX_PINNED_ACHIEVEMENTS:

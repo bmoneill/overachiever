@@ -4,6 +4,8 @@ __pycache__/
 *.pyo
 .venv/
 .pytest_cache
+.coverage
+coverage.lcov
 venv/
 env/
 dist/

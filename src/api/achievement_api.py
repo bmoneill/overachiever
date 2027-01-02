@@ -82,7 +82,15 @@ class AchievementData:
 
 
 class AchievementAPI(ABC):
-    """Abstract base class for platform-specific achievement APIs."""
+    """Abstract base class for platform-specific achievement APIs.
+
+    Attributes:
+        complete_list: Whether the last title that was fetched came with every
+            achievement it has.  Only then can a missing one be taken as
+            removed by the platform.
+    """
+
+    complete_list: bool = True
 
     @abstractmethod
     def get_user_achievements(self, user_id: str) -> list[AchievementData]:

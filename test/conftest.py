@@ -930,6 +930,7 @@ def route_app(app) -> Flask:
         return login_sessions.load(token)
 
     # Copy view functions from the real app to the test app.
+    app.url_map.converters.update(src_app.url_map.converters)
     for rule in src_app.url_map.iter_rules():
         ep = rule.endpoint
         vf = src_app.view_functions.get(ep)

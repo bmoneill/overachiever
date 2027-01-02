@@ -10,10 +10,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from html import unescape
 
-from bs4 import BeautifulSoup
-
+from .html_metadata import Metadata, parse_metadata
 from .safe_fetch import TOTAL_TIMEOUT, fetch_public_text
 
 logger = logging.getLogger(__name__)
@@ -24,46 +22,7 @@ MAX_FETCHES: int = 2
 # A bit more than the fetch itself may take, for reading the page.
 MAX_WAIT: float = TOTAL_TIMEOUT + 1
 
-Metadata = tuple[str | None, str | None]
-
 _slots = threading.BoundedSemaphore(MAX_FETCHES)
-
-
-def _parse(html: str) -> Metadata:
-    """
-    Return the title and description from the meta tags of a page.
-
-    Open Graph tags are preferred, with fallbacks to standard HTML tags.  HTML
-    entities are decoded and whitespace is normalized.
-
-    :param html: The source of the page.
-    """
-    title = None
-    description = None
-    soup = BeautifulSoup(html, "html.parser")
-
-    # Title: prefer Open Graph, fall back to <title>
-    og_title = soup.find("meta", property="og:title")
-    if og_title and og_title.get("content"):
-        title = og_title["content"]
-    elif soup.title and soup.title.string:
-        title = soup.title.string
-
-    # Description: prefer Open Graph, fall back to <meta name="description">
-    og_desc = soup.find("meta", property="og:description")
-    if og_desc and og_desc.get("content"):
-        description = og_desc["content"]
-    else:
-        meta_desc = soup.find("meta", attrs={"name": "description"})
-        if meta_desc and meta_desc.get("content"):
-            description = meta_desc["content"]
-
-    return _clean(title), _clean(description)
-
-
-def _clean(text: str | None) -> str | None:
-    """Decode HTML entities, and replace all whitespace with single spaces."""
-    return " ".join(unescape(text).split()) or None if text else None
 
 
 def fetch_url_metadata(url: str) -> Metadata:
@@ -86,7 +45,7 @@ def fetch_url_metadata(url: str) -> Metadata:
     def run() -> None:
         """Fetch and read the page."""
         try:
-            result.append(_parse(fetch_public_text(url)))
+            result.append(parse_metadata(fetch_public_text(url)))
         except Exception:
             logger.exception("Error fetching URL metadata for %r", url)
         finally:

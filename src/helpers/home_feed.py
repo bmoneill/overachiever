@@ -7,6 +7,7 @@ game and guide pages.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import aliased, joinedload
@@ -18,9 +19,14 @@ from ..models.title import Title
 from ..models.user import User
 from ..models.user_achievement import UserAchievement
 from ..models.user_title import UserTitle
+from .clock import utc_now
 from .combined_games import platforms_by_game
 from .platform import PLATFORM_STEAM
 from .time_format import EARLIEST_REAL_UNLOCK, time_ago
+
+
+# How far ahead of ours the clock of a platform or console may be.
+CLOCK_SKEW = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -52,7 +58,12 @@ class CommunityStats:
 
 
 def get_recent_unlocks(limit: int = 5) -> list[RecentUnlock]:
-    """Return the newest dated unlocks across all players, newest first."""
+    """Return the newest dated unlocks across all players, newest first.
+
+    Unlocks dated in the future are left out, as they would stay on top.
+    """
+    # Saved times start like this, whichever way they give their time zone.
+    latest = (utc_now() + CLOCK_SKEW).strftime("%Y-%m-%dT%H:%M:%S")
     rows = (
         UserAchievement.query.options(
             joinedload(UserAchievement.user),
@@ -60,7 +71,10 @@ def get_recent_unlocks(limit: int = 5) -> list[RecentUnlock]:
                 Achievement.title
             ),
         )
-        .filter(UserAchievement.time_unlocked > EARLIEST_REAL_UNLOCK)
+        .filter(
+            UserAchievement.time_unlocked > EARLIEST_REAL_UNLOCK,
+            UserAchievement.time_unlocked <= latest,
+        )
         .order_by(
             UserAchievement.time_unlocked.desc(), UserAchievement.id.desc()
         )

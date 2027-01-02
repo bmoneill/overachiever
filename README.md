@@ -12,6 +12,9 @@
     <a href="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml">
     <img alt="Pytest Status" src="https://github.com/bmoneill/overachiever/actions/workflows/pytest.yml/badge.svg?branch=main" />
     </a>
+    <a href="https://coveralls.io/github/bmoneill/overachiever?branch=main">
+    <img alt="Coverage status" src="https://coveralls.io/repos/github/bmoneill/overachiever/badge.svg?branch=main" />
+    </a>
 </div>
 
 ## Table of contents
@@ -29,14 +32,31 @@ This is an achievement manager for Xbox, Steam and PlayStation users, utilizing
 [Flask](https://flask.palletsprojects.com/en/stable/), the
 [Steam Web API](https://steamcommunity.com/dev), the
 [OpenXBL API](https://xbl.io/), and
-[PSNAWP](https://pypi.org/project/PSNAWP/). It is substantially faster than
-the Xbox Android app.
+[PSNAWP](https://pypi.org/project/PSNAWP/). Its profile and achievement pages
+load much faster than those on the Xbox website (see [Speed](#speed)).
 
 Using Overachiever, you can easily access and share your achievement statistics
 across your Xbox, Steam and PlayStation libraries, as well as access user-contributed guides
 for locked achievements.
 
 ![The games of a player, with their progress on each platform](doc/screenshot.png)
+
+### Speed
+
+Median time until a page's content appears, measured on December 31, 2026:
+
+| Page                                               | Overachiever | Xbox website |
+| -------------------------------------------------- | -----------: | -----------: |
+| Player profile                                     |       0.15 s |        2.9 s |
+| One game's achievements (Call of Duty®: Black Ops) |       0.18 s |        2.3 s |
+
+Both sites showed the same player, in the same desktop browser on the same
+connection, with repeat visits (warm cache) and five or six loads per page.
+Xbox requires signing in to view profiles, so it was measured signed in, and
+Overachiever signed out. For Overachiever, whose pages are rendered on the
+server, the time is `DOMContentLoaded`; for Xbox, it is when the games or
+achievements were added to the page. Neither includes loading images. The two
+sites do not show exactly the same information.
 
 ## Features
 

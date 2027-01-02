@@ -36,6 +36,7 @@ from ..helpers.platform import (
     X360_MEDIA_TYPES,
 )
 from ..helpers.platform_data import abort_if_unlinked, count_achievements
+from ..helpers.removed_achievements import flag_removed
 from ..helpers.time_format import known_unlock_time
 from ..helpers.transactions import has_changes, save, update_row
 from ..models import db
@@ -103,11 +104,15 @@ def _sync_achievements(
     achievements: list[AchievementData],
     user_id: int,
     is_x360: bool = False,
+    complete: bool = False,
 ) -> None:
     """Upsert the achievements of a title and which of them a user unlocked.
 
     All existing rows are loaded at once, since there can be thousands.  The
     caller is responsible for committing the session.
+
+    With ``complete``, saved achievements that are not in ``achievements`` are
+    flagged as removed.
     """
     existing: dict[str, Achievement] = {
         db_ach.achievement_id: db_ach for db_ach in db_title.achievements
@@ -150,7 +155,9 @@ def _sync_achievements(
         user_ach = unlocks.get(db_ach.id)
         time_unlocked = known_unlock_time(getattr(ach, "time_unlocked", None))
         if not getattr(ach, "unlocked", False):
-            if user_ach is not None:
+            # Xbox 360 unlocks are never taken back, and a player part that
+            # came back empty would otherwise remove all of them.
+            if user_ach is not None and not is_x360:
                 db.session.delete(user_ach)
         elif user_ach is None:
             db.session.add(
@@ -162,6 +169,9 @@ def _sync_achievements(
             )
         else:
             update_row(user_ach, time_unlocked=time_unlocked)
+
+    if complete:
+        flag_removed(existing.values(), set(unique))
 
 
 def _load_unlocks(user_id: int, db_title: Title) -> dict[int, UserAchievement]:
@@ -194,11 +204,13 @@ def _load_x360_icons(db_title: Title) -> dict[str, str]:
 def _fetch_steam_achievement_counts(
     steam_id: str,
     appids: list[str],
+    errors: list[AchievementAPIError] | None = None,
 ) -> dict[str, tuple[int, int]]:
     """Batch-fetch achievement counts for Steam games.
 
     Calls ``GetTopAchievementsForGames`` in batches and returns a dict
-    mapping *appid* -> ``(unlocked, total)``.
+    mapping *appid* -> ``(unlocked, total)``.  The games of a batch that
+    fails are left out, and its error is added to *errors*.
     """
     counts: dict[str, tuple[int, int]] = {}
     batch_size = 100
@@ -220,8 +232,9 @@ def _fetch_steam_achievement_counts(
                 total = game.get("total_achievements", 0)
                 unlocked = len(game.get("achievements", []))
                 counts[aid] = (unlocked, total)
-        except AchievementAPIError:
-            continue
+        except AchievementAPIError as exc:
+            if errors is not None:
+                errors.append(exc)
     return counts
 
 
@@ -302,7 +315,8 @@ def _sync_steam_games(user: User) -> None:
     steam_games = data.get("games", [])
 
     appids = [str(g["appid"]) for g in steam_games if g.get("appid")]
-    ach_counts = _fetch_steam_achievement_counts(steam_id, appids)
+    count_errors: list[AchievementAPIError] = []
+    ach_counts = _fetch_steam_achievement_counts(steam_id, appids, count_errors)
 
     entries: list[LibraryEntry] = []
     for game in steam_games:
@@ -340,6 +354,14 @@ def _sync_steam_games(user: User) -> None:
         )
 
     save_library(user.id, PLATFORM_STEAM, steam_id, entries)
+
+    # Reported after saving the rest.  New games without a count are not
+    # shown, which would otherwise look like a privacy setting of the player.
+    if count_errors:
+        raise AchievementAPIError(
+            "Achievement counts could not be loaded, so some games may be "
+            f"missing. {count_errors[0]}"
+        )
 
 
 def _sync_psn_games(user: User) -> None:
@@ -525,8 +547,13 @@ def sync_title_achievements(
         )
 
         is_first_sync = db_title.achievements.first() is None
-        _sync_achievements(db_title, achievements, user_id, is_x360)
-        db_title.raise_total(total)
+        _sync_achievements(
+            db_title, achievements, user_id, is_x360, api.complete_list
+        )
+        if api.complete_list:
+            db_title.set_total(total)
+        else:
+            db_title.raise_total(total)
         if has_changes():
             abort_if_unlinked(user_id, platform_id, account_id)
         if is_first_sync:
@@ -567,6 +594,8 @@ def load_title_achievements(
     for db_ach in db_title.achievements:
         user_ach = unlocks.get(db_ach.id)
         is_unlocked = user_ach is not None
+        if db_ach.removed and not is_unlocked:
+            continue
         db_ach.unlocked = is_unlocked  # type: ignore[attr-defined]
         db_ach.time_unlocked = (  # type: ignore[attr-defined]
             user_ach.time_unlocked if user_ach else None

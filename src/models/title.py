@@ -114,6 +114,15 @@ class Title(db.Model):
         if total and total > (self.total_achievements or 0):
             self.total_achievements = total
 
+    def set_total(self, total: int) -> None:
+        """Set the number of achievements from a complete list of them.
+
+        Unlike :meth:`raise_total`, this also lowers it, which is needed once
+        the platform has removed achievements.
+        """
+        if total and total != self.total_achievements:
+            self.total_achievements = total
+
     def __repr__(self) -> str:
         """Return a developer-friendly representation."""
         return (
