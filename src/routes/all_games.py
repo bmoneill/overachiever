@@ -28,6 +28,7 @@ from ..helpers.combined_achievements import (
 from ..helpers.combined_games import platform_slugs
 from ..helpers.manual_icons import preferred_icon
 from ..helpers.platform import PLATFORM_ID_MAP
+from ..helpers.removed_achievements import is_listed
 from ..models import db
 from ..models.achievement import Achievement
 from ..models.guide import Guide
@@ -72,7 +73,9 @@ def all_games() -> str:
         for title_id, count in Achievement.query.with_entities(
             Achievement.title_id,
             func.count(),  # pylint: disable=not-callable
-        ).group_by(Achievement.title_id)
+        )
+        .filter(is_listed())
+        .group_by(Achievement.title_id)
     }
 
     titles_by_game: dict[int, list[Title]] = defaultdict(list)
@@ -121,6 +124,7 @@ def _count_combined_achievements() -> dict[int, int]:
             Title.game_id, Achievement.title_id, Achievement.achievement_name
         )
         .filter(Title.game_id.in_(combined_ids))  # pylint: disable=no-member
+        .filter(is_listed())
         .order_by(Achievement.id)
     )
     achievements: dict[int, list] = defaultdict(list)
@@ -160,7 +164,7 @@ def all_game_achievements(title_id: int) -> str:
 
     titles = title.game_titles()
     main_title = titles[0]
-    achievements = load_achievements(titles)
+    achievements = [a for a in load_achievements(titles) if not a.removed]
     resolve_xbox_icon_fallbacks(achievements)
     combined: list[CombinedAchievement] = combine_achievements(achievements)
 

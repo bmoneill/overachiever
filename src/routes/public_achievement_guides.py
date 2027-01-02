@@ -9,7 +9,7 @@ from .games import achievement_guides
 
 
 @app.route(
-    "/guides/<platform>/<title_id>/achievement/<achievement_id>",
+    "/guides/<platform>/<title_id>/achievement/<slashed:achievement_id>",
     methods=["GET", "POST"],
 )
 def public_achievement_guides(

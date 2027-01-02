@@ -398,7 +398,8 @@ def game_guides(username: str, platform: str, title_id: str):
 
 
 @app.route(
-    "/games/<username>/<platform>/<title_id>/achievement/<achievement_id>/guides",
+    "/games/<username>/<platform>/<title_id>"
+    "/achievement/<slashed:achievement_id>/guides",
     methods=["GET", "POST"],
 )
 def achievement_guides(

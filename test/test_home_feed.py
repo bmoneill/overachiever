@@ -31,6 +31,16 @@ class TestRecentUnlocks:
         assert home_feed.get_recent_unlocks() == []
 
 
+    def test_skips_future_unlocks(self, make_user_achievement) -> None:
+        """Regression test: they stayed on top of the home page."""
+        make_user_achievement(time_unlocked="2999-01-01T00:00:00Z")
+        past = make_user_achievement(time_unlocked="2025-01-01T00:00:00Z")
+
+        unlocks = home_feed.get_recent_unlocks()
+
+        assert [u.achievement for u in unlocks] == [past.achievement]
+
+
 class TestRarestUnlocks:
     """Tests for :func:`home_feed.get_rarest_unlocks`."""
 

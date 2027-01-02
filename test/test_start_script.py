@@ -65,7 +65,7 @@ def test_defaults(tmp_path: Path) -> None:
     """Without a virtual environment, as in Docker, both programs start."""
     assert run_start(tmp_path) == [
         "gunicorn --bind 0.0.0.0:8001 --workers 2 --threads 4 "
-        "--worker-class gthread src:app [4 ]",
+        "--worker-class gthread --no-control-socket src:app [4 ]",
         "python -m scripts.image_compressor [4 ]",
     ]
 
@@ -82,7 +82,7 @@ def test_environment_overrides_defaults(tmp_path: Path) -> None:
 
     assert run_start(tmp_path, env) == [
         "gunicorn --bind 127.0.0.1:9000 --workers 1 --threads 8 "
-        "--worker-class gthread src:app [3 9801]",
+        "--worker-class gthread --no-control-socket src:app [3 9801]",
         "python -m scripts.image_compressor [3 9801]",
     ]
 

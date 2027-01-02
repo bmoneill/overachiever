@@ -1104,3 +1104,41 @@ class TestXboxProfileAPIGetUserProfile:
 
         profile = api.get_user_profile("12345")
         assert isinstance(profile, Profile)
+
+
+@pytest.mark.parametrize(
+    "player, title",
+    [
+        (None, {"achievements": []}),
+        ({}, {"achievements": []}),
+        ({"achievements": []}, None),
+        ({"achievements": []}, {"achievements": None}),
+    ],
+)
+def test_x360_missing_part_is_an_error(player: object, title: object) -> None:
+    """Regression test: a null title part caused a server error."""
+    api = XboxAchievementAPI(xuid="1", media_type="Xbox360Game")
+
+    with patch("src.api.xbox.xbl_get", side_effect=[player, title]):
+        with pytest.raises(AchievementAPIError):
+            api.get_user_achievements_for_title("1", "100")
+
+
+@pytest.mark.parametrize(
+    "media_type, paging, complete",
+    [
+        ("XboxOne", {}, True),
+        ("XboxOne", {"continuationToken": None}, True),
+        ("XboxOne", {"continuationToken": "32"}, False),
+        ("Xbox360Game", {}, False),
+    ],
+)
+def test_complete_list(media_type: str, paging: dict, complete: bool) -> None:
+    """Only a whole modern list shows which achievements were removed."""
+    api = XboxAchievementAPI(xuid="1", media_type=media_type)
+    content = {"achievements": [], "pagingInfo": paging}
+
+    with patch("src.api.xbox.xbl_get", return_value=content):
+        api.get_user_achievements_for_title("1", "100")
+
+    assert api.complete_list is complete

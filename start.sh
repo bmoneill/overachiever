@@ -21,5 +21,8 @@ fi
 COMPRESSOR_PARENT_PID=$$ python -m scripts.image_compressor &
 
 # "exec" lets signals, such as the one "docker stop" sends, reach gunicorn.
+# The control socket, for gunicornc, is not used.  It needs a home directory,
+# which the user of the Docker image does not have.
 exec gunicorn --bind "$GUNICORN_BIND" --workers "$GUNICORN_WORKERS" \
-    --threads "$GUNICORN_THREADS" --worker-class gthread src:app
+    --threads "$GUNICORN_THREADS" --worker-class gthread \
+    --no-control-socket src:app
